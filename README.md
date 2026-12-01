@@ -4,7 +4,7 @@ An open-source AI agent that looks for IT jobs on Djinni, DOU and company career
 
 **Try it: [hirememaybe-app.vercel.app](https://hirememaybe-app.vercel.app)**
 
-The app runs entirely in your browser, with no backend, accounts, analytics or third-party scripts. Searches run on Claude with your own API key. Anthropic's servers fetch the job pages through the `web_search` and `web_fetch` tools, limited to the domains you picked, so there is nothing to host or proxy.
+The app runs entirely in your browser, with no backend, accounts or third-party scripts. The only analytics is [Vercel Web Analytics](https://vercel.com/docs/analytics/privacy-policy): cookieless page-view counts, nothing you type. Searches run on Claude with your own API key. Anthropic's servers fetch the job pages through the `web_search` and `web_fetch` tools, limited to the domains you picked, so there is nothing to host or proxy.
 
 ## Cost
 

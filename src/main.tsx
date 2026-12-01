@@ -1,3 +1,4 @@
+import { inject } from '@vercel/analytics'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/tokens.css'
@@ -12,6 +13,8 @@ document.documentElement.lang = lang
 if (window.top !== window.self) {
   document.body.textContent = 'hire me, maybe cannot run inside a frame. Open it directly.'
 } else {
+  // Vercel Web Analytics: cookieless page-view counts, served from this site's own /_vercel/insights.
+  inject()
   createRoot(document.getElementById('root') as HTMLElement).render(
     <StrictMode>
       <App />
