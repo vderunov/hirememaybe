@@ -1,4 +1,5 @@
-import { memo, useCallback, useId, useRef, useState } from 'react'
+import { memo, useCallback, useId, useMemo, useRef, useState } from 'react'
+import { type Backup, backupDue, FULL_WARN, markExported, snooze, storageShare, unsaved } from '../backup.ts'
 import { t } from '../i18n.ts'
 import { postedWhen, shortDate } from '../lib/dates.ts'
 import { keepRange } from '../lib/text.ts'
@@ -38,10 +39,14 @@ export function TrackerView({
   tracker,
   onChange,
   onSearch,
+  backup,
+  onBackup,
 }: {
   tracker: Tracker
   onChange: (update: (current: Tracker) => Tracker) => void
   onSearch: () => void
+  backup: Backup
+  onBackup: (next: Backup) => void
 }) {
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -51,6 +56,13 @@ export function TrackerView({
   const all = Object.values(tracker).sort((a, b) => b.foundAt.localeCompare(a.foundAt))
   const jobs = filter === 'all' ? all : all.filter(j => j.status === filter)
   const stamp = new Date().toISOString().slice(0, 10)
+  const share = useMemo(() => storageShare(tracker), [tracker])
+  const due = backupDue(tracker, backup)
+  // Only a JSON file can be imported back, so only it counts as a backup; CSV is for spreadsheets.
+  const backUp = () => {
+    download(`hirememaybe-${stamp}.json`, exportJson(tracker), 'application/json')
+    onBackup(markExported())
+  }
 
   // Stable, so a status change re-renders only its own (memoized) row, not the whole list.
   const updateJob = useCallback(
@@ -74,6 +86,8 @@ export function TrackerView({
     try {
       const r = importJobs(tracker, await file.text())
       onChange(() => r.tracker)
+      // A restore into an empty tracker: everything it holds is in that file, so it is already backed up.
+      if (all.length === 0 && r.added > 0) onBackup(markExported())
       setMessage({
         text: t.tracker.imported(r.added, r.updated, r.skipped),
       })
@@ -130,13 +144,7 @@ export function TrackerView({
         <button type="button" className="ghost" onClick={() => fileRef.current?.click()}>
           {t.tracker.importJson}
         </button>
-        <button
-          type="button"
-          className="ghost"
-          disabled={!all.length}
-          aria-describedby={`${id}-backup`}
-          onClick={() => download(`hirememaybe-${stamp}.json`, exportJson(tracker), 'application/json')}
-        >
+        <button type="button" className="ghost" disabled={!all.length} aria-describedby={`${id}-backup`} onClick={backUp}>
           {t.tracker.exportJson}
         </button>
         <button
@@ -148,6 +156,26 @@ export function TrackerView({
           {t.tracker.exportCsv}
         </button>
       </div>
+
+      {share >= FULL_WARN && (
+        <p className={css.full} role="alert">
+          {t.tracker.storageAlmostFull(Math.round(share * 100))}
+        </p>
+      )}
+      {due && (
+        <section className={css.remind} aria-labelledby={`${id}-backup-title`}>
+          <div>
+            <h2 id={`${id}-backup-title`}>{t.tracker.backupTitle}</h2>
+            <p>{t.tracker.backupText(unsaved(tracker, backup).length)}</p>
+          </div>
+          <button type="button" className={css.primary} onClick={backUp}>
+            {t.tracker.backupNow}
+          </button>
+          <button type="button" className="ghost" onClick={() => onBackup(snooze(tracker, backup))}>
+            {t.tracker.backupLater}
+          </button>
+        </section>
+      )}
 
       {all.length === 0 ? (
         <div className={css.empty}>

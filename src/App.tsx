@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import css from './App.module.css'
+import { backupDue, keepStorage, loadBackup } from './backup.ts'
 import { type Criteria, loadCriteria, saveCriteria } from './criteria.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
@@ -46,8 +47,13 @@ export function App() {
   const [run, setRun] = useState<RunState | null>(null)
   const [storageFull, setStorageFull] = useState(false)
 
+  const [backup, setBackup] = useState(loadBackup)
+
   const updateTracker = useCallback((fn: (current: Tracker) => Tracker) => {
-    const next = fn(trackerRef.current)
+    const prev = trackerRef.current
+    const next = fn(prev)
+    // The first saved job is the moment the tracker starts to hold something worth keeping.
+    if (Object.keys(prev).length === 0 && Object.keys(next).length > 0) keepStorage()
     trackerRef.current = next
     setTracker(next)
     setStorageFull(!saveTracker(next))
@@ -200,6 +206,7 @@ export function App() {
   }, [apiKey, model])
 
   const fresh = Object.values(tracker).filter(j => j.status === 'new').length
+  const due = backupDue(tracker, backup)
 
   return (
     <>
@@ -223,6 +230,12 @@ export function App() {
                     {fresh}
                   </span>
                   <span className="sr-only">{t.app.fresh(fresh)}</span>
+                </>
+              )}
+              {due && (
+                <>
+                  <span className={css.backupDot} aria-hidden="true" title={t.tracker.backupTitle} />
+                  <span className="sr-only">{t.app.backupDue}</span>
                 </>
               )}
             </button>
@@ -314,6 +327,8 @@ export function App() {
           <TrackerView
             tracker={tracker}
             onChange={updateTracker}
+            backup={backup}
+            onBackup={setBackup}
             onSearch={() => {
               setView('search')
               requestAnimationFrame(() => document.getElementById('main')?.focus())

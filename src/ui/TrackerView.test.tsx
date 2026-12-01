@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Job } from '../agent/search.ts'
+import { type Backup, loadBackup } from '../backup.ts'
 import { uk } from '../locales/uk.ts'
 import { addFound, type Tracker, update } from '../tracker.ts'
 import { TrackerView } from './TrackerView.tsx'
@@ -39,11 +40,12 @@ function sample(): Tracker {
 }
 
 // Keeps tracker state like App does, and records every change.
-function setup(initial: Tracker = sample()) {
+function setup(initial: Tracker = sample(), initialBackup: Backup = loadBackup()) {
   const changes: Tracker[] = []
   const onSearch = vi.fn()
   function Harness() {
     const [tracker, setTracker] = useState(initial)
+    const [backup, setBackup] = useState(initialBackup)
     return (
       <main id="main" tabIndex={-1}>
         <TrackerView
@@ -56,6 +58,8 @@ function setup(initial: Tracker = sample()) {
             })
           }
           onSearch={onSearch}
+          backup={backup}
+          onBackup={setBackup}
         />
       </main>
     )
@@ -298,4 +302,74 @@ test('a status change keeps the row where it is', async () => {
 test('a job without a match score does not claim 0%', () => {
   setup(addFound({}, [job('https://jobs.dou.ua/9', { matchScore: 0 })]))
   expect(screen.queryByText(new RegExp(uk.tracker.match(0)))).toBeNull()
+})
+
+function many(n: number) {
+  return addFound(
+    {},
+    Array.from({ length: n }, (_, i) => job(`https://jobs.dou.ua/r${i}`, { title: `Job ${i}` })),
+  )
+}
+
+test('backup reminder: shows after 20 unsaved jobs; export clears it and saves a JSON file', async () => {
+  const blobs: string[] = []
+  vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+    blobs.push('x')
+    return 'blob:x'
+  })
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  setup(many(19))
+  expect(screen.queryByRole('heading', { name: uk.tracker.backupTitle })).toBeNull()
+  cleanup()
+  setup(many(20))
+  const reminder = screen.getByRole('region', { name: uk.tracker.backupTitle })
+  expect(within(reminder).getByText(uk.tracker.backupText(20))).toBeTruthy()
+  await userEvent.click(within(reminder).getByRole('button', { name: uk.tracker.backupNow }))
+  expect(blobs).toHaveLength(1)
+  expect(screen.queryByRole('region', { name: uk.tracker.backupTitle })).toBeNull()
+  expect(JSON.parse(localStorage.getItem('hmm:v1:backup')!).exportedAt).not.toBeNull()
+})
+
+test('backup reminder: "remind me later" hides it', async () => {
+  setup(many(20))
+  await userEvent.click(screen.getByRole('button', { name: uk.tracker.backupLater }))
+  expect(screen.queryByRole('region', { name: uk.tracker.backupTitle })).toBeNull()
+  expect(JSON.parse(localStorage.getItem('hmm:v1:backup')!).snoozedPending).toBe(20)
+})
+
+test('the toolbar JSON export counts as a backup; CSV does not', async () => {
+  vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:x')
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  setup(many(20))
+  await userEvent.click(screen.getByRole('button', { name: uk.tracker.exportCsv }))
+  expect(screen.getByRole('region', { name: uk.tracker.backupTitle })).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: uk.tracker.exportJson }))
+  expect(screen.queryByRole('region', { name: uk.tracker.backupTitle })).toBeNull()
+})
+
+test('a nearly full storage is reported before saving starts to fail', () => {
+  const t = many(1)
+  const only = Object.values(t)[0]
+  t[only.url] = { ...only, matchReason: 'x'.repeat(4_100_000) }
+  setup(t)
+  expect(screen.getByRole('alert').textContent).toBe(uk.tracker.storageAlmostFull(82))
+})
+
+test('restoring a backup into an empty tracker does not ask for another backup', async () => {
+  setup({})
+  const file = new File([JSON.stringify({ version: 1, jobs: Object.values(many(25)) })], 'backup.json', {
+    type: 'application/json',
+  })
+  fireEvent.change(screen.getByLabelText(uk.tracker.importJson, { selector: 'input' }), { target: { files: [file] } })
+  expect(await screen.findByText(uk.tracker.imported(25, 0, 0))).toBeTruthy()
+  expect(screen.queryByRole('region', { name: uk.tracker.backupTitle })).toBeNull()
+})
+
+test('importing into a tracker that already has jobs leaves the reminder to the counts', async () => {
+  setup(many(1))
+  const file = new File([JSON.stringify({ version: 1, jobs: Object.values(many(30)).slice(1) })], 'more.json', {
+    type: 'application/json',
+  })
+  fireEvent.change(screen.getByLabelText(uk.tracker.importJson, { selector: 'input' }), { target: { files: [file] } })
+  expect(await screen.findByRole('region', { name: uk.tracker.backupTitle })).toBeTruthy()
 })

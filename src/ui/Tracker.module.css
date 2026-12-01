@@ -85,6 +85,44 @@
   color: var(--mint);
 }
 
+/* The backup reminder: a calm card above the list, not a modal. */
+.remind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid rgb(255 196 92 / 0.45);
+  border-radius: var(--r-sm);
+  background: rgb(255 196 92 / 0.07);
+
+  & > div {
+    flex: 1 1 320px;
+  }
+
+  & h2 {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  & p {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+}
+
+.full {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid rgb(255 107 139 / 0.5);
+  border-radius: var(--r-sm);
+  background: rgb(255 107 139 / 0.08);
+  color: var(--rose);
+  font-size: 13px;
+}
+
 .error {
   color: var(--rose);
 }

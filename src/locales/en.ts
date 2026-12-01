@@ -12,6 +12,7 @@ export const en: Messages = {
   app: {
     tabSearch: 'Search',
     tabTracker: 'My jobs',
+    backupDue: ', time to make a backup',
     fresh: n => `: ${n} new`,
     langLabel: 'Interface language',
     source: 'Source code on GitHub',
@@ -250,6 +251,13 @@ export const en: Messages = {
     none: 'No jobs with this status.',
     count: n => `${n} ${jobs(n)}`,
     backupHint: 'Keep a copy: data lives only in this browser',
+    backupTitle: 'Time to make a backup',
+    backupText: n =>
+      `Not saved to a file: ${n} ${n === 1 ? 'job' : 'jobs'}. The tracker lives only in this browser, and clearing site data erases it.`,
+    backupNow: 'Export JSON',
+    backupLater: 'Remind me later',
+    storageAlmostFull: percent =>
+      `Browser storage is ${percent}% full. Export JSON and delete old jobs while changes still save.`,
     match: n => `match\u00a0${n}%`,
     notePlaceholder: 'Recruiter, interview date, salary range…',
     found: d => `found ${d}`,

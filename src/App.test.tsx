@@ -402,3 +402,29 @@ test('the blocked run button takes the user to the field that unblocks it', asyn
   await user.click(runButton())
   expect(document.activeElement).toBe(screen.getAllByRole('switch')[0])
 })
+
+test('the My jobs tab marks a due backup', async () => {
+  const jobs = Array.from({ length: 20 }, (_, n) => ({
+    ...job(n + 1, `Job ${n}`, 70),
+    host: 'jobs.dou.ua',
+    status: 'saved',
+    note: '',
+    foundAt: '2026-11-30T10:00:00.000Z',
+    appliedAt: null,
+    updatedAt: '2026-11-30T10:00:00.000Z',
+  }))
+  localStorage.setItem('hmm:v1:tracker', JSON.stringify({ version: 1, jobs }))
+  await renderApp()
+  expect(tab(/Мої вакансії/).textContent).toContain(uk.app.backupDue)
+})
+
+test('the first saved job asks the browser to keep the storage', async () => {
+  const persist = vi.fn(async () => true)
+  vi.stubGlobal('navigator', { ...navigator, storage: { persisted: async () => false, persist } })
+  mockApi(searchReplies([job(1, 'Senior React', 91)]))
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
+  await user.click(runButton())
+  await vi.waitFor(() => expect(persist).toHaveBeenCalledOnce())
+})
