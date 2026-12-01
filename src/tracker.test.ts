@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict'
+import { expect, test } from 'vitest'
+import { addFound, exportCsv, exportJson, importJobs, loadTracker, remove, saveTracker, update } from './tracker.ts'
+
+const job = (url: string) => ({
+  url,
+  host: new URL(url).hostname,
+  title: 'React Dev',
+  company: 'Acme',
+  location: null,
+  remote: null,
+  seniority: null,
+  salary: null,
+  matchScore: 80,
+  matchReason: '',
+  verified: true,
+  postedAt: null,
+})
+
+test('addFound keeps status and notes of known jobs', () => {
+  let t = addFound({}, [job('https://jobs.dou.ua/a')])
+  t = update(t, 'https://jobs.dou.ua/a', { status: 'applied', note: 'HR Олена' })
+  t = addFound(t, [job('https://jobs.dou.ua/a'), job('https://jobs.dou.ua/b')])
+  assert.equal(t['https://jobs.dou.ua/a'].status, 'applied')
+  assert.equal(t['https://jobs.dou.ua/a'].note, 'HR Олена')
+  assert.equal(t['https://jobs.dou.ua/b'].status, 'new')
+})
+
+test('appliedAt is set once, on the first "applied"', () => {
+  let t = addFound({}, [job('https://jobs.dou.ua/a')])
+  t = update(t, 'https://jobs.dou.ua/a', { status: 'applied' })
+  const first = t['https://jobs.dou.ua/a'].appliedAt
+  assert.ok(first)
+  t = update(t, 'https://jobs.dou.ua/a', { status: 'interview' })
+  t = update(t, 'https://jobs.dou.ua/a', { status: 'applied' })
+  assert.equal(t['https://jobs.dou.ua/a'].appliedAt, first)
+})
+
+test('export then import round-trips', () => {
+  let t = addFound({}, [job('https://jobs.dou.ua/a'), job('https://djinni.co/jobs/1')])
+  t = update(t, 'https://djinni.co/jobs/1', { status: 'offer', note: 'ура' })
+  const { tracker, added } = importJobs({}, exportJson(t))
+  assert.equal(added, 2)
+  assert.deepEqual(tracker, t)
+})
+
+test('import skips invalid entries and sanitizes fields', () => {
+  const file = JSON.stringify({
+    jobs: [
+      { url: 'javascript:alert(1)', title: 'x', company: 'y' },
+      { url: 'http://192.168.0.1/', title: 'x', company: 'y' },
+      { url: 'https://jobs.dou.ua/ok', title: 'T', company: 'C', status: 'hacked', matchScore: 'NaN', note: 5 },
+    ],
+  })
+  const { tracker, added, skipped } = importJobs({}, file)
+  assert.equal(added, 1)
+  assert.equal(skipped, 2)
+  assert.equal(tracker['https://jobs.dou.ua/ok'].status, 'new')
+  assert.equal(tracker['https://jobs.dou.ua/ok'].matchScore, 0)
+  assert.equal(tracker['https://jobs.dou.ua/ok'].note, '')
+})
+
+test('import keeps the more recently updated copy', () => {
+  const t = addFound({}, [job('https://jobs.dou.ua/a')])
+  const older = JSON.stringify({
+    jobs: [{ ...t['https://jobs.dou.ua/a'], status: 'rejected', updatedAt: '2020-01-01T00:00:00Z' }],
+  })
+  assert.equal(importJobs(t, older).tracker['https://jobs.dou.ua/a'].status, 'new')
+  const newer = JSON.stringify({ jobs: [{ ...t['https://jobs.dou.ua/a'], status: 'offer', updatedAt: '2999-01-01T00:00:00Z' }] })
+  assert.equal(importJobs(t, newer).tracker['https://jobs.dou.ua/a'].status, 'offer')
+})
+
+test('import rejects a file without jobs', () => {
+  assert.throws(() => importJobs({}, '{"foo":1}'))
+  assert.throws(() => importJobs({}, 'not json'))
+})
+
+test('CSV escapes quotes and neutralizes formulas', () => {
+  let t = addFound({}, [{ ...job('https://jobs.dou.ua/a'), title: '=HYPERLINK("http://evil")', company: 'A, "B"' }])
+  t = update(t, 'https://jobs.dou.ua/a', { note: '+380 67 000' })
+  const csv = exportCsv(t)
+  assert.ok(csv.startsWith('﻿'))
+  const row = csv.split('\r\n')[1]
+  assert.ok(row.startsWith(`"'=HYPERLINK(""http://evil"")"`))
+  assert.ok(row.includes('"A, ""B"""'))
+  assert.ok(row.endsWith("'+380 67 000"))
+})
+
+test('remove drops a job', () => {
+  const t = addFound({}, [job('https://jobs.dou.ua/a')])
+  assert.deepEqual(remove(t, 'https://jobs.dou.ua/a'), {})
+})
+
+test('loadTracker: empty, corrupt or invalid storage gives an empty tracker', () => {
+  expect(loadTracker()).toEqual({})
+  localStorage.setItem('hmm:v1:tracker', '{broken')
+  expect(loadTracker()).toEqual({})
+  localStorage.setItem('hmm:v1:tracker', '{"jobs":"nope"}')
+  expect(loadTracker()).toEqual({})
+})
+
+test('saveTracker + loadTracker round trip', () => {
+  let t = addFound({}, [job('https://jobs.dou.ua/a')])
+  t = update(t, 'https://jobs.dou.ua/a', { status: 'interview', note: 'пт 14:00' })
+  saveTracker(t)
+  expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).version).toBe(1)
+  expect(loadTracker()).toEqual(t)
+})
+
+test('update on an unknown url changes nothing', () => {
+  const t = addFound({}, [job('https://jobs.dou.ua/a')])
+  expect(update(t, 'https://jobs.dou.ua/missing', { status: 'offer' })).toBe(t)
+})
+
+test('import keeps every field, caps the list and fills missing dates', () => {
+  const full = {
+    url: 'https://jobs.dou.ua/x',
+    title: 'T',
+    company: 'C',
+    location: 'Київ',
+    remote: true,
+    seniority: 'senior',
+    salary: '$5000',
+    matchScore: 77.6,
+    matchReason: 'fit',
+    status: 'applied',
+    note: 'n',
+    foundAt: '2026-11-01T00:00:00.000Z',
+    appliedAt: 'not a date',
+  }
+  const { tracker } = importJobs({}, JSON.stringify({ jobs: [full, null, { url: 5 }] }))
+  const j = tracker['https://jobs.dou.ua/x']
+  expect(j).toMatchObject({
+    location: 'Київ',
+    remote: true,
+    seniority: 'senior',
+    salary: '$5000',
+    matchScore: 78,
+    matchReason: 'fit',
+    status: 'applied',
+  })
+  expect(j.foundAt).toBe('2026-11-01T00:00:00.000Z')
+  expect(j.appliedAt).toBeNull()
+  expect(Date.parse(j.updatedAt)).not.toBeNaN()
+})
+
+test('CSV: empty fields and statuses as labels', () => {
+  const csv = exportCsv(addFound({}, [job('https://jobs.dou.ua/a')]))
+  const row = csv.split('\r\n')[1].split(',')
+  expect(row[3]).toBe('Нова')
+  expect(row[4]).toBe('')
+  expect(row[7]).toBe('') // posted
+  expect(row[9]).toBe('') // applied
+})
+
+test('CSV and import carry the publication date; a bad date is dropped', () => {
+  const t = addFound({}, [{ ...job('https://jobs.dou.ua/a'), postedAt: '2026-11-28' }])
+  expect(exportCsv(t).split('\r\n')[1].split(',')[7]).toBe('2026-11-28')
+  const file = JSON.stringify({
+    jobs: [
+      { url: 'https://jobs.dou.ua/a', title: 'A', company: 'C', postedAt: '2026-11-28' },
+      { url: 'https://jobs.dou.ua/b', title: 'B', company: 'C', postedAt: 'yesterday' },
+    ],
+  })
+  const { tracker } = importJobs({}, file)
+  expect(tracker['https://jobs.dou.ua/a'].postedAt).toBe('2026-11-28')
+  expect(tracker['https://jobs.dou.ua/b'].postedAt).toBeNull()
+})
+
+test('CSV keeps an unknown status id as is', () => {
+  const t = addFound({}, [job('https://jobs.dou.ua/a')])
+  const odd = { ...t, 'https://jobs.dou.ua/a': { ...t['https://jobs.dou.ua/a'], status: 'archived' as never } }
+  expect(exportCsv(odd).split('\r\n')[1].split(',')[3]).toBe('archived')
+})
+
+test('saveTracker reports a full storage instead of throwing', () => {
+  const t = addFound({}, [job('https://jobs.dou.ua/a')])
+  expect(saveTracker(t)).toBe(true)
+  const setItem = Storage.prototype.setItem
+  Storage.prototype.setItem = () => {
+    throw new DOMException('quota', 'QuotaExceededError')
+  }
+  try {
+    expect(saveTracker(t)).toBe(false)
+  } finally {
+    Storage.prototype.setItem = setItem
+  }
+})
+
+test('importing a file with null gives the "no jobs" message, not a TypeError', async () => {
+  const { uk } = await import('./locales/uk.ts')
+  expect(() => importJobs({}, 'null')).toThrow(uk.tracker.noJobsInFile)
+})
+
+test('import keeps an explicit verified: false and treats older entries without the field as verified', () => {
+  const file = JSON.stringify({
+    jobs: [
+      { url: 'https://jobs.dou.ua/a', title: 'A', company: 'C', verified: false },
+      { url: 'https://jobs.dou.ua/b', title: 'B', company: 'C' },
+    ],
+  })
+  const { tracker } = importJobs({}, file)
+  expect(tracker['https://jobs.dou.ua/a'].verified).toBe(false)
+  expect(tracker['https://jobs.dou.ua/b'].verified).toBe(true)
+})

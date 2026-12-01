@@ -1,0 +1,219 @@
+import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react'
+import type { Job, Phase } from '../agent/search.ts'
+import { t } from '../i18n.ts'
+import { estimateCost, formatUsd, totalTokens, type Usage } from '../lib/cost.ts'
+import { freshness, postedWhen } from '../lib/dates.ts'
+import { top50Rank } from '../sources.ts'
+import { STATUSES, type Status, type Tracker } from '../tracker.ts'
+import { Icon } from './Icon.tsx'
+import css from './Run.module.css'
+
+export type RunState = {
+  status: 'running' | 'done' | 'error'
+  jobs: Job[]
+  seen: string[] // jobs that were already in the tracker before this run
+  log: { text: string; tone?: 'ok' | 'warn' }[]
+  usage: Usage
+  startedAt: number
+  progress?: { phase: Phase; step: number }
+  summary?: string
+  message?: string
+}
+
+export function Results({
+  run,
+  model,
+  tracker,
+  onStop,
+  onStatus,
+}: {
+  run: RunState
+  model: string
+  tracker: Tracker
+  onStop: () => void
+  onStatus: (url: string, status: Status) => void
+}) {
+  const logRef = useRef<HTMLDivElement>(null)
+  // Verified jobs first: an unverified one may already be closed, however well it matches.
+  const jobs = useMemo(
+    () => [...run.jobs].sort((a, b) => Number(!a.verified) - Number(!b.verified) || b.matchScore - a.matchScore),
+    [run.jobs],
+  )
+  const seen = useMemo(() => new Set(run.seen), [run.seen])
+  const cost = estimateCost(run.usage, model)
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the bottom whenever a log line is added
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
+  }, [run.log.length])
+
+  return (
+    <section className={css.results} aria-labelledby="results-title">
+      <div className={css.head}>
+        <h2 id="results-title">
+          {t.results.foundBefore}
+          <em>{jobs.length}</em>
+          {t.results.foundAfter(jobs.length)}
+        </h2>
+        <div className={css.meta}>
+          {totalTokens(run.usage) > 0 && (
+            <span>
+              {totalTokens(run.usage).toLocaleString(t.locale)} {t.results.tokens} · ≈ {formatUsd(cost)}
+            </span>
+          )}
+          {run.status === 'running' && (
+            <button type="button" className="ghost" onClick={onStop}>
+              {t.results.stop}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Not announced: the agent logs every page it opens. Progress below announces the phase instead. */}
+      <div className={css.log} ref={logRef} role="log" aria-live="off">
+        {run.log.map((line, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the log only grows, so an index is a stable key
+          <div key={i} data-tone={line.tone}>
+            {line.text}
+          </div>
+        ))}
+      </div>
+      {run.status === 'running' && <Progress run={run} />}
+
+      {run.status === 'error' && (
+        <p className={css.error} role="alert">
+          {run.message}
+        </p>
+      )}
+      {/* Always present, so screen readers notice when the completion text appears. */}
+      <p className="sr-only" role="status">
+        {run.status === 'done' ? t.results.announceDone(jobs.length) : ''}
+      </p>
+      {run.summary && (
+        <p className={css.summary}>
+          <b>{t.results.agentSays}</b>
+          {run.summary}
+        </p>
+      )}
+
+      {jobs.length > 0 && (
+        <div className={css.jobs}>
+          {jobs.map(job => (
+            <JobCard key={job.url} job={job} seen={seen.has(job.url)} status={tracker[job.url]?.status} onStatus={onStatus} />
+          ))}
+        </div>
+      )}
+      {run.status !== 'running' && jobs.length === 0 && run.status !== 'error' && <p className={css.empty}>{t.results.empty}</p>}
+    </section>
+  )
+}
+
+const JobCard = memo(function JobCard({
+  job,
+  seen,
+  status,
+  onStatus,
+}: {
+  job: Job
+  seen: boolean
+  status: Status | undefined
+  onStatus: (url: string, status: Status) => void
+}) {
+  const rank = top50Rank(job.url)
+  const tags = [job.seniority, job.remote ? 'remote' : null, job.location]
+    .filter((tag): tag is string => !!tag)
+    .filter((tag, i, all) => all.findIndex(other => other.toLowerCase() === tag.toLowerCase()) === i)
+  return (
+    <article className={css.job}>
+      <div className={css.jtop}>
+        <div className={css.ring} style={{ '--p': job.matchScore } as CSSProperties}>
+          <span aria-hidden="true">{job.matchScore}</span>
+          <span className="sr-only">{t.results.match(job.matchScore)}</span>
+        </div>
+        <div>
+          <h3>{job.title}</h3>
+          <div className={css.company}>{job.company}</div>
+        </div>
+        {seen && <span className={css.seen}>{t.results.seen}</span>}
+      </div>
+      <div className={css.tags}>
+        <span className={css.tag} data-kind="source">
+          {job.host.replace(/^www\./, '')}
+        </span>
+        {job.verified === false && (
+          <span className={css.tag} data-kind="warn" title={t.results.unverifiedHint}>
+            <Icon name="warning" /> {t.results.unverified}
+            <span className="sr-only">. {t.results.unverifiedHint}</span>
+          </span>
+        )}
+        {rank && (
+          <span className={css.tag} data-kind="top50">
+            {t.results.top50(rank)}
+          </span>
+        )}
+        {job.postedAt && (
+          <span className={css.tag} data-kind="date" data-fresh={freshness(job.postedAt)}>
+            <Icon name="clock" /> <span aria-hidden="true">{postedWhen(job.postedAt, t.locale)}</span>
+            <span className="sr-only">{t.results.posted(postedWhen(job.postedAt, t.locale))}</span>
+          </span>
+        )}
+        {job.salary && (
+          <span className={css.tag} data-kind="money">
+            {job.salary}
+          </span>
+        )}
+        {tags.map(tag => (
+          <span key={tag} className={css.tag}>
+            {tag}
+          </span>
+        ))}
+      </div>
+      {job.matchReason && <p className={css.why}>{job.matchReason}</p>}
+      <div className={css.actions}>
+        <a className={css.open} href={job.url} target="_blank" rel="noopener noreferrer">
+          {t.results.open}
+          <span className="sr-only">: {job.title}</span>
+        </a>
+        {status && (
+          <select
+            value={status}
+            onChange={e => onStatus(job.url, e.target.value as Status)}
+            aria-label={t.results.status(job.title)}
+            data-status={status}
+          >
+            {STATUSES.map(s => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+    </article>
+  )
+})
+
+const clock = (ms: number) => {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+// What the agent is doing now, how long it has run and which step it is on. Lives outside the log:
+// only the phase is announced when it changes; the step and the ticking timer are not.
+function Progress({ run }: { run: RunState }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const phase = run.progress ? t.results.phases[run.progress.phase] : t.results.working
+  return (
+    <p className={css.progress}>
+      <span className={css.cursor} role="status">
+        {phase}
+      </span>
+      {run.progress && <span> · {t.results.step(run.progress.step)}</span>}
+      <span aria-hidden="true"> · {clock(now - run.startedAt)}</span>
+    </p>
+  )
+}

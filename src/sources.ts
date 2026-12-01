@@ -1,0 +1,222 @@
+import { TOP50 } from './data/top50.ts'
+import { t } from './i18n.ts'
+import { classifySource, parseUrl } from './lib/validate.ts'
+
+// searchUrls are starting points for the agent. web_fetch may only open URLs that appear in the conversation,
+// so we put ready-made search URLs into the prompt. Verify formats on real runs and adjust here.
+export const BOARDS = [
+  {
+    id: 'djinni',
+    label: 'Djinni',
+    host: 'djinni.co',
+    sub: `djinni.co · ${t.sources.boardSub}`,
+    mark: 'Dj',
+    searchUrls: (query: string) => [
+      `https://djinni.co/jobs/?all_keywords=${encodeURIComponent(query)}&search_type=full-text`,
+      'https://djinni.co/jobs/',
+    ],
+  },
+  {
+    id: 'dou',
+    label: 'DOU',
+    host: 'jobs.dou.ua',
+    sub: `jobs.dou.ua · ${t.sources.boardSub}`,
+    mark: 'DOU',
+    // The RSS feed is compact, so it costs far fewer tokens than the HTML page.
+    searchUrls: (query: string) => [
+      `https://jobs.dou.ua/vacancies/feeds/?search=${encodeURIComponent(query)}`,
+      `https://jobs.dou.ua/vacancies/?search=${encodeURIComponent(query)}`,
+    ],
+  },
+] as const
+
+type BoardId = (typeof BOARDS)[number]['id']
+
+export const MAX_CUSTOM = 100
+// One search covers the boards plus this many custom sources: the ones searched longest ago go first.
+// Keeps each run inside its page and cost limits and well under the API's domain-list size.
+export const RUN_CUSTOM = 20
+
+// What the "resolve names" step found for a company name. Only confirmed pages are searched.
+export type Resolution =
+  | { status: 'found'; company: string; url: string; host: string; confirmed: boolean }
+  | { status: 'not_found' }
+
+export type Sources = {
+  boards: Record<BoardId, boolean>
+  custom: string[]
+  resolved: Record<string, Resolution>
+  lastSearched: Record<string, number> // custom source -> when a finished search last covered it
+  top50: { on: boolean; types: (typeof COMPANY_TYPES)[number][] } // no types selected means all
+}
+
+export const COMPANY_TYPES = ['product', 'service', 'hybrid'] as const
+
+const KEY = 'hmm:v1:sources'
+const empty: Sources = {
+  boards: { djinni: true, dou: true },
+  custom: [],
+  resolved: {},
+  lastSearched: {},
+  top50: { on: false, types: [] },
+}
+
+// Storage can be edited by anything running on this origin, and resolved pages become allowed domains,
+// so every field is rebuilt and every URL re-validated instead of trusted.
+export function loadSources(): Sources {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}
+    const boards = { ...empty.boards }
+    for (const b of BOARDS) if (typeof saved.boards?.[b.id] === 'boolean') boards[b.id] = saved.boards[b.id]
+    const values: unknown[] = Array.isArray(saved.custom) ? saved.custom : []
+    const custom = [...new Set(values.filter((v): v is string => typeof v === 'string' && v.length <= 200))].slice(0, MAX_CUSTOM)
+    const resolved: Record<string, Resolution> = {}
+    for (const name of custom) {
+      const r = saved.resolved?.[name]
+      if (r?.status === 'not_found') resolved[name] = { status: 'not_found' }
+      const parsed = r?.status === 'found' && typeof r.url === 'string' ? parseUrl(r.url) : null
+      if (parsed && typeof parsed !== 'string' && parsed.url === r.url && typeof r.company === 'string')
+        resolved[name] = {
+          status: 'found',
+          company: r.company.slice(0, 80),
+          url: parsed.url,
+          host: parsed.host,
+          confirmed: r.confirmed === true,
+        }
+    }
+    const lastSearched: Record<string, number> = {}
+    const rotating = [...custom, ...TOP50.companies.flatMap(c => (c.slug ? [top50Key(c.slug)] : []))]
+    for (const value of rotating) {
+      const at = saved.lastSearched?.[value]
+      if (typeof at === 'number' && Number.isFinite(at)) lastSearched[value] = at
+    }
+    const types: unknown[] = Array.isArray(saved.top50?.types) ? saved.top50.types : []
+    const top50 = {
+      on: saved.top50?.on === true,
+      types: COMPANY_TYPES.filter(type => types.includes(type)),
+    }
+    return { boards, custom, resolved, lastSearched, top50 }
+  } catch {
+    return empty
+  }
+}
+
+export const saveSources = (sources: Sources) => localStorage.setItem(KEY, JSON.stringify(sources))
+
+export const unresolvedNames = (s: Sources) =>
+  s.custom.filter(value => classifySource(value).kind === 'name' && !s.resolved[value])
+
+// keys: what a finished search marks as covered (rotation); boards rotate nothing.
+// top50: DOU company slugs whose vacancies this target accepts (the whole Top-50 selection);
+// companies: the ones this search covers.
+type Target = {
+  label: string
+  url: string
+  host: string
+  keys: string[]
+  board?: BoardId
+  top50?: string[]
+  companies?: { name: string; rank: number; slug: string }[]
+}
+
+const top50Key = (slug: string) => `top50:${slug}`
+
+export function customTargets(s: Sources) {
+  const targets: Target[] = []
+  for (const value of s.custom) {
+    const input = classifySource(value)
+    const r = s.resolved[value]
+    if (input.kind === 'url') targets.push({ label: input.host, url: input.url, host: input.host, keys: [value] })
+    if (input.kind === 'name' && r?.status === 'found' && r.confirmed)
+      targets.push({ label: r.company, url: r.url, host: r.host, keys: [value] })
+  }
+  return targets
+}
+
+export function searchTargets(s: Sources) {
+  const boards: Target[] = BOARDS.filter(b => s.boards[b.id]).map(b => ({
+    label: b.label,
+    url: `https://${b.host}`,
+    host: b.host,
+    keys: [],
+    board: b.id,
+  }))
+  const custom = rotate(customTargets(s), target => s.lastSearched[target.keys[0]])
+  const top = top50Companies(s)
+  const batch = rotate(top, c => s.lastSearched[top50Key(c.slug)])
+  const top50: Target[] =
+    s.top50.on && top.length
+      ? [
+          {
+            label: batch.length < top.length ? t.sources.top50Batch(batch.length, top.length) : t.sources.top50Label,
+            url: 'https://jobs.dou.ua',
+            host: 'jobs.dou.ua',
+            keys: batch.map(c => top50Key(c.slug)),
+            top50: top.map(c => c.slug),
+            companies: batch,
+          },
+        ]
+      : []
+  return [...boards, ...top50, ...custom]
+}
+
+// The RUN_CUSTOM items searched longest ago; never-searched first, then in their original order.
+function rotate<T>(items: T[], lastSearched: (item: T) => number | undefined) {
+  return items
+    .map((item, order) => ({ item, order, at: lastSearched(item) ?? 0 }))
+    .sort((a, b) => a.at - b.at || a.order - b.order)
+    .slice(0, RUN_CUSTOM)
+    .map(x => x.item)
+}
+
+export function top50Companies(s: Sources) {
+  return TOP50.companies.flatMap(c =>
+    c.slug && (s.top50.types.length === 0 || s.top50.types.some(type => type === c.type)) ? [{ ...c, slug: c.slug }] : [],
+  )
+}
+
+// Rank in DOU's Top-50 for a DOU vacancy URL (jobs.dou.ua/companies/<slug>/vacancies/...), else null.
+export function top50Rank(url: string) {
+  const slug = /^https:\/\/jobs\.dou\.ua\/companies\/([^/]+)\//.exec(url)?.[1]
+  return TOP50.companies.find(c => c.slug && c.slug === slug)?.rank ?? null
+}
+
+export function markSearched(s: Sources, keys: string[], at = Date.now()) {
+  return { ...s, lastSearched: { ...s.lastSearched, ...Object.fromEntries(keys.map(key => [key, at])) } }
+}
+
+// Job-board hosts where many companies live under one domain: the path or subdomain names the company.
+// Jobs from such a source must stay under its URL, or the agent could pick up anyone's board there.
+const MULTI_TENANT = [
+  'jobs.dou.ua',
+  'lever.co',
+  'greenhouse.io',
+  'workable.com',
+  'bamboohr.com',
+  'recruitee.com',
+  'breezy.hr',
+  'teamtailor.com',
+  'smartrecruiters.com',
+  'ashbyhq.com',
+  'myworkdayjobs.com',
+  'github.io',
+  'notion.site',
+  'google.com',
+  'pages.dev',
+  'vercel.app',
+  'netlify.app',
+]
+
+export const isMultiTenant = (host: string) => MULTI_TENANT.some(d => host === d || host.endsWith(`.${d}`))
+
+export function onTarget(targets: { host: string; url: string; top50?: string[] }[], url: string) {
+  const job = new URL(url)
+  return targets.some(t => {
+    if (t.top50) return job.hostname === t.host && t.top50.some(slug => job.pathname.startsWith(`/companies/${slug}/`))
+    if (!isMultiTenant(t.host)) return job.hostname === t.host || job.hostname.endsWith(`.${t.host}`)
+    const path = new URL(t.url).pathname.replace(/\/$/, '')
+    return job.hostname === t.host && (job.pathname === path || job.pathname.startsWith(`${path}/`))
+  })
+}
+
+export const allowedDomains = (s: Sources) => [...new Set(searchTargets(s).map(t => t.host))]

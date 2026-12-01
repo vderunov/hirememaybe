@@ -1,0 +1,28 @@
+:root {
+  --ink: #0c0a12;
+  --ink-2: #14111d;
+  --glass: rgb(255 255 255 / 0.035);
+  --glass-2: rgb(255 255 255 / 0.06);
+  --line: rgb(255 255 255 / 0.08);
+  --line-2: rgb(255 255 255 / 0.14);
+  --field-line: rgb(255 255 255 / 0.36); /* ≥ 3:1 against cards, so fields read as fields */
+
+  --text: #f6f1ea;
+  --muted: #a59fb3;
+  --faint: #8a8499; /* ≥ 4.5:1 on cards (WCAG AA) */
+
+  --sun-1: #ff5e3a;
+  --sun-2: #ff9a3d;
+  --sun-3: #ffd166;
+  --sun: linear-gradient(120deg, var(--sun-1), var(--sun-2) 55%, var(--sun-3));
+  --violet: #8f7bff;
+  --mint: #5ee6b0;
+  --rose: #ff6b8b;
+
+  --r: 18px;
+  --r-sm: 10px;
+
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, ui-serif, serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}

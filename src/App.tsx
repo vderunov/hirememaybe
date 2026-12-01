@@ -1,0 +1,282 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import css from './App.module.css'
+import { type Criteria, loadCriteria, saveCriteria } from './criteria.ts'
+import { lang, setLang, t } from './i18n.ts'
+import { emptyUsage } from './lib/cost.ts'
+import { loadSettings, type ModelId, saveKey, saveModel } from './settings.ts'
+import { loadSources, markSearched, type Sources, saveSources, searchTargets } from './sources.ts'
+import { addFound, loadTracker, type Status, saveTracker, type Tracker, update } from './tracker.ts'
+import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
+import { CriteriaCard } from './ui/CriteriaCard.tsx'
+import { Results, type RunState } from './ui/Results.tsx'
+import { RunPanel } from './ui/RunPanel.tsx'
+import { SourcesCard } from './ui/SourcesCard.tsx'
+import { TrackerView } from './ui/TrackerView.tsx'
+
+const initial = loadSettings()
+
+export function App() {
+  const [view, setView] = useState<'search' | 'tracker'>('search')
+  const [apiKey, setApiKey] = useState(initial.apiKey)
+  const [remember, setRemember] = useState(initial.remember)
+  const [model, setModel] = useState(initial.model)
+  const [status, setStatus] = useState<KeyStatus>({ kind: initial.apiKey ? 'unchecked' : 'empty' })
+  const current = useRef<object | null>(null)
+  const [criteria, setCriteria] = useState(loadCriteria)
+  const [sources, setSources] = useState(loadSources)
+
+  const [tracker, setTracker] = useState(loadTracker)
+  const trackerRef = useRef(tracker)
+  const [run, setRun] = useState<RunState | null>(null)
+  const [storageFull, setStorageFull] = useState(false)
+
+  const updateTracker = useCallback((fn: (current: Tracker) => Tracker) => {
+    const next = fn(trackerRef.current)
+    trackerRef.current = next
+    setTracker(next)
+    setStorageFull(!saveTracker(next))
+  }, [])
+  const abort = useRef<AbortController | null>(null)
+  // The start button becomes Stop in the same place, so a quick second Enter would cancel the search
+  // the user just started. Stop requests in the first second are ignored.
+  const startedAt = useRef(0)
+  const resultsRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    document.title = view === 'tracker' ? `${t.app.tabTracker} · hire me, maybe` : 'hire me, maybe'
+  }, [view])
+
+  const startSearch = useCallback(async () => {
+    abort.current?.abort()
+    // The custom sources this run covers; once it finishes they go to the back of the rotation.
+    const covered = searchTargets(sources).flatMap(target => target.keys)
+    const controller = new AbortController()
+    abort.current = controller
+    startedAt.current = Date.now()
+    setRun({
+      status: 'running',
+      jobs: [],
+      seen: [],
+      log: [{ text: t.app.preparing }],
+      usage: emptyUsage(),
+      startedAt: Date.now(),
+    })
+    const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior }))
+    try {
+      const { runSearch } = await import('./agent/search.ts')
+      const result = await runSearch({
+        apiKey,
+        model,
+        criteria,
+        sources,
+        signal: controller.signal,
+        onEvent: event => {
+          if (event.type === 'jobs') {
+            const seen = event.jobs.filter(j => trackerRef.current[j.url]).map(j => j.url)
+            updateTracker(t => addFound(t, event.jobs))
+            setRun(r => r && { ...r, jobs: [...r.jobs, ...event.jobs], seen: [...r.seen, ...seen] })
+          } else if (event.type === 'progress') {
+            setRun(r => r && { ...r, progress: { phase: event.phase, step: event.step } })
+          } else if (event.type === 'log') {
+            setRun(r => r && { ...r, log: [...r.log, { text: event.text, tone: event.tone }] })
+          } else {
+            setRun(r => r && { ...r, usage: event.usage })
+          }
+        },
+      })
+      // A search that got answers proves the key works, even if it was never checked in this tab.
+      if (result.ok) setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
+      if (result.ok && !('stopped' in result))
+        setSources(s => {
+          const next = markSearched(s, covered)
+          saveSources(next)
+          return next
+        })
+      setRun(
+        r =>
+          r &&
+          (result.ok ? { ...r, status: 'done', summary: result.summary } : { ...r, status: 'error', message: result.message }),
+      )
+    } catch {
+      setRun(r => r && { ...r, status: 'error', message: t.moduleFailed })
+    }
+  }, [apiKey, model, criteria, sources, updateTracker])
+
+  const stopSearch = useCallback(() => {
+    if (Date.now() - startedAt.current >= 1000) abort.current?.abort()
+  }, [])
+
+  const updateSources = useCallback(
+    (fn: (current: Sources) => Sources) =>
+      setSources(s => {
+        const next = fn(s)
+        saveSources(next)
+        return next
+      }),
+    [],
+  )
+
+  const updateCriteria = useCallback(
+    (patch: Partial<Criteria>) =>
+      setCriteria(c => {
+        const next = { ...c, ...patch }
+        saveCriteria(next)
+        return next
+      }),
+    [],
+  )
+
+  const updateKey = useCallback(
+    (value: string) => {
+      current.current = null
+      setApiKey(value)
+      saveKey(value, remember)
+      setStatus({ kind: value ? 'unchecked' : 'empty' })
+    },
+    [remember],
+  )
+
+  const updateRemember = useCallback(
+    (value: boolean) => {
+      setRemember(value)
+      saveKey(apiKey, value)
+    },
+    [apiKey],
+  )
+
+  const updateModel = useCallback((value: ModelId) => {
+    current.current = null
+    setModel(value)
+    saveModel(value)
+    setStatus(s => (s.kind === 'empty' ? s : { kind: 'unchecked' }))
+  }, [])
+
+  const forgetKey = useCallback(() => updateKey(''), [updateKey])
+
+  const updateStatus = useCallback(
+    (url: string, status: Status) => updateTracker(t => update(t, url, { status })),
+    [updateTracker],
+  )
+
+  const check = useCallback(async () => {
+    const checked = { apiKey, model }
+    current.current = checked
+    setStatus({ kind: 'checking' })
+    let next: KeyStatus
+    try {
+      // SDK is heavy; load it only when the user actually talks to the API.
+      const { checkKey } = await import('./agent/client.ts')
+      const result = await checkKey(apiKey, model)
+      next = result.ok ? { kind: 'ok' } : { kind: 'error', message: result.message }
+    } catch {
+      next = { kind: 'error', message: t.moduleFailed }
+    }
+    // Ignore a stale answer if the key or model changed while we waited.
+    if (current.current === checked) setStatus(next)
+  }, [apiKey, model])
+
+  return (
+    <>
+      <a href="#main" className="skip">
+        {t.app.skip}
+      </a>
+      <header className={css.top}>
+        <div className={`wrap ${css.bar}`}>
+          <div className={css.logo}>
+            hire me, <b>maybe</b>
+          </div>
+          <nav className={css.tabs}>
+            <button type="button" aria-current={view === 'search' ? 'page' : undefined} onClick={() => setView('search')}>
+              {t.app.tabSearch}
+            </button>
+            <button type="button" aria-current={view === 'tracker' ? 'page' : undefined} onClick={() => setView('tracker')}>
+              {t.app.tabTracker}{' '}
+              {Object.keys(tracker).length > 0 && <span className={css.count}>{Object.keys(tracker).length}</span>}
+            </button>
+          </nav>
+          <span className="spacer" />
+          <span className={css.pill} data-kind={status.kind}>
+            <span className={css.dot} />
+            {status.kind === 'ok'
+              ? t.app.keyPill.ok
+              : status.kind === 'empty'
+                ? t.app.keyPill.empty
+                : status.kind === 'error'
+                  ? t.app.keyPill.error
+                  : t.app.keyPill.unchecked}
+          </span>
+          <fieldset className={css.lang} aria-label={t.app.langLabel}>
+            {(['uk', 'en'] as const).map(l => (
+              <button key={l} type="button" aria-pressed={lang === l} lang={l} onClick={() => setLang(l)}>
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </fieldset>
+        </div>
+      </header>
+
+      {storageFull && (
+        <p className={`wrap ${css.alert}`} role="alert">
+          {t.storageFull}
+        </p>
+      )}
+      <main className="wrap" id="main" tabIndex={-1}>
+        {view === 'search' ? (
+          <>
+            <section className={css.hero}>
+              <h1>
+                {t.app.heroStart}
+                <em>{t.app.heroAccent}</em>
+              </h1>
+              <p className={css.lead}>{t.app.lead}</p>
+            </section>
+
+            <div className={css.layout}>
+              <div className={css.grid}>
+                <ApiKeyCard
+                  apiKey={apiKey}
+                  remember={remember}
+                  model={model}
+                  status={status}
+                  onKey={updateKey}
+                  onRemember={updateRemember}
+                  onModel={updateModel}
+                  onCheck={check}
+                  onForget={forgetKey}
+                />
+                <SourcesCard sources={sources} onChange={updateSources} apiKey={apiKey} model={model} />
+                <CriteriaCard criteria={criteria} onChange={updateCriteria} apiKey={apiKey} model={model} />
+              </div>
+              <RunPanel
+                apiKey={apiKey}
+                model={model}
+                criteria={criteria}
+                sources={sources}
+                running={run?.status === 'running'}
+                onRun={startSearch}
+                onStop={stopSearch}
+              />
+            </div>
+            <div ref={resultsRef}>
+              {run && <Results run={run} model={model} tracker={tracker} onStop={stopSearch} onStatus={updateStatus} />}
+            </div>
+          </>
+        ) : (
+          <TrackerView
+            tracker={tracker}
+            onChange={updateTracker}
+            onSearch={() => {
+              setView('search')
+              requestAnimationFrame(() => document.getElementById('main')?.focus())
+            }}
+          />
+        )}
+      </main>
+
+      <footer className={css.footer}>
+        <div className="wrap">{t.app.footer}</div>
+      </footer>
+    </>
+  )
+}

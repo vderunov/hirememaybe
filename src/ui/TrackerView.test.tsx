@@ -1,0 +1,286 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { Job } from '../agent/search.ts'
+import { uk } from '../locales/uk.ts'
+import { addFound, type Tracker, update } from '../tracker.ts'
+import { TrackerView } from './TrackerView.tsx'
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const job = (url: string, patch: Partial<Job> = {}): Job => ({
+  url,
+  host: new URL(url).hostname,
+  title: 'React Dev',
+  company: 'Acme',
+  location: null,
+  remote: null,
+  seniority: null,
+  salary: null,
+  matchScore: 70,
+  matchReason: '',
+  verified: true,
+  postedAt: null,
+  ...patch,
+})
+
+function sample(): Tracker {
+  let t = addFound({}, [
+    job('https://jobs.dou.ua/1', { title: 'Senior React', salary: '$5000', matchScore: 90 }),
+    job('https://www.djinni.co/2', { title: 'Frontend Dev' }),
+  ])
+  t = update(t, 'https://jobs.dou.ua/1', { status: 'applied', note: 'HR Олена' })
+  return t
+}
+
+// Keeps tracker state like App does, and records every change.
+function setup(initial: Tracker = sample()) {
+  const changes: Tracker[] = []
+  const onSearch = vi.fn()
+  function Harness() {
+    const [tracker, setTracker] = useState(initial)
+    return (
+      <main id="main" tabIndex={-1}>
+        <TrackerView
+          tracker={tracker}
+          onChange={update =>
+            setTracker(current => {
+              const next = update(current)
+              changes.push(next)
+              return next
+            })
+          }
+          onSearch={onSearch}
+        />
+      </main>
+    )
+  }
+  render(<Harness />)
+  return { changes, onSearch }
+}
+
+const filter = (label: string) =>
+  within(screen.getByRole('group', { name: uk.tracker.filterLabel })).getByRole('button', { name: new RegExp(label) })
+
+test('empty state: disabled exports and a way back to search', async () => {
+  const { onSearch } = setup({})
+  expect(screen.getByText(uk.tracker.empty)).toBeTruthy()
+  expect((screen.getByRole('button', { name: uk.tracker.exportJson }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole('button', { name: uk.tracker.exportCsv }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.queryByText(uk.tracker.count(0))).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: uk.tracker.toSearch }))
+  expect(onSearch).toHaveBeenCalledOnce()
+})
+
+test('lists jobs, newest first, with details, dates and counts', () => {
+  setup()
+  const rows = screen.getAllByRole('listitem')
+  expect(rows.map(r => within(r).getByRole('link').textContent)).toEqual(['Senior React ↗', 'Frontend Dev ↗'])
+  const first = within(rows[0])
+  expect(first.getByText(/\$5000/).textContent).toContain(uk.tracker.match(90))
+  expect(first.getByText('HR Олена')).toBeTruthy()
+  expect(first.getByText(/^відгук /)).toBeTruthy()
+  expect(within(rows[1]).getByText(/djinni\.co/).textContent).not.toContain('www.')
+  expect(within(rows[1]).queryByText(/^відгук /)).toBeNull()
+  expect((first.getByRole('link') as HTMLAnchorElement).rel).toBe('noopener noreferrer')
+  expect(filter(uk.tracker.all).textContent).toBe(`2${uk.tracker.all}`)
+  expect(filter(uk.statuses.applied).textContent).toBe(`1${uk.statuses.applied}`)
+  expect(screen.getByText(uk.tracker.count(2))).toBeTruthy()
+  const exportJson = screen.getByRole('button', { name: uk.tracker.exportJson })
+  expect(document.getElementById(exportJson.getAttribute('aria-describedby')!)!.textContent).toBe(uk.tracker.backupHint)
+})
+
+test('filters by status, shows a note when nothing matches', async () => {
+  setup()
+  await userEvent.click(filter(uk.statuses.new))
+  expect(filter(uk.statuses.new).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByText(uk.tracker.count(1))).toBeTruthy()
+  await userEvent.click(filter(uk.statuses.offer))
+  expect(screen.getByText(uk.tracker.none)).toBeTruthy()
+  await userEvent.click(filter(uk.tracker.all))
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+})
+
+test('changing status updates the tracker', async () => {
+  const { changes } = setup()
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: uk.results.status('Frontend Dev') }), 'interview')
+  expect(changes.at(-1)!['https://www.djinni.co/2'].status).toBe('interview')
+})
+
+test('note: opens, saves on blur, skips unchanged notes', async () => {
+  const user = userEvent.setup()
+  const { changes } = setup()
+  const row = within(screen.getAllByRole('listitem')[1])
+  const add = row.getByRole('button', { name: new RegExp(`^\\${uk.tracker.addNote}: `) })
+  expect(add.getAttribute('aria-expanded')).toBe('false')
+  await user.click(add)
+  expect(add.getAttribute('aria-expanded')).toBe('true')
+  const box = row.getByPlaceholderText(uk.tracker.notePlaceholder)
+  expect(box.getAttribute('aria-label')).toBe(`${uk.tracker.note}: Frontend Dev`)
+  expect(document.activeElement).toBe(box)
+  await user.type(box, 'Співбесіда в пт')
+  await user.tab()
+  expect(changes.at(-1)!['https://www.djinni.co/2'].note).toBe('Співбесіда в пт')
+  expect(row.queryByPlaceholderText(uk.tracker.notePlaceholder)).toBeNull()
+
+  // Re-open the first job's existing note and leave it unchanged.
+  const first = within(screen.getAllByRole('listitem').find(li => li.textContent!.includes('Senior React'))!)
+  const count = changes.length
+  await user.click(first.getByRole('button', { name: new RegExp(`^${uk.tracker.note}: `) }))
+  expect(first.queryByText('HR Олена', { selector: 'p' })).toBeNull() // shown in the textarea instead
+  expect((first.getByPlaceholderText(uk.tracker.notePlaceholder) as HTMLTextAreaElement).value).toBe('HR Олена')
+  await user.tab()
+  expect(changes).toHaveLength(count)
+  expect(first.getByText('HR Олена')).toBeTruthy()
+})
+
+test('delete asks to confirm, resets on blur, and hands focus to the next row or to main', async () => {
+  const { changes } = setup()
+  const confirmName = (title: string) => `${uk.tracker.sure} ${uk.tracker.sureHint(title)}`
+  fireEvent.click(screen.getByRole('button', { name: uk.tracker.delete('Senior React') }))
+  const confirm = screen.getByRole('button', { name: confirmName('Senior React') })
+  fireEvent.blur(confirm)
+  expect(screen.getByRole('button', { name: uk.tracker.delete('Senior React') })).toBe(confirm)
+  expect(changes).toHaveLength(0)
+
+  fireEvent.click(confirm)
+  fireEvent.click(screen.getByRole('button', { name: confirmName('Senior React') }))
+  expect(Object.keys(changes.at(-1)!)).toEqual(['https://www.djinni.co/2'])
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: uk.results.status('Frontend Dev') })),
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: uk.tracker.delete('Frontend Dev') }))
+  fireEvent.click(screen.getByRole('button', { name: confirmName('Frontend Dev') }))
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')))
+})
+
+test('a row that a status change moves out of the filter hands focus on', async () => {
+  setup()
+  await userEvent.click(filter(uk.statuses.new))
+  const select = screen.getByRole('combobox', { name: uk.results.status('Frontend Dev') })
+  await userEvent.selectOptions(select, 'new')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  await userEvent.selectOptions(select, 'interview')
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')))
+})
+
+test('exports JSON and CSV as downloads and revokes the blob URL later', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-01T12:00:00Z'))
+  const blobs: Blob[] = []
+  const createObjectURL = vi.fn((b: Blob) => `blob:${blobs.push(b)}`)
+  const revokeObjectURL = vi.fn()
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }))
+  const clicked: HTMLAnchorElement[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    clicked.push(this)
+  })
+  setup()
+
+  fireEvent.click(screen.getByRole('button', { name: uk.tracker.exportJson }))
+  fireEvent.click(screen.getByRole('button', { name: uk.tracker.exportCsv }))
+  expect(clicked.map(a => a.download)).toEqual(['hiremaybe-2026-12-01.json', 'hiremaybe-2026-12-01.csv'])
+  expect(clicked.map(a => a.href)).toEqual(['blob:1', 'blob:2'])
+  expect(blobs[0].type).toBe('application/json')
+  expect(blobs[1].type).toBe('text/csv;charset=utf-8')
+  expect(JSON.parse(await blobs[0].text()).jobs).toHaveLength(2)
+  expect((await blobs[1].text()).split('\r\n')[0]).toContain(uk.tracker.csvHead.join(','))
+
+  expect(revokeObjectURL).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1000)
+  expect(revokeObjectURL.mock.calls).toEqual([['blob:1'], ['blob:2']])
+})
+
+const fileInput = () => document.querySelector('input[type=file]') as HTMLInputElement
+
+test('import button opens the file picker', async () => {
+  setup()
+  const click = vi.spyOn(fileInput(), 'click')
+  await userEvent.click(screen.getByRole('button', { name: uk.tracker.importJson }))
+  expect(click).toHaveBeenCalledOnce()
+})
+
+test('imports a valid file and reports counts', async () => {
+  const { changes } = setup()
+  const file = new File(
+    [
+      JSON.stringify({
+        jobs: [
+          { url: 'https://djinni.co/jobs/777', title: 'Vue Developer', company: 'Imported', status: 'interview' },
+          { url: 'javascript:alert(1)', title: 'x', company: 'y' },
+        ],
+      }),
+    ],
+    'export.json',
+    { type: 'application/json' },
+  )
+  await userEvent.upload(fileInput(), file)
+  expect(await screen.findByText(uk.tracker.imported(1, 0, 1))).toBeTruthy()
+  expect(changes.at(-1)!['https://djinni.co/jobs/777'].status).toBe('interview')
+  expect(screen.getByRole('link', { name: 'Vue Developer ↗' })).toBeTruthy()
+  expect(fileInput().value).toBe('')
+})
+
+test('import reports counts without a skipped part when nothing was skipped', async () => {
+  setup({})
+  const file = new File([JSON.stringify({ jobs: [{ url: 'https://djinni.co/jobs/1', title: 'A', company: 'B' }] })], 'e.json')
+  await userEvent.upload(fileInput(), file)
+  expect(await screen.findByText(uk.tracker.imported(1, 0, 0))).toBeTruthy()
+})
+
+test.each([
+  ['not JSON', 'not json', uk.tracker.notExport],
+  ['JSON without jobs', '{"foo":1}', uk.tracker.noJobsInFile],
+])('import rejects %s', async (_, content, text) => {
+  const { changes } = setup()
+  await userEvent.upload(fileInput(), new File([content], 'x.json'))
+  expect(await screen.findByText(text)).toBeTruthy()
+  expect(changes).toHaveLength(0)
+})
+
+test('import rejects files over 5 MB without reading them', async () => {
+  const { changes } = setup()
+  const big = new File(['{}'], 'big.json')
+  Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 })
+  const text = vi.spyOn(big, 'text')
+  await userEvent.upload(fileInput(), big)
+  expect(await screen.findByText(uk.tracker.fileTooBig)).toBeTruthy()
+  expect(text).not.toHaveBeenCalled()
+  expect(changes).toHaveLength(0)
+})
+
+test('a change event without a file does nothing', () => {
+  const { changes } = setup()
+  fireEvent.change(fileInput(), { target: { files: [] } })
+  expect(changes).toHaveLength(0)
+  expect(screen.getByRole('status').textContent).toBe('')
+})
+
+test('an unverified job is labelled in the tracker list', () => {
+  setup(addFound({}, [job('https://jobs.dou.ua/x', { title: 'Maybe closed', verified: false })]))
+  expect(screen.getByText(`· ${uk.results.unverified}`, { exact: false })).toBeTruthy()
+})
+
+test('a job without the verified field (saved by an older version) is not labelled', () => {
+  const { verified: _, ...legacy } = job('https://jobs.dou.ua/old', { title: 'Old entry' })
+  setup(addFound({}, [legacy as Job]))
+  expect(screen.queryByText(uk.results.unverified, { exact: false })).toBeNull()
+})
+
+test('the tracker row shows the publication date when known', () => {
+  setup(addFound({}, [job('https://jobs.dou.ua/x', { title: 'Dated', postedAt: '2026-11-28' })]))
+  expect(screen.getByText(/^опубліковано /)).toBeTruthy()
+})
+
+test('hidden import input is out of the tab order and named; the visible button opens it', () => {
+  setup()
+  const input = document.querySelector('input[type=file]') as HTMLInputElement
+  expect(input.tabIndex).toBe(-1)
+  expect(input.getAttribute('aria-label')).toBe(uk.tracker.importJson)
+})

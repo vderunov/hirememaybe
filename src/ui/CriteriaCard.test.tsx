@@ -1,0 +1,234 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { Criteria, Profile } from '../criteria.ts'
+import { uk } from '../locales/uk.ts'
+import { apiError, json, message, mockApi, text } from '../test/api.ts'
+import { CriteriaCard } from './CriteriaCard.tsx'
+
+afterEach(() => {
+  vi.doUnmock('../agent/profile.ts')
+})
+
+const base = (patch: Partial<Criteria> = {}): Criteria => ({
+  modes: ['keywords', 'resume'],
+  keywords: [],
+  prompt: '',
+  profile: null,
+  ...patch,
+})
+
+const profile: Profile = {
+  title: 'Frontend Developer',
+  seniority: 'senior',
+  years: 6,
+  skills: ['React', 'TypeScript'],
+  languages: ['English B2'],
+  location: 'Київ',
+  summary: 'Досвідчений розробник.',
+  sources: ['resume'],
+}
+
+function setup(initial: Criteria = base(), apiKey = 'sk-ant-x') {
+  const changes: Partial<Criteria>[] = []
+  let state = initial
+  function Harness() {
+    const [criteria, setCriteria] = useState(initial)
+    return (
+      <CriteriaCard
+        criteria={criteria}
+        apiKey={apiKey}
+        model="claude-sonnet-5-5"
+        onChange={patch => {
+          changes.push(patch)
+          setCriteria(c => (state = { ...c, ...patch }))
+        }}
+      />
+    )
+  }
+  render(<Harness />)
+  return { changes, state: () => state }
+}
+
+const modes = () => within(screen.getByRole('group', { name: uk.criteria.modesLabel }))
+const mode = (label: string) => modes().getByRole('button', { name: label })
+const pdf = (name = 'cv.pdf') => new File(['%PDF-1.4 resume'], name, { type: 'application/pdf' })
+const profileReply = (p: Omit<Profile, 'sources'>) => json(message([text(JSON.stringify(p))]))
+const { sources: _, ...profileData } = profile
+
+test('mode toggles add and remove modes but keep at least one', async () => {
+  const { state } = setup(base({ modes: ['keywords'] }))
+  expect(mode(uk.modes.keywords).getAttribute('aria-pressed')).toBe('true')
+  expect(mode(uk.modes.keywords).getAttribute('aria-disabled')).toBe('true')
+  await userEvent.click(mode(uk.modes.keywords))
+  expect(state().modes).toEqual(['keywords'])
+  await userEvent.click(mode(uk.modes.prompt))
+  expect(mode(uk.modes.keywords).getAttribute('aria-disabled')).toBe('false')
+  expect(state().modes).toEqual(['keywords', 'prompt'])
+  expect(screen.getByLabelText(uk.criteria.prompt)).toBeTruthy()
+  await userEvent.click(mode(uk.modes.keywords))
+  expect(state().modes).toEqual(['prompt'])
+  expect(screen.queryByLabelText(uk.criteria.keywords)).toBeNull()
+})
+
+test('keywords: chips and presets (case-insensitive, hidden once used)', async () => {
+  const { state } = setup(base({ modes: ['keywords'], keywords: ['react'] }))
+  expect(screen.queryByRole('button', { name: '+ React' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: '+ Web3' }))
+  expect(state().keywords).toEqual(['react', 'Web3'])
+  expect(screen.queryByRole('button', { name: '+ Web3' })).toBeNull()
+  expect(document.activeElement).toBe(screen.getByLabelText(uk.criteria.keywords))
+  await userEvent.type(screen.getByLabelText(uk.criteria.keywords), 'Senior{Enter}')
+  expect(state().keywords).toEqual(['react', 'Web3', 'Senior'])
+})
+
+test('presets stop at the keyword limit', async () => {
+  const twenty = Array.from({ length: 20 }, (_, i) => `k${i}`)
+  const { state } = setup(base({ modes: ['keywords'], keywords: twenty }))
+  await userEvent.click(screen.getByRole('button', { name: '+ Web3' }))
+  expect(state().keywords).toEqual(twenty)
+})
+
+test('free-text prompt', async () => {
+  const { state } = setup(base({ modes: ['prompt'] }))
+  const box = screen.getByLabelText(uk.criteria.prompt) as HTMLTextAreaElement
+  expect(box.placeholder).toBe(uk.criteria.promptPlaceholder)
+  await userEvent.type(box, 'React')
+  expect(state().prompt).toBe('React')
+})
+
+test('without a key: the drop zones say so, and document inputs are disabled', () => {
+  setup(base({ modes: ['resume', 'linkedin'] }), '')
+  expect(screen.getAllByText(uk.pdf.needKey)).toHaveLength(2)
+  const inputs = [...document.querySelectorAll('input[type=file]')] as HTMLInputElement[]
+  expect(inputs.every(i => i.disabled)).toBe(true)
+})
+
+test('no key hint when only keywords are used', () => {
+  setup(base({ modes: ['keywords'] }), '')
+  expect(screen.queryByText(uk.pdf.needKey)).toBeNull()
+})
+
+test('resume upload builds the profile; next upload merges into it', async () => {
+  let release!: () => void
+  const gate = new Promise<void>(r => (release = r))
+  const { requests } = mockApi(async () => {
+    await gate
+    return profileReply(profileData)
+  })
+  const { state } = setup()
+  expect(screen.getByText(uk.criteria.resumeDrop)).toBeTruthy()
+  expect(screen.getByText(uk.criteria.resumeNote)).toBeTruthy()
+
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
+  expect(await screen.findByText(uk.pdf.reading, { selector: '[role=status]' })).toBeTruthy()
+  release()
+
+  expect(await screen.findByText(uk.profile.badge)).toBeTruthy()
+  expect(state().profile).toEqual(profile)
+  expect(screen.getByText(uk.criteria.resumeNew)).toBeTruthy()
+  const doc = (requests[0].body.messages as { content: { type: string; source: { data: string } }[] }[])[0].content[0]
+  expect(doc.type).toBe('document')
+  expect(atob(doc.source.data)).toBe('%PDF-1.4 resume')
+
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf('cv2.pdf'))
+  await vi.waitFor(() => expect(requests).toHaveLength(2))
+  const ask = (requests[1].body.messages as { content: { text: string }[] }[])[0].content[1].text
+  expect(ask.startsWith('Previous profile')).toBe(true)
+})
+
+test('profile card: edit and remove', async () => {
+  const { state } = setup(base({ profile }))
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
+  const title = screen.getByLabelText(uk.profile.title)
+  expect(document.activeElement).toBe(title)
+  await userEvent.clear(title)
+  await userEvent.type(title, 'Lead Frontend')
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.save }))
+  expect(state().profile?.title).toBe('Lead Frontend')
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: uk.profile.edit })))
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.remove }))
+  expect(state().profile).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: uk.criteria.title }))
+})
+
+test('profile is hidden when neither resume nor LinkedIn mode is on', () => {
+  setup(base({ modes: ['keywords'], profile }))
+  expect(screen.queryByText(uk.profile.badge)).toBeNull()
+})
+
+test('API error while reading a document is shown', async () => {
+  mockApi(apiError(402, 'billing_error'))
+  const { state } = setup()
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
+  expect((await screen.findByRole('alert')).textContent).toBe(uk.errors.payment)
+  expect(state().profile).toBeNull()
+})
+
+test('a non-PDF file is rejected before any request', async () => {
+  const { fetchMock } = mockApi(profileReply(profileData))
+  setup()
+  await userEvent.upload(
+    document.querySelector('input[type=file]') as HTMLInputElement,
+    new File(['hello'], 'cv.pdf', { type: 'application/pdf' }),
+  )
+  expect((await screen.findByRole('alert')).textContent).toBe(uk.pdf.notPdf)
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test('module load failure is shown', async () => {
+  vi.doMock('../agent/profile.ts', () => {
+    throw new Error('chunk failed')
+  })
+  setup()
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
+  expect((await screen.findByRole('alert')).textContent).toBe(uk.moduleFailed)
+  expect(screen.queryByText(uk.pdf.reading)).toBeNull()
+})
+
+test('LinkedIn: pasted text becomes the profile', async () => {
+  const { requests } = mockApi(profileReply({ ...profileData, title: 'From LinkedIn' }))
+  const { state } = setup(base({ modes: ['linkedin'] }))
+  await userEvent.click(screen.getByRole('button', { name: uk.linkedin.tabPaste }))
+  await userEvent.click(screen.getByLabelText(uk.linkedin.pasteLabel))
+  await userEvent.paste('x'.repeat(250))
+  await userEvent.click(screen.getByRole('button', { name: uk.linkedin.read }))
+  expect(await screen.findByText(uk.profile.badge)).toBeTruthy()
+  expect(state().profile).toMatchObject({ title: 'From LinkedIn', sources: ['linkedin'] })
+  const doc = (requests[0].body.messages as { content: { source: { type: string } }[] }[])[0].content[0]
+  expect(doc.source.type).toBe('text')
+})
+
+test('after a read, a clear "done" message says what happened and the profile card flashes', async () => {
+  mockApi(profileReply(profileData), profileReply({ ...profileData, skills: ['React', 'Docker', 'Go'] }))
+  setup(base({ modes: ['resume', 'linkedin'] }))
+
+  await userEvent.upload(document.querySelectorAll('input[type=file]')[0] as HTMLInputElement, pdf())
+  expect(await screen.findByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume))).toBeTruthy()
+  expect(screen.getByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume)).getAttribute('role')).toBe('status')
+  expect(screen.getByText(uk.profile.badge).closest('[data-fresh]')?.getAttribute('data-fresh')).toBe('true')
+
+  // LinkedIn PDF merges in: the message moves to the LinkedIn block and counts the new skills.
+  await userEvent.upload(document.querySelectorAll('input[type=file]')[1] as HTMLInputElement, pdf('Profile.pdf'))
+  expect(await screen.findByText(uk.criteria.profileUpdated(uk.criteria.fromSource.linkedin, 2))).toBeTruthy()
+  expect(screen.queryByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume))).toBeNull()
+  expect(screen.getByText(uk.linkedin.pdfDropAgain)).toBeTruthy()
+})
+
+test('a failed read clears the previous "done" message', async () => {
+  mockApi(profileReply(profileData), apiError(401, 'authentication_error'))
+  setup()
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
+  expect(await screen.findByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume))).toBeTruthy()
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf('again.pdf'))
+  expect(await screen.findByText(uk.errors.auth)).toBeTruthy()
+  expect(screen.queryByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume))).toBeNull()
+})
+
+test('updating with nothing new says so', async () => {
+  mockApi(profileReply(profileData))
+  setup(base({ modes: ['resume'], profile }))
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
+  expect(await screen.findByText(uk.criteria.profileUpdated(uk.criteria.fromSource.resume, 0))).toBeTruthy()
+})

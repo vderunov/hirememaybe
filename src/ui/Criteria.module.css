@@ -1,0 +1,372 @@
+.seg {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+
+  & button {
+    border: 1px solid var(--line);
+    background: none;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 13px;
+    color: var(--muted);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  & button[aria-pressed="true"] {
+    color: var(--text);
+    border-color: rgb(255 154 61 / 0.5);
+    background: rgb(255 154 61 / 0.08);
+  }
+
+  & button[aria-pressed="true"]::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sun-2);
+  }
+}
+
+.block + .block,
+.profile + .block {
+  margin-top: 22px;
+}
+
+.input {
+  width: 100%;
+  background: rgb(0 0 0 / 0.25);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  resize: vertical;
+
+  &:focus {
+    outline: 2px solid transparent;
+    border-color: rgb(255 154 61 / 0.6);
+    box-shadow: 0 0 0 4px rgb(255 154 61 / 0.12);
+  }
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.preset {
+  border: 1px dashed var(--line-2);
+  background: none;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+
+  &:hover {
+    border-style: solid;
+    color: var(--text);
+  }
+}
+
+.drop {
+  display: block;
+  border: 1.5px dashed var(--line-2);
+  border-radius: 14px;
+  padding: 26px;
+  text-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+
+  & strong {
+    color: var(--text);
+  }
+
+  &:hover,
+  &[data-over="true"],
+  &:focus-within {
+    border-color: var(--sun-2);
+    background: rgb(255 154 61 / 0.04);
+  }
+
+  &:focus-within {
+    outline: 2px solid transparent;
+  }
+
+  &[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.busy {
+  color: var(--sun-2);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.profile {
+  padding: 16px;
+  border-radius: 14px;
+  background: rgb(94 230 176 / 0.05);
+  border: 1px solid rgb(94 230 176 / 0.25);
+  margin-bottom: 22px;
+}
+
+.editing {
+  background: var(--glass);
+  border-color: var(--line-2);
+}
+
+.profileHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.badge {
+  font: 600 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mint);
+}
+
+.from {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.facts {
+  font-weight: 500;
+}
+
+.skills {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.summary {
+  font: italic 14px / 1.5 var(--serif);
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+.formGrid {
+  display: grid;
+  /* Location gets the widest column: "Dnipro, Ukraine (Remote)" must fit. */
+  grid-template-columns: 1.6fr 1fr 0.8fr 2fr;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  & select {
+    width: 100%;
+    padding: 10px;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.primary {
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: 13px;
+  color: #1b0c04;
+  background: var(--sun);
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.liMark {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font: 700 14px var(--sans);
+  background: #0a66c2;
+  color: #fff;
+}
+
+a[aria-disabled="true"] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.minitabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 12px;
+
+  & button {
+    border: 0;
+    background: none;
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  & button[aria-pressed="true"] {
+    background: var(--glass-2);
+    color: var(--text);
+  }
+}
+
+.steps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13.5px;
+  color: var(--muted);
+  counter-reset: step;
+
+  & li {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    counter-increment: step;
+  }
+
+  & li::before {
+    content: counter(step);
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font: 600 11px var(--mono);
+    background: var(--sun);
+    color: #1b0c04;
+  }
+
+  & kbd {
+    font: 500 12px var(--mono);
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--line-2);
+    background: rgb(0 0 0 / 0.3);
+    color: var(--text);
+  }
+}
+
+.counter {
+  font: 12px var(--mono);
+  color: var(--faint);
+}
+
+.error {
+  font-size: 13px;
+  color: var(--rose);
+  margin-top: 12px;
+}
+
+.facts,
+.skills,
+.summary {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .seg button,
+  .minitabs button {
+    min-height: 40px;
+  }
+
+  .preset {
+    min-height: 36px;
+  }
+
+  .drop {
+    padding: 20px 14px;
+  }
+
+  .profileHead {
+    flex-wrap: wrap;
+  }
+
+  .primary,
+  .input {
+    min-height: 44px;
+  }
+
+  .formGrid select {
+    min-height: 44px;
+  }
+
+  .steps {
+    align-items: start;
+
+    & li {
+      align-items: start;
+    }
+  }
+}
+
+.liOpen {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: rgb(10 102 194 / 0.12);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    background: rgb(10 102 194 / 0.22);
+  }
+}
+
+.done {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--mint);
+  background: rgb(94 230 176 / 0.08);
+  border: 1px solid rgb(94 230 176 / 0.3);
+}
+
+.profile[data-fresh="true"] {
+  animation: flash 1.8s ease-out;
+}
+
+@keyframes flash {
+  0%,
+  30% {
+    box-shadow: 0 0 0 3px rgb(94 230 176 / 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(94 230 176 / 0);
+  }
+}

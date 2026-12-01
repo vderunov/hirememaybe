@@ -1,0 +1,224 @@
+import { expect, test } from 'vitest'
+import { uk } from './locales/uk.ts'
+import { allowedDomains, BOARDS, loadSources, type Sources, saveSources, searchTargets, unresolvedNames } from './sources.ts'
+
+const base: Sources = {
+  boards: { djinni: true, dou: true },
+  custom: [],
+  resolved: {},
+  lastSearched: {},
+  top50: { on: false, types: [] },
+}
+
+test('defaults: both boards on, no custom sources', () => {
+  expect(loadSources()).toEqual(base)
+})
+
+test('save and load; partial saved boards merge with defaults', () => {
+  saveSources({ ...base, custom: ['SoftServe'] })
+  expect(loadSources().custom).toEqual(['SoftServe'])
+  localStorage.setItem('hmm:v1:sources', '{"boards":{"dou":false}}')
+  expect(loadSources().boards).toEqual({ djinni: true, dou: false })
+})
+
+test('corrupt storage falls back to defaults', () => {
+  localStorage.setItem('hmm:v1:sources', 'nope')
+  expect(loadSources()).toEqual(base)
+})
+
+test('board search URLs are encoded ready-made links', () => {
+  const [djinni, dou] = BOARDS
+  expect(djinni.searchUrls('React Senior')).toEqual([
+    'https://djinni.co/jobs/?all_keywords=React%20Senior&search_type=full-text',
+    'https://djinni.co/jobs/',
+  ])
+  expect(dou.searchUrls('C# & .NET')[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=C%23%20%26%20.NET')
+  expect(dou.searchUrls('x')).toHaveLength(2)
+})
+
+test('unresolvedNames: only names without a resolution', () => {
+  const s: Sources = {
+    ...base,
+    custom: ['SoftServe', 'EPAM', 'macpaw.com', 'http://192.168.0.1'],
+    resolved: { EPAM: { status: 'not_found' } },
+  }
+  expect(unresolvedNames(s)).toEqual(['SoftServe'])
+})
+
+test('searchTargets: enabled boards, valid URLs and confirmed companies only', () => {
+  const s: Sources = {
+    boards: { djinni: false, dou: true },
+    custom: ['macpaw.com/careers', 'http://192.168.0.1', 'SoftServe', 'EPAM', 'Nowhere', 'Pending'],
+    resolved: {
+      SoftServe: {
+        status: 'found',
+        company: 'SoftServe',
+        url: 'https://career.softserveinc.com',
+        host: 'career.softserveinc.com',
+        confirmed: true,
+      },
+      EPAM: { status: 'found', company: 'EPAM', url: 'https://www.epam.com/careers', host: 'www.epam.com', confirmed: false },
+      Nowhere: { status: 'not_found' },
+    },
+    lastSearched: {},
+    top50: { on: false, types: [] },
+  }
+  expect(searchTargets(s)).toEqual([
+    { label: 'DOU', url: 'https://jobs.dou.ua', host: 'jobs.dou.ua', keys: [], board: 'dou' },
+    { label: 'macpaw.com', url: 'https://macpaw.com/careers', host: 'macpaw.com', keys: ['macpaw.com/careers'] },
+    { label: 'SoftServe', url: 'https://career.softserveinc.com', host: 'career.softserveinc.com', keys: ['SoftServe'] },
+  ])
+})
+
+test('allowedDomains is the unique host list', () => {
+  const s: Sources = { ...base, custom: ['https://jobs.dou.ua/companies/acme', 'djinni.co/jobs'] }
+  expect(allowedDomains(s)).toEqual(['djinni.co', 'jobs.dou.ua'])
+})
+
+test('isMultiTenant recognizes shared job hosts and their subdomains only', async () => {
+  const { isMultiTenant } = await import('./sources.ts')
+  expect(isMultiTenant('jobs.lever.co')).toBe(true)
+  expect(isMultiTenant('someone.github.io')).toBe(true)
+  expect(isMultiTenant('djinni.co')).toBe(false)
+  expect(isMultiTenant('notlever.co')).toBe(false)
+  expect(isMultiTenant('acme.wd3.myworkdayjobs.com')).toBe(true)
+  expect(isMultiTenant('jobs.dou.ua')).toBe(true)
+})
+
+test('onTarget: a custom DOU company source accepts only that company, the DOU board accepts all', async () => {
+  const { onTarget } = await import('./sources.ts')
+  const company = [{ host: 'jobs.dou.ua', url: 'https://jobs.dou.ua/companies/acme' }]
+  expect(onTarget(company, 'https://jobs.dou.ua/companies/acme/vacancies/1')).toBe(true)
+  expect(onTarget(company, 'https://jobs.dou.ua/companies/other/vacancies/1')).toBe(false)
+  const board = [{ host: 'jobs.dou.ua', url: 'https://jobs.dou.ua' }]
+  expect(onTarget(board, 'https://jobs.dou.ua/companies/other/vacancies/1')).toBe(true)
+})
+
+test('onTarget: a source URL with a trailing slash still scopes its path', async () => {
+  const { onTarget } = await import('./sources.ts')
+  const t = [{ host: 'boards.greenhouse.io', url: 'https://boards.greenhouse.io/acme/' }]
+  expect(onTarget(t, 'https://boards.greenhouse.io/acme/jobs/1')).toBe(true)
+  expect(onTarget(t, 'https://boards.greenhouse.io/other/jobs/1')).toBe(false)
+})
+
+// Anything on the same origin can write storage; resolved pages become allowed domains.
+test('loadSources re-validates everything read from storage', () => {
+  localStorage.setItem(
+    'hmm:v1:sources',
+    JSON.stringify({
+      boards: { djinni: 'yes', dou: false, evil: true },
+      custom: ['Acme', 'Bad', 'Mismatch', 'Gone', 42, 'x'.repeat(201), 'Acme'],
+      resolved: {
+        Acme: { status: 'found', company: 'A'.repeat(100), url: 'https://acme.com/jobs', host: 'acme.com', confirmed: 'true' },
+        Bad: { status: 'found', company: 'Bad', url: 'javascript:alert(1)', host: 'evil.com', confirmed: true },
+        Mismatch: { status: 'found', company: 'M', url: 'https://EVIL.com/', host: 'evil.com', confirmed: true },
+        Gone: { status: 'not_found' },
+        Ghost: { status: 'found', company: 'G', url: 'https://ghost.com', host: 'ghost.com', confirmed: true },
+      },
+    }),
+  )
+  const s = loadSources()
+  expect(s.boards).toEqual({ djinni: true, dou: false })
+  expect(s.custom).toEqual(['Acme', 'Bad', 'Mismatch', 'Gone'])
+  expect(s.resolved).toEqual({
+    Acme: { status: 'found', company: 'A'.repeat(80), url: 'https://acme.com/jobs', host: 'acme.com', confirmed: false },
+    Gone: { status: 'not_found' },
+  })
+})
+
+test('loadSources caps custom sources at 100 and survives null or odd shapes', () => {
+  localStorage.setItem(
+    'hmm:v1:sources',
+    JSON.stringify({ custom: Array.from({ length: 120 }, (_, i) => `c${i}.com`), resolved: null }),
+  )
+  expect(loadSources().custom).toHaveLength(100)
+  localStorage.setItem('hmm:v1:sources', 'null')
+  expect(loadSources()).toEqual(base)
+  localStorage.setItem('hmm:v1:sources', JSON.stringify({ custom: 'nope', boards: null }))
+  expect(loadSources()).toEqual(base)
+})
+
+const many = (n: number): Sources => ({
+  ...base,
+  boards: { djinni: true, dou: false },
+  custom: Array.from({ length: n }, (_, i) => `c${i}.com`),
+})
+
+test('a search takes the boards plus 20 custom sources, never-searched first in list order', () => {
+  const targets = searchTargets(many(30))
+  expect(targets[0].label).toBe('Djinni')
+  expect(targets.slice(1).map(t => t.keys[0])).toEqual(Array.from({ length: 20 }, (_, i) => `c${i}.com`))
+})
+
+test('after a search its sources go to the back; the next search takes the rest', async () => {
+  const { markSearched } = await import('./sources.ts')
+  const s = many(30)
+  const first = searchTargets(s).flatMap(t => t.keys)
+  const after = markSearched(s, first, 1000)
+  const second = searchTargets(after).flatMap(t => t.keys)
+  expect(second.slice(0, 10)).toEqual(Array.from({ length: 10 }, (_, i) => `c${i + 20}.com`))
+  // Then the oldest of the first batch fill the remaining 10 places.
+  expect(second.slice(10)).toEqual(first.slice(0, 10))
+})
+
+test('loadSources keeps only numeric lastSearched entries for listed sources', () => {
+  localStorage.setItem(
+    'hmm:v1:sources',
+    JSON.stringify({ custom: ['a.com', 'b.com'], lastSearched: { 'a.com': 5, 'b.com': 'x', 'gone.com': 7 } }),
+  )
+  expect(loadSources().lastSearched).toEqual({ 'a.com': 5 })
+})
+
+test('loadSources keeps a valid Top-50 selection only', () => {
+  localStorage.setItem(
+    'hmm:v1:sources',
+    JSON.stringify({ top50: { on: 'yes', types: ['product', 'evil', 'outstaff', 'hybrid'] } }),
+  )
+  expect(loadSources().top50).toEqual({ on: false, types: ['product', 'hybrid'] })
+  localStorage.setItem('hmm:v1:sources', JSON.stringify({ top50: { on: true } }))
+  expect(loadSources().top50).toEqual({ on: true, types: [] })
+})
+
+test('Top-50: companies with a DOU page, filtered by type; a search target that accepts only their vacancies', async () => {
+  const { top50Companies, top50Rank, onTarget } = await import('./sources.ts')
+  const { TOP50 } = await import('./data/top50.ts')
+  const all = top50Companies({ ...base, top50: { on: true, types: [] } })
+  expect(all).toHaveLength(TOP50.companies.filter(c => c.slug).length)
+  const product = top50Companies({ ...base, top50: { on: true, types: ['product'] } })
+  expect(product.length).toBeGreaterThan(0)
+  expect(product.every(c => c.type === 'product')).toBe(true)
+
+  expect(searchTargets({ ...base, top50: { on: false, types: [] } }).some(t => t.top50)).toBe(false)
+  const only = { ...base, boards: { djinni: false, dou: false }, top50: { on: true, types: ['product' as const] } }
+  const [target] = searchTargets(only)
+  expect(target).toMatchObject({ host: 'jobs.dou.ua', top50: product.map(c => c.slug) })
+  expect(allowedDomains(only)).toEqual(['jobs.dou.ua'])
+
+  const ajax = product.find(c => c.slug === 'ajax-systems')!
+  expect(onTarget([target], `https://jobs.dou.ua/companies/${ajax.slug}/vacancies/123/`)).toBe(true)
+  expect(onTarget([target], 'https://jobs.dou.ua/companies/softserve/vacancies/1/')).toBe(false) // service, not selected
+  expect(onTarget([target], 'https://jobs.dou.ua/companies/ajax-systems-evil/vacancies/1/')).toBe(false)
+  expect(onTarget([target], 'https://djinni.co/companies/ajax-systems/x')).toBe(false)
+
+  expect(top50Rank('https://jobs.dou.ua/companies/softserve/vacancies/1')).toBe(2)
+  expect(top50Rank('https://jobs.dou.ua/companies/unknown-co/vacancies/1')).toBeNull()
+  expect(top50Rank('https://djinni.co/jobs/1')).toBeNull()
+})
+
+test('Top-50 rotates 20 companies per search; the label says so; keys are remembered across loads', async () => {
+  const { markSearched } = await import('./sources.ts')
+  const s: Sources = { ...base, boards: { djinni: false, dou: false }, top50: { on: true, types: [] } }
+  const [first] = searchTargets(s)
+  expect(first.companies).toHaveLength(20)
+  expect(first.companies![0].rank).toBe(1)
+  expect(first.top50!.length).toBeGreaterThan(20) // all selected companies stay acceptable
+  expect(first.label).toBe(uk.sources.top50Batch(20, first.top50!.length))
+  const next = searchTargets(markSearched(s, first.keys!, 1000))[0]
+  expect(next.companies![0].rank).toBeGreaterThan(20)
+
+  localStorage.setItem('hmm:v1:sources', JSON.stringify({ lastSearched: { 'top50:softserve': 9, 'top50:nope': 1 } }))
+  expect(loadSources().lastSearched).toEqual({ 'top50:softserve': 9 })
+
+  const hybrid = searchTargets({ ...s, top50: { on: true, types: ['hybrid'] } })[0]
+  expect(hybrid.label).toBe(uk.sources.top50Label) // a selection of 20 or fewer needs no batch label
+})

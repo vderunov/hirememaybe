@@ -1,0 +1,73 @@
+import { t } from '../i18n.ts'
+import { parsePosted } from './dates.ts'
+
+type SourceInput = { kind: 'url'; url: string; host: string } | { kind: 'name'; name: string } | { kind: 'bad'; reason: string }
+
+const NAME = /^[\p{L}\p{N}][\p{L}\p{N} .&'’-]{1,59}$/u
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
+const PRIVATE_HOST = /(^|\.)(localhost|localdomain|local|internal|intranet|lan|home|corp|test|example|invalid|arpa|onion)$/i
+// The last label is a letter TLD or a punycode one: .укр is xn--j1amh after URL parsing.
+const DOMAIN = /^([a-z\d]([a-z\d-]{0,61}[a-z\d])?\.)+([a-z]{2,63}|xn--[a-z\d-]{1,59})$/
+
+export function classifySource(raw: string): SourceInput {
+  const value = raw.trim()
+  if (!value) return { kind: 'bad', reason: t.validate.empty }
+  if (value.length > 200) return { kind: 'bad', reason: t.validate.tooLong }
+
+  const looksLikeUrl = /^[a-z][a-z\d+.-]*:/i.test(value) || (!/\s/.test(value) && /\.[a-z]{2,}(\/|$)/i.test(value))
+  if (!looksLikeUrl) return NAME.test(value) ? { kind: 'name', name: value } : { kind: 'bad', reason: t.validate.badName }
+
+  const url = parseUrl(value)
+  return typeof url === 'string' ? { kind: 'bad', reason: url } : { kind: 'url', ...url }
+}
+
+// Returns a normalized URL or the reason it is refused.
+// keepQuery: vacancy links often need it (e.g. ?gh_jid=123); source pages do not.
+export function parseUrl(value: string, { keepQuery = false } = {}) {
+  if (value.length > 500) return t.validate.tooLong
+  let url: URL
+  try {
+    url = new URL(/^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`)
+  } catch {
+    return t.validate.badUrl
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return t.validate.protocol
+  if (url.username || url.password) return t.validate.credentials
+  if (url.port) return t.validate.port
+  const host = url.hostname.toLowerCase()
+  if (host.startsWith('[') || IPV4.test(host)) return t.validate.ip
+  if (!DOMAIN.test(host)) return t.validate.domain
+  if (PRIVATE_HOST.test(host)) return t.validate.private
+  // Drop the fragment always and the query by default: tracking params are noise.
+  const path = url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '')
+  const query = keepQuery ? new URLSearchParams([...url.searchParams].filter(([k]) => !k.startsWith('utm_'))).toString() : ''
+  // Long query strings can smuggle data out when the user clicks a saved link.
+  if (query.length > 200 || path.length > 300) return t.validate.tooLong
+  // Keep the scheme: rewriting http to https breaks links on sites that serve only http.
+  return { url: `${url.protocol}//${host}${path}${query ? `?${query}` : ''}`, host }
+}
+
+const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+
+// One vacancy from the model or from an imported file: both are untrusted, so both go through the same caps.
+// Null when the URL is refused or the title or company is missing.
+export function sanitizeJob(raw: unknown) {
+  const r = (raw ?? {}) as Record<string, unknown>
+  const parsed = typeof r.url === 'string' ? parseUrl(r.url, { keepQuery: true }) : 'no url'
+  const title = text(r.title, 140)
+  const company = text(r.company, 80)
+  if (typeof parsed === 'string' || !title || !company) return null
+  return {
+    url: parsed.url,
+    host: parsed.host,
+    title,
+    company,
+    location: text(r.location, 80),
+    remote: typeof r.remote === 'boolean' ? r.remote : null,
+    seniority: text(r.seniority, 30),
+    salary: text(r.salary, 60),
+    postedAt: parsePosted(r.postedAt),
+    matchScore: Math.max(0, Math.min(100, Math.round(Number(r.matchScore) || 0))),
+    matchReason: text(r.matchReason, 400) ?? '',
+  }
+}

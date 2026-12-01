@@ -1,0 +1,290 @@
+import { memo, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { TOP50 } from '../data/top50.ts'
+import { lang, t } from '../i18n.ts'
+import { classifySource } from '../lib/validate.ts'
+import { BOARDS, COMPANY_TYPES, MAX_CUSTOM, type Resolution, type Sources, top50Companies, unresolvedNames } from '../sources.ts'
+import { ChipInput } from './ChipInput.tsx'
+import css from './Sources.module.css'
+
+// One resolve request has 10 web searches, so names are resolved in batches.
+const RESOLVE_BATCH = 10
+
+const describe = (value: string) => {
+  const input = classifySource(value)
+  if (input.kind === 'url') return { tone: 'url' as const, tag: 'url', label: input.url.replace('https://', '') }
+  if (input.kind === 'name') return { tone: 'name' as const, tag: t.sources.tagName, label: value }
+  return { tone: 'bad' as const, tag: t.sources.tagBad, label: value, title: input.reason }
+}
+
+export const SourcesCard = memo(function SourcesCard({
+  sources,
+  onChange,
+  apiKey,
+  model,
+}: {
+  sources: Sources
+  // Takes an update, not a value: a resolve that finishes later must not undo edits made meanwhile.
+  onChange: (update: (current: Sources) => Sources) => void
+  apiKey: string
+  model: string
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const id = useId()
+  const pending = unresolvedNames(sources)
+  const batch = pending.slice(0, RESOLVE_BATCH)
+  const bad = sources.custom.flatMap(value => {
+    const input = classifySource(value)
+    return input.kind === 'bad' ? [{ value, reason: input.reason }] : []
+  })
+  const names = sources.custom.filter(v => classifySource(v).kind === 'name' && sources.resolved[v])
+
+  const list = useRef<HTMLUListElement>(null)
+  const resolveButton = useRef<HTMLButtonElement>(null)
+  // Answers replace a row's buttons, and Retry or a finished resolve removes the button that had focus:
+  // move focus to the row's new first button, or back to Resolve when the row is gone.
+  const focusRow = (name: string) =>
+    requestAnimationFrame(() => {
+      const row = [...(list.current?.querySelectorAll('li') ?? [])].find(li => li.dataset.name === name)
+      const target = row?.querySelector('button') ?? resolveButton.current
+      target?.focus()
+    })
+
+  const answer = (name: string, r: Resolution | null) => {
+    onChange(s => {
+      const resolved = { ...s.resolved }
+      if (r) resolved[name] = r
+      else delete resolved[name]
+      return { ...s, resolved }
+    })
+    focusRow(name)
+  }
+
+  const resolve = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const { resolveCompanies } = await import('../agent/resolve.ts')
+      const result = await resolveCompanies(apiKey, model, batch)
+      if (result.ok) {
+        const hadFocus = document.activeElement === resolveButton.current
+        // Outside an event handler React commits later; render now so focusRow finds the new rows.
+        flushSync(() => onChange(s => ({ ...s, resolved: { ...s.resolved, ...result.resolved } })))
+        if (hadFocus) focusRow(batch[0])
+      } else setError(result.message)
+    } catch {
+      setError(t.moduleFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby={`${id}-title`}>
+      <div className="step">
+        <span className="n">02</span>
+        <div>
+          <h2 id={`${id}-title`}>{t.sources.title}</h2>
+        </div>
+      </div>
+
+      <div className={css.boards}>
+        {BOARDS.map(b => (
+          <label key={b.id} className={css.board}>
+            <span className={css.mark} data-board={b.id} aria-hidden="true">
+              {b.mark}
+            </span>
+            <span>
+              <b>{b.label}</b>
+              <small>{b.sub}</small>
+            </span>
+            <span className="spacer" />
+            <input
+              type="checkbox"
+              role="switch"
+              checked={sources.boards[b.id]}
+              aria-checked={sources.boards[b.id]}
+              onChange={e => {
+                const on = e.target.checked
+                onChange(s => ({ ...s, boards: { ...s.boards, [b.id]: on } }))
+              }}
+            />
+          </label>
+        ))}
+      </div>
+
+      <div className={css.top50} data-on={sources.top50.on}>
+        <label className={css.board}>
+          <span className={css.mark} data-board="top50" aria-hidden="true">
+            50
+          </span>
+          <span>
+            <b>{t.sources.top50Label}</b>
+            <small>{t.sources.top50Sub(TOP50.edition[lang], top50Companies(sources).length)}</small>
+          </span>
+          <span className="spacer" />
+          <input
+            type="checkbox"
+            role="switch"
+            checked={sources.top50.on}
+            aria-checked={sources.top50.on}
+            onChange={e => {
+              const on = e.target.checked
+              onChange(s => ({ ...s, top50: { ...s.top50, on } }))
+            }}
+          />
+        </label>
+        {sources.top50.on && (
+          <div className={css.types}>
+            <fieldset aria-label={t.sources.top50Types} className={css.typeChips}>
+              <button
+                type="button"
+                aria-pressed={sources.top50.types.length === 0}
+                onClick={() => onChange(s => ({ ...s, top50: { ...s.top50, types: [] } }))}
+              >
+                {t.sources.top50All}
+              </button>
+              {COMPANY_TYPES.map(type => {
+                const pressed = sources.top50.types.includes(type)
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={pressed}
+                    onClick={() =>
+                      onChange(s => {
+                        const types = s.top50.types.includes(type)
+                          ? s.top50.types.filter(x => x !== type)
+                          : [...s.top50.types, type]
+                        return { ...s, top50: { ...s.top50, types } }
+                      })
+                    }
+                  >
+                    {t.sources.top50Type[type]}
+                  </button>
+                )
+              })}
+            </fieldset>
+            <a href={TOP50.article} target="_blank" rel="noopener noreferrer" className={css.attribution}>
+              {t.sources.top50Source} ↗
+            </a>
+          </div>
+        )}
+      </div>
+
+      <label className="lbl" htmlFor={`${id}-custom`}>
+        {t.sources.custom}
+      </label>
+      <ChipInput
+        id={`${id}-custom`}
+        values={sources.custom}
+        onChange={custom => {
+          // Forget what we resolved for names the user removed.
+          const keep = <T,>(record: Record<string, T>) =>
+            Object.fromEntries(Object.entries(record).filter(([name]) => custom.includes(name)))
+          onChange(s => ({ ...s, custom, resolved: keep(s.resolved), lastSearched: keep(s.lastSearched) }))
+        }}
+        max={MAX_CUSTOM}
+        maxLength={200}
+        placeholder={t.sources.placeholder}
+        describe={describe}
+      />
+      <div className={css.hint}>
+        <span>
+          {sources.custom.length} / {MAX_CUSTOM}
+        </span>
+      </div>
+
+      {bad.length > 0 && (
+        <div className={css.error}>
+          <p>{t.sources.bad(bad.length)}</p>
+          <ul>
+            {bad.map(b => (
+              <li key={b.value}>
+                <b>{b.value.slice(0, 60)}</b> — {b.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {pending.length > 0 && (
+        <div className={css.resolveBox}>
+          <p>
+            <b>{batch.join(', ')}</b>
+            {pending.length > batch.length && ` ${t.sources.resolveMore(pending.length - batch.length)}`}
+          </p>
+          <button
+            ref={resolveButton}
+            type="button"
+            className={css.primary}
+            disabled={!apiKey}
+            aria-disabled={busy}
+            onClick={resolve}
+          >
+            {busy ? t.sources.resolving : t.sources.resolveButton}
+          </button>
+          <span className={css.cost}>{apiKey ? '≈ $0.05' : t.sources.needKey}</span>
+        </div>
+      )}
+
+      {names.length > 0 && (
+        <ul ref={list} className={css.resolved}>
+          {names.map(name => {
+            const r = sources.resolved[name]
+            if (r.status === 'not_found')
+              return (
+                <li key={name} data-name={name} data-state="missing">
+                  <span className={css.name}>{name}</span>
+                  <span className={css.what}>{t.sources.notFound}</span>
+                  <button type="button" className="ghost" onClick={() => answer(name, null)}>
+                    {t.sources.retry}
+                    <span className="sr-only">: {name}</span>
+                  </button>
+                </li>
+              )
+            return (
+              <li key={name} data-name={name} data-state={r.confirmed ? 'ok' : 'ask'}>
+                <span className={css.name}>{name}</span>
+                <span className={css.what}>
+                  → {r.company} ·{' '}
+                  <a href={r.url} target="_blank" rel="noopener noreferrer">
+                    {r.url.replace('https://', '')} ↗
+                  </a>
+                </span>
+                {r.confirmed ? (
+                  <>
+                    <span className={css.ok}>{t.sources.confirmed}</span>
+                    <button type="button" className="ghost" onClick={() => answer(name, { ...r, confirmed: false })}>
+                      {t.sources.change}
+                      <span className="sr-only">: {name}</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className={css.primary} onClick={() => answer(name, { ...r, confirmed: true })}>
+                      {t.sources.yes}
+                      <span className="sr-only">: {name}</span>
+                    </button>
+                    <button type="button" className="ghost" onClick={() => answer(name, { status: 'not_found' })}>
+                      {t.sources.no}
+                      <span className="sr-only">: {name}</span>
+                    </button>
+                  </>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {error && (
+        <p className={css.error} role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+})

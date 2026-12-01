@@ -1,0 +1,110 @@
+import { expect, test } from 'vitest'
+import { type Criteria, hasCriteria, loadCriteria, type Profile, saveCriteria } from './criteria.ts'
+
+const profile: Profile = {
+  title: 'Frontend Developer',
+  seniority: 'senior',
+  years: 6,
+  skills: ['React'],
+  languages: [],
+  location: null,
+  summary: '',
+  sources: ['resume'],
+}
+const base: Criteria = { modes: ['keywords'], keywords: [], prompt: '', profile: null }
+
+test('defaults to keywords + resume with nothing filled', () => {
+  expect(loadCriteria()).toEqual({ modes: ['keywords', 'resume'], keywords: [], prompt: '', profile: null })
+})
+
+test('save and load round trip, merged over defaults', () => {
+  saveCriteria({ ...base, keywords: ['React'] })
+  expect(loadCriteria()).toEqual({ ...base, keywords: ['React'] })
+  localStorage.setItem('hmm:v1:criteria', '{"prompt":"x"}')
+  expect(loadCriteria()).toMatchObject({ prompt: 'x', modes: ['keywords', 'resume'] })
+})
+
+test('corrupt storage falls back to defaults', () => {
+  localStorage.setItem('hmm:v1:criteria', '{oops')
+  expect(loadCriteria().modes).toEqual(['keywords', 'resume'])
+})
+
+test('hasCriteria needs something to search by in an enabled mode', () => {
+  expect(hasCriteria(base)).toBe(false)
+  expect(hasCriteria({ ...base, keywords: ['React'] })).toBe(true)
+  // Filled but disabled modes do not count.
+  expect(hasCriteria({ ...base, modes: ['prompt'], keywords: ['React'] })).toBe(false)
+  expect(hasCriteria({ ...base, modes: ['prompt'], prompt: '   ' })).toBe(false)
+  expect(hasCriteria({ ...base, modes: ['prompt'], prompt: 'React jobs' })).toBe(true)
+  expect(hasCriteria({ ...base, modes: ['resume'], profile })).toBe(true)
+  expect(hasCriteria({ ...base, modes: ['linkedin'], profile })).toBe(true)
+  expect(hasCriteria({ ...base, modes: ['resume'] })).toBe(false)
+})
+
+test('skills have a safety cap of 100, far above any real profile', async () => {
+  const { sanitizeProfile } = await import('./criteria.ts')
+  expect(sanitizeProfile({ skills: Array.from({ length: 150 }, (_, i) => `s${i}`) }).skills).toHaveLength(100)
+})
+
+test('sanitizeProfile caps every field to the edit form limits', async () => {
+  const { sanitizeProfile } = await import('./criteria.ts')
+  const p = sanitizeProfile({
+    title: `  ${'T'.repeat(200)}  `,
+    seniority: 'god',
+    years: 7.5,
+    skills: ['React', 'React', ' ', 42, 'S'.repeat(100), ...Array.from({ length: 40 }, (_, i) => `s${i}`)],
+    languages: Array.from({ length: 10 }, (_, i) => `L${i}`),
+    location: '   ',
+    summary: 'x'.repeat(5000),
+    sources: ['resume', 'evil', 'linkedin', 'resume'],
+  })
+  expect(p.title).toHaveLength(80)
+  expect(p.seniority).toBeNull()
+  expect(p.years).toBeNull()
+  expect(p.skills).toHaveLength(42)
+  expect(p.skills.slice(0, 2)).toEqual(['React', 'S'.repeat(40)])
+  expect(p.languages).toHaveLength(6)
+  expect(p.location).toBeNull()
+  expect(p.summary).toHaveLength(600)
+  expect(p.sources).toEqual(['resume', 'linkedin'])
+  expect(sanitizeProfile({ years: 61 }).years).toBeNull()
+  expect(sanitizeProfile({ years: 6, seniority: 'senior' })).toMatchObject({
+    years: 6,
+    seniority: 'senior',
+    title: '',
+    skills: [],
+  })
+})
+
+test('a stored profile that is not an object is dropped', async () => {
+  const { loadCriteria } = await import('./criteria.ts')
+  for (const profile of [null, 'profile', 42]) {
+    localStorage.setItem('hmm:v1:criteria', JSON.stringify({ profile }))
+    expect(loadCriteria().profile).toBeNull()
+  }
+})
+
+test('loadCriteria rebuilds stored data instead of trusting it', () => {
+  localStorage.setItem(
+    'hmm:v1:criteria',
+    JSON.stringify({
+      modes: ['keywords', 'hack', 7],
+      keywords: ['React', 1, 'K'.repeat(100)],
+      prompt: 'p'.repeat(5000),
+      linkedinUrl: { evil: true },
+      profile: { title: 'Dev', summary: 'y'.repeat(2000) },
+      extra: 'ignored',
+    }),
+  )
+  const c = loadCriteria()
+  expect(c.modes).toEqual(['keywords'])
+  expect(c.keywords).toEqual(['React', 'K'.repeat(40)])
+  expect(c.prompt).toHaveLength(1000)
+  expect(c).not.toHaveProperty('linkedinUrl')
+  expect(c.profile?.summary).toHaveLength(600)
+  expect(c).not.toHaveProperty('extra')
+  localStorage.setItem('hmm:v1:criteria', JSON.stringify({ modes: ['hack'] }))
+  expect(loadCriteria().modes).toEqual(['keywords', 'resume'])
+  localStorage.setItem('hmm:v1:criteria', 'null')
+  expect(loadCriteria()).toMatchObject({ modes: ['keywords', 'resume'], profile: null })
+})

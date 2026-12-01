@@ -1,0 +1,130 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import { expect, test, vi } from 'vitest'
+import { uk } from '../locales/uk.ts'
+import { ChipInput } from './ChipInput.tsx'
+
+type Extra = Partial<Parameters<typeof ChipInput>[0]>
+
+// Controlled wrapper that also reports every change.
+function setup(initial: string[] = [], extra: Extra = {}) {
+  const onChange = vi.fn()
+  function Wrapper() {
+    const [values, setValues] = useState(initial)
+    return (
+      <>
+        <label htmlFor="chips">Chips</label>
+        <ChipInput
+          id="chips"
+          values={values}
+          onChange={v => {
+            onChange(v)
+            setValues(v)
+          }}
+          max={3}
+          maxLength={10}
+          placeholder="Add…"
+          {...extra}
+        />
+      </>
+    )
+  }
+  render(<Wrapper />)
+  return { onChange, input: () => screen.queryByLabelText('Chips') as HTMLInputElement | null }
+}
+
+const chips = () => screen.queryAllByRole('button').map(b => b.getAttribute('aria-label'))
+const announced = () => screen.getByRole('status').textContent
+
+test('Enter adds a trimmed chip and clears the draft; placeholder only when empty', async () => {
+  const { input, onChange } = setup()
+  expect(input()!.placeholder).toBe('Add…')
+  await userEvent.type(input()!, '  React  {Enter}')
+  expect(onChange).toHaveBeenLastCalledWith(['React'])
+  expect(input()!.value).toBe('')
+  expect(input()!.placeholder).toBe('')
+})
+
+test('Enter on a blank draft does nothing', async () => {
+  const { input, onChange } = setup()
+  await userEvent.type(input()!, '   {Enter}')
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('duplicates (case-insensitive) and over-long values are skipped', async () => {
+  const { input, onChange } = setup(['React'])
+  await userEvent.type(input()!, 'react{Enter}')
+  expect(onChange).toHaveBeenLastCalledWith(['React'])
+  expect(announced()).toBe(uk.chip.duplicate('react'))
+  fireEvent.paste(input()!, { clipboardData: { getData: () => 'way-too-long-value,Vue' } })
+  expect(onChange).toHaveBeenLastCalledWith(['React', 'Vue'])
+  expect(announced()).toBe(uk.chip.tooLong(10))
+})
+
+test('pasting a list splits it on newlines, commas and semicolons, up to max; a full input turns read-only', () => {
+  const { input, onChange } = setup()
+  fireEvent.paste(input()!, { clipboardData: { getData: () => 'React\nVue, ,Svelte;Angular' } })
+  expect(onChange).toHaveBeenLastCalledWith(['React', 'Vue', 'Svelte'])
+  expect(announced()).toBe(uk.chip.full(3))
+  expect(input()!.readOnly).toBe(true)
+  expect(input()!.placeholder).toBe(uk.chip.full(3))
+})
+
+test('pasting a single value is left to the browser', () => {
+  const { input, onChange } = setup()
+  fireEvent.paste(input()!, { clipboardData: { getData: () => 'React' } })
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('blur commits the draft; blank blur does nothing', async () => {
+  const { input, onChange } = setup()
+  await userEvent.type(input()!, 'Node')
+  fireEvent.blur(input()!)
+  expect(onChange).toHaveBeenLastCalledWith(['Node'])
+  fireEvent.blur(input()!)
+  expect(onChange).toHaveBeenCalledTimes(1)
+})
+
+test('Backspace on an empty draft removes the last chip; with text it edits the text', async () => {
+  const { input, onChange } = setup(['React', 'Vue'])
+  await userEvent.type(input()!, 'x{Backspace}')
+  expect(onChange).not.toHaveBeenCalled()
+  await userEvent.type(input()!, '{Backspace}')
+  expect(onChange).toHaveBeenLastCalledWith(['React'])
+  expect(announced()).toBe(uk.chip.removed('Vue'))
+})
+
+test('Backspace with no chips does nothing', async () => {
+  const { input, onChange } = setup()
+  await userEvent.type(input()!, '{Backspace}')
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('× removes that chip, says so and keeps focus in the field', async () => {
+  const { input, onChange } = setup(['React', 'Vue'])
+  expect(chips()).toEqual([uk.chip.remove('React'), uk.chip.remove('Vue')])
+  await userEvent.click(screen.getByRole('button', { name: uk.chip.remove('React') }))
+  expect(onChange).toHaveBeenLastCalledWith(['Vue'])
+  expect(announced()).toBe(uk.chip.removed('React'))
+  expect(document.activeElement).toBe(input())
+})
+
+test('clicking the empty area focuses the input, clicking a chip does not', async () => {
+  const { input } = setup(['React'])
+  const box = input()!.parentElement!
+  await userEvent.click(screen.getByText('React'))
+  expect(document.activeElement).not.toBe(input())
+  await userEvent.click(box)
+  expect(document.activeElement).toBe(input())
+})
+
+test('describe decorates chips with tag, tone, tooltip and label', () => {
+  setup(['http://x'], {
+    describe: v => ({ label: `label:${v}`, tag: 'url', tone: 'bad', title: 'why' }),
+  })
+  const chip = screen.getByText('label:http://x')
+  expect(chip.getAttribute('data-tone')).toBe('bad')
+  expect(chip.getAttribute('title')).toBe('why')
+  expect(chip.querySelector('i')!.textContent).toBe('url')
+})

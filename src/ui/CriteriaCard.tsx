@@ -1,0 +1,188 @@
+import { memo, useId, useState } from 'react'
+import type { ProfileInput } from '../agent/profile.ts'
+import { type Criteria, LIMITS, MODES, type Mode } from '../criteria.ts'
+import { t } from '../i18n.ts'
+import { ChipInput } from './ChipInput.tsx'
+import css from './Criteria.module.css'
+import { LinkedInBlock } from './LinkedInBlock.tsx'
+import { PdfDrop } from './PdfDrop.tsx'
+import { ProfileCard } from './ProfileCard.tsx'
+
+const PRESETS = ['Frontend', 'Backend', 'Full Stack', 'Web3', 'React', 'Node.js', 'Middle', 'Senior', 'Remote']
+
+export const CriteriaCard = memo(function CriteriaCard({
+  criteria,
+  onChange,
+  apiKey,
+  model,
+}: {
+  criteria: Criteria
+  onChange: (patch: Partial<Criteria>) => void
+  apiKey: string
+  model: string
+}) {
+  const [busy, setBusy] = useState<'resume' | 'linkedin' | null>(null)
+  const [error, setError] = useState('')
+  // What the last successful read did, shown under the drop zone and as a flash on the profile card.
+  const [done, setDone] = useState<{ source: ProfileInput['source']; created: boolean; added: number; at: number } | null>(null)
+  const id = useId()
+  const on = (mode: Mode) => criteria.modes.includes(mode)
+
+  const read = async (input: ProfileInput) => {
+    setBusy(input.source)
+    setError('')
+    setDone(null)
+    try {
+      const { extractProfile } = await import('../agent/profile.ts')
+      const result = await extractProfile(apiKey, model, input, criteria.profile)
+      if (result.ok) {
+        const before = new Set((criteria.profile?.skills ?? []).map(s => s.toLowerCase()))
+        const added = result.profile.skills.filter(s => !before.has(s.toLowerCase())).length
+        setDone({ source: input.source, created: !criteria.profile, added, at: Date.now() })
+        onChange({ profile: result.profile })
+      } else setError(result.message)
+    } catch {
+      setError(t.moduleFailed)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const docProps = { disabled: !apiKey || busy !== null, needKey: !apiKey, onError: setError }
+
+  return (
+    <section className="card" aria-labelledby={`${id}-title`}>
+      <div className="step">
+        <span className="n">03</span>
+        <div>
+          <h2 id={`${id}-title`} tabIndex={-1}>
+            {t.criteria.title}
+          </h2>
+        </div>
+      </div>
+
+      <fieldset className={css.seg} aria-label={t.criteria.modesLabel}>
+        {MODES.map(mode => (
+          <button
+            key={mode.id}
+            type="button"
+            aria-pressed={on(mode.id)}
+            aria-disabled={on(mode.id) && criteria.modes.length === 1}
+            onClick={() => {
+              // Keep at least one way to describe the search.
+              if (on(mode.id) && criteria.modes.length === 1) return
+              onChange({ modes: on(mode.id) ? criteria.modes.filter(m => m !== mode.id) : [...criteria.modes, mode.id] })
+            }}
+          >
+            {mode.label}
+          </button>
+        ))}
+      </fieldset>
+
+      {criteria.profile && (on('resume') || on('linkedin')) && (
+        <ProfileCard
+          key={done?.at}
+          fresh={done !== null}
+          profile={criteria.profile}
+          onChange={profile => onChange({ profile })}
+          onRemove={() => {
+            onChange({ profile: null })
+            document.getElementById(`${id}-title`)?.focus()
+          }}
+        />
+      )}
+
+      {on('keywords') && (
+        <div className={css.block}>
+          <label className="lbl" htmlFor={`${id}-kw`}>
+            {t.criteria.keywords}
+          </label>
+          <ChipInput
+            id={`${id}-kw`}
+            values={criteria.keywords}
+            onChange={keywords => onChange({ keywords })}
+            max={LIMITS.keywords}
+            maxLength={LIMITS.keywordLength}
+            placeholder={t.criteria.keywordsPlaceholder}
+          />
+          <div className={css.presets}>
+            {PRESETS.filter(p => !criteria.keywords.some(k => k.toLowerCase() === p.toLowerCase())).map(p => (
+              <button
+                key={p}
+                type="button"
+                className={css.preset}
+                onClick={() => {
+                  onChange({ keywords: [...criteria.keywords, p].slice(0, LIMITS.keywords) })
+                  document.getElementById(`${id}-kw`)?.focus()
+                }}
+              >
+                + {p}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {on('resume') && (
+        <div className={css.block}>
+          <span className="lbl">{t.criteria.resume}</span>
+          <PdfDrop
+            label={criteria.profile?.sources.includes('resume') ? t.criteria.resumeNew : t.criteria.resumeDrop}
+            busy={busy === 'resume'}
+            onPdf={pdf => read({ source: 'resume', pdf })}
+            {...docProps}
+          />
+          <Done done={done?.source === 'resume' ? done : null} />
+          <p className="note">{t.criteria.resumeNote}</p>
+        </div>
+      )}
+
+      {on('linkedin') && (
+        <div className={css.block}>
+          <LinkedInBlock
+            busy={busy === 'linkedin'}
+            again={criteria.profile?.sources.includes('linkedin') ?? false}
+            onInput={read}
+            {...docProps}
+          />
+          <Done done={done?.source === 'linkedin' ? done : null} />
+        </div>
+      )}
+
+      {on('prompt') && (
+        <div className={css.block}>
+          <label className="lbl" htmlFor={`${id}-ask`}>
+            {t.criteria.prompt}
+          </label>
+          <textarea
+            id={`${id}-ask`}
+            className={css.input}
+            rows={3}
+            maxLength={LIMITS.prompt}
+            value={criteria.prompt}
+            onChange={e => onChange({ prompt: e.target.value })}
+            placeholder={t.criteria.promptPlaceholder}
+          />
+        </div>
+      )}
+
+      {error && (
+        <p className={css.error} role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+})
+
+// Always mounted: a status region that appears together with its text is often not announced.
+function Done({ done }: { done: { source: ProfileInput['source']; created: boolean; added: number } | null }) {
+  return (
+    <p className={done ? css.done : undefined} role="status">
+      {done &&
+        (done.created
+          ? t.criteria.profileCreated(t.criteria.fromSource[done.source])
+          : t.criteria.profileUpdated(t.criteria.fromSource[done.source], done.added))}
+    </p>
+  )
+}

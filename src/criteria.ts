@@ -1,0 +1,99 @@
+import { t } from './i18n.ts'
+
+export const SENIORITY = ['intern', 'junior', 'middle', 'senior', 'lead', 'principal'] as const
+
+export type Profile = {
+  title: string
+  seniority: (typeof SENIORITY)[number] | null
+  years: number | null
+  skills: string[]
+  languages: string[]
+  location: string | null
+  summary: string
+  sources: ('resume' | 'linkedin')[]
+}
+
+export const MODES = [
+  { id: 'keywords', label: t.modes.keywords },
+  { id: 'resume', label: t.modes.resume },
+  { id: 'linkedin', label: t.modes.linkedin },
+  { id: 'prompt', label: t.modes.prompt },
+] as const
+
+export type Mode = (typeof MODES)[number]['id']
+
+export const LIMITS = {
+  keywords: 20,
+  keywordLength: 40,
+  prompt: 1000,
+  pdfBytes: 10 * 1024 * 1024,
+  linkedinText: 30_000,
+  // Profile fields: the edit form and sanitizeProfile use the same caps.
+  title: 80,
+  years: 60,
+  skills: 100, // a safety cap, not a product limit: stops a crafted document from stuffing the search prompt
+  skillLength: 40,
+  languages: 6,
+  languageLength: 30,
+  location: 80,
+  summary: 600,
+}
+
+export type Criteria = {
+  modes: Mode[]
+  keywords: string[]
+  prompt: string
+  profile: Profile | null
+}
+
+const KEY = 'hmm:v1:criteria'
+const empty: Criteria = { modes: ['keywords', 'resume'], keywords: [], prompt: '', profile: null }
+
+const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+const list = (v: unknown, count: number, max: number) =>
+  Array.isArray(v)
+    ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map(x => x.trim().slice(0, max)))].slice(
+        0,
+        count,
+      )
+    : []
+
+// Profile text ends up in the search agent's prompt, so cap it to what the edit form allows,
+// whether it came from the model or from storage.
+export function sanitizeProfile(p: Record<string, unknown>): Profile {
+  const years = p.years
+  return {
+    title: clean(p.title, LIMITS.title),
+    seniority: SENIORITY.find(s => s === p.seniority) ?? null,
+    years: typeof years === 'number' && Number.isInteger(years) && years >= 0 && years <= LIMITS.years ? years : null,
+    skills: list(p.skills, LIMITS.skills, LIMITS.skillLength),
+    languages: list(p.languages, LIMITS.languages, LIMITS.languageLength),
+    location: clean(p.location, LIMITS.location) || null,
+    summary: clean(p.summary, LIMITS.summary),
+    sources: (['resume', 'linkedin'] as const).filter(s => Array.isArray(p.sources) && p.sources.includes(s)),
+  }
+}
+
+// Storage can be edited by anything running on this origin: rebuild every field instead of trusting it.
+export function loadCriteria(): Criteria {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}
+    const modes = list(saved.modes, MODES.length, 20).filter((m): m is Mode => MODES.some(x => x.id === m))
+    return {
+      modes: modes.length ? modes : empty.modes,
+      keywords: list(saved.keywords, LIMITS.keywords, LIMITS.keywordLength),
+      prompt: typeof saved.prompt === 'string' ? saved.prompt.slice(0, LIMITS.prompt) : '',
+      profile: saved.profile && typeof saved.profile === 'object' ? sanitizeProfile(saved.profile) : null,
+    }
+  } catch {
+    return empty
+  }
+}
+
+export const saveCriteria = (criteria: Criteria) => localStorage.setItem(KEY, JSON.stringify(criteria))
+
+export const activeKeywords = (c: Criteria) => (c.modes.includes('keywords') ? c.keywords : [])
+export const activeProfile = (c: Criteria) => (c.modes.includes('resume') || c.modes.includes('linkedin') ? c.profile : null)
+export const activePrompt = (c: Criteria) => (c.modes.includes('prompt') ? c.prompt.trim() : '')
+
+export const hasCriteria = (c: Criteria) => activeKeywords(c).length > 0 || activeProfile(c) !== null || activePrompt(c) !== ''

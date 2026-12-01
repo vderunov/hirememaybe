@@ -1,0 +1,268 @@
+import { memo, useCallback, useId, useRef, useState } from 'react'
+import { t } from '../i18n.ts'
+import { postedWhen, shortDate } from '../lib/dates.ts'
+import {
+  exportCsv,
+  exportJson,
+  importJobs,
+  remove,
+  STATUSES,
+  type Status,
+  type Tracked,
+  type Tracker,
+  update,
+} from '../tracker.ts'
+import { Icon } from './Icon.tsx'
+import css from './Tracker.module.css'
+
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+const day = (iso: string) => shortDate(iso, t.locale)
+
+type Patch = Partial<Pick<Tracked, 'status' | 'note'>>
+
+// A row that is deleted or filtered out takes the focus with it: move it to the next row, or to main.
+function leave(from: Element) {
+  const row = from.closest('li') as HTMLLIElement
+  const next = row.nextElementSibling ?? row.previousElementSibling
+  requestAnimationFrame(() => (next?.querySelector('select') ?? (document.getElementById('main') as HTMLElement)).focus())
+}
+
+export function TrackerView({
+  tracker,
+  onChange,
+  onSearch,
+}: {
+  tracker: Tracker
+  onChange: (update: (current: Tracker) => Tracker) => void
+  onSearch: () => void
+}) {
+  const [filter, setFilter] = useState<Status | 'all'>('all')
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const id = useId()
+  const all = Object.values(tracker).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const jobs = filter === 'all' ? all : all.filter(j => j.status === filter)
+  const stamp = new Date().toISOString().slice(0, 10)
+
+  // Stable, so a status change re-renders only its own (memoized) row, not the whole list.
+  const updateJob = useCallback(
+    (url: string, patch: Patch, from: Element) => {
+      if (patch.status && filter !== 'all' && patch.status !== filter) leave(from)
+      onChange(current => update(current, url, patch))
+    },
+    [filter, onChange],
+  )
+  const removeJob = useCallback(
+    (url: string, from: Element) => {
+      leave(from)
+      onChange(current => remove(current, url))
+    },
+    [onChange],
+  )
+
+  const onImport = async (file: File | undefined) => {
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) return setMessage({ text: t.tracker.fileTooBig, error: true })
+    try {
+      const r = importJobs(tracker, await file.text())
+      onChange(() => r.tracker)
+      setMessage({
+        text: t.tracker.imported(r.added, r.updated, r.skipped),
+      })
+    } catch (error) {
+      setMessage({
+        text: error instanceof Error && !(error instanceof SyntaxError) ? error.message : t.tracker.notExport,
+        error: true,
+      })
+    }
+  }
+
+  return (
+    <section className={css.view}>
+      <h1>
+        {t.tracker.titleStart}
+        <em>{t.tracker.titleAccent}</em>
+      </h1>
+
+      <fieldset className={css.funnel} aria-label={t.tracker.filterLabel}>
+        <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+          <b>{all.length}</b>
+          {t.tracker.all}
+        </button>
+        {STATUSES.map(s => (
+          <button key={s.id} type="button" aria-pressed={filter === s.id} data-status={s.id} onClick={() => setFilter(s.id)}>
+            <b>{all.filter(j => j.status === s.id).length}</b>
+            {s.label}
+          </button>
+        ))}
+      </fieldset>
+
+      <div className={css.toolbar}>
+        <p className={message?.error ? css.error : css.ok} role="status">
+          {message?.text}
+        </p>
+        <span className="spacer" />
+        {all.length > 0 && (
+          <span id={`${id}-backup`} className={css.backup}>
+            {t.tracker.backupHint}
+          </span>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label={t.tracker.importJson}
+          onChange={e => {
+            onImport(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <button type="button" className="ghost" onClick={() => fileRef.current?.click()}>
+          {t.tracker.importJson}
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={!all.length}
+          aria-describedby={`${id}-backup`}
+          onClick={() => download(`hiremaybe-${stamp}.json`, exportJson(tracker), 'application/json')}
+        >
+          {t.tracker.exportJson}
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          disabled={!all.length}
+          onClick={() => download(`hiremaybe-${stamp}.csv`, exportCsv(tracker), 'text/csv;charset=utf-8')}
+        >
+          {t.tracker.exportCsv}
+        </button>
+      </div>
+
+      {all.length === 0 ? (
+        <div className={css.empty}>
+          <p>{t.tracker.empty}</p>
+          <button type="button" className={css.primary} onClick={onSearch}>
+            {t.tracker.toSearch}
+          </button>
+        </div>
+      ) : jobs.length === 0 ? (
+        <p className={css.none}>{t.tracker.none}</p>
+      ) : (
+        <ul className={css.list}>
+          {jobs.map(j => (
+            <Row key={j.url} job={j} onUpdate={updateJob} onRemove={removeJob} />
+          ))}
+        </ul>
+      )}
+      {jobs.length > 0 && <p className={css.count}>{t.tracker.count(jobs.length)}</p>}
+    </section>
+  )
+}
+
+const Row = memo(function Row({
+  job,
+  onUpdate,
+  onRemove,
+}: {
+  job: Tracked
+  onUpdate: (url: string, patch: Patch, from: Element) => void
+  onRemove: (url: string, from: Element) => void
+}) {
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <li className={css.row} data-status={job.status} data-url={job.url}>
+      <div className={css.main}>
+        <a href={job.url} target="_blank" rel="noopener noreferrer" className={css.title}>
+          {job.title} ↗
+        </a>
+        <div className={css.sub}>
+          {job.company} · {job.host.replace(/^www\./, '')}
+          {job.salary && <> · {job.salary}</>} · {t.tracker.match(job.matchScore)}
+          {job.verified === false && <span className={css.unverified}> · {t.results.unverified}</span>}
+        </div>
+        {job.note && !noteOpen && <p className={css.noteText}>{job.note}</p>}
+        {noteOpen && (
+          <textarea
+            className={css.note}
+            // biome-ignore lint/a11y/noAutofocus: the field opens on the user's own click, so focus goes where they asked
+            autoFocus
+            aria-label={`${t.tracker.note}: ${job.title}`}
+            rows={3}
+            maxLength={2000}
+            defaultValue={job.note}
+            placeholder={t.tracker.notePlaceholder}
+            onBlur={e => {
+              if (e.target.value !== job.note) onUpdate(job.url, { note: e.target.value }, e.target)
+              setNoteOpen(false)
+            }}
+          />
+        )}
+      </div>
+      <div className={css.dates}>
+        {/* Icon + short date on screen; the full label ("posted …") for screen readers and on hover. */}
+        {job.postedAt && (
+          <Dated
+            icon="clock"
+            label={t.tracker.posted(postedWhen(job.postedAt, t.locale))}
+            short={postedWhen(job.postedAt, t.locale)}
+          />
+        )}
+        <Dated icon="search" label={t.tracker.found(day(job.foundAt))} short={day(job.foundAt)} />
+        {job.appliedAt && <Dated icon="send" label={t.tracker.applied(day(job.appliedAt))} short={day(job.appliedAt)} />}
+      </div>
+      <div className={css.actions}>
+        <select
+          value={job.status}
+          onChange={e => onUpdate(job.url, { status: e.target.value as Status }, e.target)}
+          aria-label={t.results.status(job.title)}
+          data-status={job.status}
+        >
+          {STATUSES.map(s => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <button type="button" className={`ghost ${css.noteBtn}`} aria-expanded={noteOpen} onClick={() => setNoteOpen(o => !o)}>
+          {job.note ? t.tracker.note : t.tracker.addNote}
+          <span className="sr-only">: {job.title}</span>
+        </button>
+        <button
+          type="button"
+          className={`ghost ${confirming ? css.danger : ''}`}
+          aria-label={confirming ? undefined : t.tracker.delete(job.title)}
+          onClick={e => (confirming ? onRemove(job.url, e.currentTarget) : setConfirming(true))}
+          onBlur={() => setConfirming(false)}
+        >
+          {confirming ? (
+            <>
+              {t.tracker.sure} <span className="sr-only">{t.tracker.sureHint(job.title)}</span>
+            </>
+          ) : (
+            '✕'
+          )}
+        </button>
+      </div>
+    </li>
+  )
+})
+
+function Dated({ icon, label, short }: { icon: 'clock' | 'search' | 'send'; label: string; short: string }) {
+  return (
+    <span title={label}>
+      <Icon name={icon} /> <span aria-hidden="true">{short}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}

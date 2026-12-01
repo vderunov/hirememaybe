@@ -1,0 +1,131 @@
+import type { Job } from './agent/search.ts'
+import { t } from './i18n.ts'
+import { sanitizeJob } from './lib/validate.ts'
+
+export const STATUSES = [
+  { id: 'new', label: t.statuses.new },
+  { id: 'saved', label: t.statuses.saved },
+  { id: 'applied', label: t.statuses.applied },
+  { id: 'interview', label: t.statuses.interview },
+  { id: 'offer', label: t.statuses.offer },
+  { id: 'rejected', label: t.statuses.rejected },
+] as const
+
+export type Status = (typeof STATUSES)[number]['id']
+
+export type Tracked = Job & {
+  status: Status
+  note: string
+  foundAt: string
+  appliedAt: string | null
+  updatedAt: string
+}
+
+export type Tracker = Record<string, Tracked>
+
+const KEY = 'hmm:v1:tracker'
+const now = () => new Date().toISOString()
+
+export function loadTracker(): Tracker {
+  try {
+    return importJobs({}, localStorage.getItem(KEY) ?? '{"jobs":[]}').tracker
+  } catch {
+    return {}
+  }
+}
+
+// Returns false when the browser refuses to store more (quota), so the UI can say so instead of crashing.
+export function saveTracker(tracker: Tracker) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, jobs: Object.values(tracker) }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+// New jobs start as "new"; jobs already tracked keep the user's status and notes.
+export function addFound(tracker: Tracker, jobs: Job[]) {
+  const next = { ...tracker }
+  for (const job of jobs) {
+    if (!next[job.url]) next[job.url] = { ...job, status: 'new', note: '', foundAt: now(), appliedAt: null, updatedAt: now() }
+  }
+  return next
+}
+
+export function update(tracker: Tracker, url: string, patch: Partial<Pick<Tracked, 'status' | 'note'>>) {
+  const job = tracker[url]
+  if (!job) return tracker
+  const appliedAt = patch.status === 'applied' && !job.appliedAt ? now() : job.appliedAt
+  return { ...tracker, [url]: { ...job, ...patch, appliedAt, updatedAt: now() } }
+}
+
+export function remove(tracker: Tracker, url: string) {
+  const { [url]: _, ...rest } = tracker
+  return rest
+}
+
+export const exportJson = (tracker: Tracker) =>
+  JSON.stringify({ app: 'hire me, maybe', version: 1, jobs: Object.values(tracker) }, null, 2)
+
+const date = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null)
+
+// The file may come from anywhere: validate every field the same way we validate agent output.
+// On conflict the more recently updated copy wins.
+export function importJobs(tracker: Tracker, text: string) {
+  const data = JSON.parse(text) as { jobs?: unknown } | null
+  if (!data || !Array.isArray(data.jobs)) throw new Error(t.tracker.noJobsInFile)
+  const next = { ...tracker }
+  let added = 0
+  let updated = 0
+  let skipped = 0
+  for (const raw of data.jobs.slice(0, 5000) as Record<string, unknown>[]) {
+    const found = sanitizeJob(raw)
+    if (!found) {
+      skipped++
+      continue
+    }
+    const job: Tracked = {
+      ...found,
+      // Entries saved before this field existed were not flagged; only an explicit false is.
+      verified: raw.verified !== false,
+      status: STATUSES.find(s => s.id === raw.status)?.id ?? 'new',
+      note: typeof raw.note === 'string' ? raw.note.trim().slice(0, 2000) : '',
+      foundAt: date(raw.foundAt) ?? now(),
+      appliedAt: date(raw.appliedAt),
+      updatedAt: date(raw.updatedAt) ?? now(),
+    }
+    const existing = next[job.url]
+    if (!existing) added++
+    else if (existing.updatedAt < job.updatedAt) updated++
+    else continue
+    next[job.url] = job
+  }
+  return { tracker: next, added, updated, skipped }
+}
+
+// A cell starting with = + - @ would run as a formula in Excel/Sheets; prefix it with a quote.
+const cell = (v: unknown) => {
+  let s = v == null ? '' : String(v)
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+  return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+export function exportCsv(tracker: Tracker) {
+  const head = t.tracker.csvHead
+  const rows = Object.values(tracker).map(j => [
+    j.title,
+    j.company,
+    j.url,
+    STATUSES.find(s => s.id === j.status)?.label ?? j.status,
+    j.salary,
+    j.location,
+    j.matchScore,
+    j.postedAt,
+    j.foundAt.slice(0, 10),
+    j.appliedAt?.slice(0, 10),
+    j.note,
+  ])
+  // BOM so Excel opens UTF-8 Cyrillic correctly.
+  return `﻿${[head, ...rows].map(r => r.map(cell).join(',')).join('\r\n')}`
+}

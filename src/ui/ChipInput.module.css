@@ -1,0 +1,111 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  background: rgb(0 0 0 / 0.25);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-sm);
+  padding: 8px;
+  min-height: 50px;
+  cursor: text;
+
+  &:focus-within {
+    border-color: rgb(255 154 61 / 0.6);
+    box-shadow: 0 0 0 4px rgb(255 154 61 / 0.12);
+  }
+
+  & input {
+    flex: 1;
+    min-width: 160px;
+    background: none;
+    border: 0;
+    padding: 6px;
+
+    &:focus {
+      outline: 2px solid transparent;
+    }
+  }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--glass-2);
+  border: 1px solid var(--line-2);
+  animation: pop 0.25s ease;
+
+  & button {
+    border: 0;
+    background: none;
+    color: var(--faint);
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    line-height: 1;
+  }
+
+  & button:hover {
+    background: var(--line-2);
+    color: var(--text);
+  }
+}
+
+.chip i {
+  font: 500 10px var(--mono);
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+}
+
+.chip[data-tone="url"] i {
+  color: var(--mint);
+}
+
+.chip[data-tone="name"] i {
+  color: var(--violet);
+}
+
+.chip[data-tone="bad"] {
+  border-color: rgb(255 107 139 / 0.6);
+  background: rgb(255 107 139 / 0.1);
+
+  & i {
+    color: var(--rose);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+
+.chip {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chip i {
+  flex: none;
+  overflow-wrap: normal;
+}
+
+@media (max-width: 640px) {
+  .chips input {
+    min-width: 120px;
+  }
+
+  .chip button {
+    flex: none;
+    width: 28px;
+    height: 28px;
+  }
+}

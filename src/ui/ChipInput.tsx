@@ -1,0 +1,101 @@
+import { useState } from 'react'
+import { t } from '../i18n.ts'
+import css from './ChipInput.module.css'
+
+// Enter adds a chip; pasting a list separated by newlines, commas or semicolons adds them all.
+export function ChipInput({
+  id,
+  values,
+  onChange,
+  max,
+  maxLength,
+  placeholder,
+  describe,
+}: {
+  id: string
+  values: string[]
+  onChange: (values: string[]) => void
+  max: number
+  maxLength: number
+  placeholder?: string
+  describe?: (value: string) => { label: string; tag: string; tone: 'url' | 'name' | 'bad'; title?: string }
+}) {
+  const [draft, setDraft] = useState('')
+  const [note, setNote] = useState('')
+  const full = values.length >= max
+
+  const add = (raw: string) => {
+    const next = [...values]
+    let skipped = ''
+    for (const part of raw.split(/[\n,;]+/)) {
+      const value = part.trim()
+      if (!value) continue
+      if (next.length >= max) skipped = t.chip.full(max)
+      else if (value.length > maxLength) skipped = t.chip.tooLong(maxLength)
+      else if (next.some(v => v.toLowerCase() === value.toLowerCase())) skipped = t.chip.duplicate(value)
+      else next.push(value)
+    }
+    setNote(skipped)
+    onChange(next)
+  }
+
+  const remove = (value: string) => {
+    setNote(t.chip.removed(value))
+    onChange(values.filter(v => v !== value))
+  }
+
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a mouse shortcut to the input, which is itself keyboard-reachable
+    <div className={css.chips} onClick={e => e.target === e.currentTarget && document.getElementById(id)?.focus()}>
+      {values.map(value => {
+        const d = describe?.(value)
+        return (
+          <span key={value} className={css.chip} data-tone={d?.tone} title={d?.title}>
+            {d && <i>{d.tag}</i>}
+            {d?.label ?? value}
+            <button
+              type="button"
+              aria-label={t.chip.remove(value)}
+              onClick={() => {
+                remove(value)
+                document.getElementById(id)?.focus()
+              }}
+            >
+              ×
+            </button>
+          </span>
+        )
+      })}
+      <input
+        id={id}
+        value={draft}
+        readOnly={full}
+        placeholder={full ? t.chip.full(max) : values.length ? '' : placeholder}
+        maxLength={maxLength}
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && draft.trim()) {
+            e.preventDefault()
+            add(draft)
+            setDraft('')
+          }
+          if (e.key === 'Backspace' && !draft && values.length) remove(values[values.length - 1])
+        }}
+        onBlur={() => {
+          if (draft.trim()) add(draft)
+          setDraft('')
+        }}
+        onPaste={e => {
+          const text = e.clipboardData.getData('text')
+          if (/[\n,;]/.test(text)) {
+            e.preventDefault()
+            add(text)
+          }
+        }}
+      />
+      <span className="sr-only" role="status">
+        {note}
+      </span>
+    </div>
+  )
+}
