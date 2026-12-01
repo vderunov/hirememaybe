@@ -33,6 +33,13 @@ export const BOARDS = [
 type BoardId = (typeof BOARDS)[number]['id']
 
 export const MAX_CUSTOM = 100
+
+// Two entries are the same source when they point at the same page: scheme, case and a trailing slash
+// do not matter, so "https://x.com" and "x.com/" collapse into one.
+export function sourceKey(value: string) {
+  const input = classifySource(value)
+  return input.kind === 'url' ? input.url.replace(/^https?:\/\//, '') : value.trim().toLowerCase()
+}
 // One search covers the boards plus this many custom sources: the ones searched longest ago go first.
 // Keeps each run inside its page and cost limits and well under the API's domain-list size.
 export const RUN_CUSTOM = 20
@@ -69,7 +76,10 @@ export function loadSources(): Sources {
     const boards = { ...empty.boards }
     for (const b of BOARDS) if (typeof saved.boards?.[b.id] === 'boolean') boards[b.id] = saved.boards[b.id]
     const values: unknown[] = Array.isArray(saved.custom) ? saved.custom : []
-    const custom = [...new Set(values.filter((v): v is string => typeof v === 'string' && v.length <= 200))].slice(0, MAX_CUSTOM)
+    // Keyed by sourceKey, so duplicates saved by an older version collapse into the first one.
+    const unique = new Map<string, string>()
+    for (const v of values) if (typeof v === 'string' && v.length <= 200 && !unique.has(sourceKey(v))) unique.set(sourceKey(v), v)
+    const custom = [...unique.values()].slice(0, MAX_CUSTOM)
     const resolved: Record<string, Resolution> = {}
     for (const name of custom) {
       const r = saved.resolved?.[name]

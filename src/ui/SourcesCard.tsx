@@ -3,7 +3,16 @@ import { flushSync } from 'react-dom'
 import { TOP50 } from '../data/top50.ts'
 import { lang, t } from '../i18n.ts'
 import { classifySource } from '../lib/validate.ts'
-import { BOARDS, COMPANY_TYPES, MAX_CUSTOM, type Resolution, type Sources, top50Companies, unresolvedNames } from '../sources.ts'
+import {
+  BOARDS,
+  COMPANY_TYPES,
+  MAX_CUSTOM,
+  type Resolution,
+  type Sources,
+  sourceKey,
+  top50Companies,
+  unresolvedNames,
+} from '../sources.ts'
 import { ChipInput } from './ChipInput.tsx'
 import css from './Sources.module.css'
 
@@ -190,6 +199,7 @@ export const SourcesCard = memo(function SourcesCard({
         maxLength={200}
         placeholder={t.sources.placeholder}
         describe={describe}
+        sameAs={sourceKey}
       />
       <div className={css.hint}>
         <span>

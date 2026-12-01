@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { classifySource, parseUrl } from './validate.ts'
+import { classifySource, parseUrl, sanitizeJob } from './validate.ts'
 
 const kinds: [string, 'url' | 'name' | 'bad'][] = [
   ['https://career.sigma.software/', 'url'],
@@ -84,4 +84,11 @@ test('rejects overlong URLs, paths and query strings', async () => {
   assert.equal(parseUrl(`https://a.com/job?d=${'x'.repeat(250)}`, { keepQuery: true }), uk.validate.tooLong)
   // Without keepQuery the query is dropped, so its length does not matter.
   assert.deepEqual(parseUrl(`https://a.com/job?d=${'x'.repeat(250)}`), { url: 'https://a.com/job', host: 'a.com' })
+})
+
+test('sanitizeJob marks a cut title with an ellipsis and drops the dangling dash', () => {
+  const title = `${'a'.repeat(136)} — b fully remote`
+  const job = sanitizeJob({ url: 'https://djinni.co/jobs/1', title, company: 'Acme' })
+  assert.equal(job?.title, `${'a'.repeat(136)}…`)
+  assert.equal(sanitizeJob({ url: 'https://djinni.co/jobs/1', title: ' Dev ', company: 'Acme' })?.title, 'Dev')
 })

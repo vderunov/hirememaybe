@@ -47,7 +47,12 @@ export function parseUrl(value: string, { keepQuery = false } = {}) {
   return { url: `${url.protocol}//${host}${path}${query ? `?${query}` : ''}`, host }
 }
 
-const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
+// Over the cap: cut, drop the dangling dash or comma, and mark the cut with an ellipsis.
+function text(v: unknown, max: number) {
+  const value = typeof v === 'string' ? v.trim() : ''
+  if (!value) return null
+  return value.length <= max ? value : `${value.slice(0, max - 1).replace(/[\s,;:–—-]+$/, '')}…`
+}
 
 // One vacancy from the model or from an imported file: both are untrusted, so both go through the same caps.
 // Null when the URL is refused or the title or company is missing.

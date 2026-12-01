@@ -266,3 +266,11 @@ test('Top-50: switch on, pick company types, see the count and the data source',
   expect(link.rel).toBe('noopener noreferrer')
   expect(screen.getByText(/літо 2026 · 49 компаній/)).toBeTruthy()
 })
+
+test('the same page written another way is a duplicate', async () => {
+  const { last } = setup()
+  await userEvent.type(input(), 'https://career.sigma.software{Enter}')
+  await userEvent.type(input(), 'Career.Sigma.Software/{Enter}')
+  expect(last().custom).toEqual(['https://career.sigma.software'])
+  expect(screen.getByText('1 / 100')).toBeTruthy()
+})
