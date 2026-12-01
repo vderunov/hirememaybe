@@ -163,7 +163,6 @@ test('reorder: dragging a chip over another moves it there', () => {
   const { onChange } = setup(['a', 'b', 'c'], { reorder: true })
   const chip = (v: string) => screen.getByRole('button', { name: uk.chip.remove(v) }).parentElement as HTMLElement
   const a = chip('a')
-  a.setPointerCapture = vi.fn()
   const over = vi.fn(() => chip('c'))
   document.elementFromPoint = over
 
@@ -176,8 +175,10 @@ test('reorder: dragging a chip over another moves it there', () => {
   fireEvent.pointerDown(a, { button: 0, pointerId: 1 })
   fireEvent.pointerMove(a, { pointerId: 1 })
   expect(onChange).toHaveBeenLastCalledWith(['b', 'c', 'a'])
-  fireEvent.pointerUp(chip('a'), { pointerId: 1 })
+  // Moving chips in the DOM drops pointer capture, so the release can land anywhere on the page.
+  fireEvent.pointerUp(document.body, { pointerId: 1 })
   expect(announced()).toBe(uk.chip.moved('a', 3, 3))
+  expect(document.querySelector('[data-dragged]')).toBeNull()
   Reflect.deleteProperty(document, 'elementFromPoint')
 })
 

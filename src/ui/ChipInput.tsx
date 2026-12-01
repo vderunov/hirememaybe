@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n.ts'
 import css from './ChipInput.module.css'
 
@@ -48,6 +48,31 @@ export function ChipInput({
     onChange(next)
   }
 
+  // Listen on window, not on the chip: moving chips in the DOM drops pointer capture, and then the
+  // release lands on whatever element is under the finger.
+  useEffect(() => {
+    if (!drag) return
+    const over = (e: PointerEvent) => {
+      const list = box.current
+      const chip = document.elementFromPoint(e.clientX, e.clientY)?.closest(`.${css.chip}`)
+      if (list && chip?.parentElement === list) move(drag.value, [...list.children].indexOf(chip))
+    }
+    const up = () => {
+      const at = values.indexOf(drag.value)
+      if (at !== drag.from) setNote({ text: t.chip.moved(drag.value, at + 1, values.length), shown: false })
+      setDrag(null)
+    }
+    const cancel = () => setDrag(null)
+    window.addEventListener('pointermove', over)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    return () => {
+      window.removeEventListener('pointermove', over)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+    }
+  })
+
   // Returns the over-long values, so they stay in the field to be shortened instead of being lost.
   const add = (raw: string) => {
     const next = [...values]
@@ -91,23 +116,8 @@ export function ChipInput({
               title={d?.title ?? (rest ? restTitle : reorder ? t.chip.drag : undefined)}
               onPointerDown={e => {
                 if (!reorder || e.button !== 0 || (e.target as Element).closest('button')) return
-                e.currentTarget.setPointerCapture(e.pointerId)
                 setDrag({ value, from: i })
               }}
-              onPointerMove={e => {
-                if (dragged !== value) return
-                // Pointer capture keeps events on this chip; hit-testing finds the chip under the pointer.
-                const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(`.${css.chip}`)
-                const list = box.current
-                if (list && over && over !== e.currentTarget && over.parentElement === list)
-                  move(value, [...list.children].indexOf(over))
-              }}
-              onPointerUp={() => {
-                if (dragged !== value) return
-                if (i !== drag?.from) setNote({ text: t.chip.moved(value, i + 1, values.length), shown: false })
-                setDrag(null)
-              }}
-              onPointerCancel={() => setDrag(null)}
             >
               {d && <i>{d.tag}</i>}
               {d?.label ?? value}
