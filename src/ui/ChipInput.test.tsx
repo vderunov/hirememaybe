@@ -60,6 +60,10 @@ test('duplicates (case-insensitive) and over-long values are skipped', async () 
   fireEvent.paste(input()!, { clipboardData: { getData: () => 'way-too-long-value,Vue' } })
   expect(onChange).toHaveBeenLastCalledWith(['React', 'Vue'])
   expect(announced()).toBe(uk.chip.tooLong(10))
+  // A skipped value is explained on screen, not only to screen readers.
+  expect(screen.getByRole('status').className).not.toBe('sr-only')
+  await userEvent.click(screen.getByRole('button', { name: uk.chip.remove('Vue') }))
+  expect(screen.getByRole('status').className).toBe('sr-only')
 })
 
 test('pasting a list splits it on newlines, commas and semicolons, up to max; a full input turns read-only', () => {

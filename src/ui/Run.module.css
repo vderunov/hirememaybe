@@ -364,13 +364,19 @@
     margin: 0 0 8px;
   }
 
+  /* Compact: the bar stays pinned over the form, so every pixel of it covers a field. */
+  .warn {
+    font-size: 12px;
+  }
+
   .run {
     margin-top: 0;
-    padding: 14px;
+    padding: 11px;
   }
 
   .cost {
-    margin-top: 6px;
+    margin-top: 4px;
+    font-size: 11.5px;
   }
 
   .results {

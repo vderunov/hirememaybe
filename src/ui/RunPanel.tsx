@@ -5,6 +5,14 @@ import { modelInfo } from '../settings.ts'
 import { customTargets, RUN_CUSTOM, type Sources, searchTargets, unresolvedNames } from '../sources.ts'
 import css from './Run.module.css'
 
+// A blocked run button takes the user to the card that unblocks it: scroll there, focus its first field.
+function goTo(step: string) {
+  const card = document.querySelector(`[data-step="${step}"]`)
+  const field = card?.querySelector<HTMLElement>('input:not([type="checkbox"], [type="file"]), textarea')
+  card?.scrollIntoView({ block: 'center' })
+  field?.focus({ preventScroll: true })
+}
+
 export const RunPanel = memo(function RunPanel({
   apiKey,
   model,
@@ -27,12 +35,13 @@ export const RunPanel = memo(function RunPanel({
   const m = modelInfo(model)
   const unconfirmed =
     unresolvedNames(sources).length + Object.values(sources.resolved).filter(r => r.status === 'found' && !r.confirmed).length
+  // What is missing, and the card where the user fixes it.
   const blocker = !apiKey
-    ? t.run.needKey
+    ? { text: t.run.needKey, step: 'key' }
     : targets.length === 0
-      ? t.run.needSource
+      ? { text: t.run.needSource, step: 'sources' }
       : !hasCriteria(criteria)
-        ? t.run.needCriteria
+        ? { text: t.run.needCriteria, step: 'criteria' }
         : null
   // Only the ways that will actually be used: an enabled mode with nothing in it is not a criterion.
   const filled = {
@@ -65,11 +74,9 @@ export const RunPanel = memo(function RunPanel({
           type="button"
           className={css.run}
           aria-disabled={blocker !== null}
-          onClick={() => {
-            if (blocker === null) onRun()
-          }}
+          onClick={() => (blocker ? goTo(blocker.step) : onRun())}
         >
-          {blocker ?? t.run.start}
+          {blocker?.text ?? t.run.start}
         </button>
       )}
       <p className={css.cost}>{t.run.cost(m.perSearch)}</p>

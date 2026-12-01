@@ -51,7 +51,7 @@ export const CriteriaCard = memo(function CriteriaCard({
   const docProps = { disabled: !apiKey || busy !== null, needKey: !apiKey, onError: setError }
 
   return (
-    <section className="card" aria-labelledby={`${id}-title`}>
+    <section className="card" aria-labelledby={`${id}-title`} data-step="criteria">
       <div className="step">
         <span className="n">03</span>
         <div>

@@ -91,7 +91,7 @@ export const SourcesCard = memo(function SourcesCard({
   }
 
   return (
-    <section className="card" aria-labelledby={`${id}-title`}>
+    <section className="card" aria-labelledby={`${id}-title`} data-step="sources">
       <div className="step">
         <span className="n">02</span>
         <div>
@@ -231,7 +231,7 @@ export const SourcesCard = memo(function SourcesCard({
             type="button"
             className={css.primary}
             disabled={!apiKey}
-            aria-disabled={busy}
+            aria-disabled={busy || undefined}
             onClick={resolve}
           >
             {busy ? t.sources.resolving : t.sources.resolveButton}

@@ -12,6 +12,7 @@ export const en: Messages = {
   app: {
     tabSearch: 'Search',
     tabTracker: 'My jobs',
+    fresh: n => `: ${n} new`,
     langLabel: 'Interface language',
     source: 'Source code on GitHub',
     keyPill: { ok: 'Key connected', empty: 'No key', error: 'Key not working', unchecked: 'Key not checked' },
@@ -58,7 +59,7 @@ export const en: Messages = {
     top50Type: { product: 'product', service: 'service', hybrid: 'hybrid' },
     top50Source: 'Data: DOU Top-50 rating',
     resolveMore: n => `+${n} next round`,
-    resolveButton: 'Find careers sites',
+    resolveButton: 'Find career sites',
     resolving: 'Searching…',
     needKey: 'Add an API key first',
     notFound: 'not found',

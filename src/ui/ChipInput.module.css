@@ -106,3 +106,10 @@
     height: 28px;
   }
 }
+
+/* Why a value was not added: a duplicate, too long, or the list is full. */
+.note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--sun-3);
+}
