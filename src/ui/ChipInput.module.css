@@ -17,7 +17,8 @@
 
   & input {
     flex: 1;
-    min-width: 160px;
+    /* Small, so the caret stays on the last chip row instead of opening an empty one. */
+    min-width: 80px;
     background: none;
     border: 0;
     padding: 6px;
@@ -99,10 +100,6 @@
 }
 
 @media (max-width: 640px) {
-  .chips input {
-    min-width: 120px;
-  }
-
   .chip button {
     flex: none;
     width: 28px;

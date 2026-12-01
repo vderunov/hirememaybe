@@ -52,7 +52,7 @@ export const en: Messages = {
       n === 1 ? 'This source failed validation and will not be used:' : 'These sources failed validation and will not be used:',
     top50Label: 'DOU Top-50',
     top50Sub: (edition, n) => `${edition} · ${n} ${n === 1 ? 'company' : 'companies'}`,
-    top50Batch: (n, total) => `DOU Top-50 (${n} of ${total} this time)`,
+    top50Batch: (n, total) => `DOU Top-50 (${n}\u00a0of\u00a0${total}\u00a0this\u00a0time)`,
     top50Types: 'Company type',
     top50All: 'all',
     top50Type: { product: 'product', service: 'service', hybrid: 'hybrid' },
