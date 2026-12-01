@@ -158,6 +158,17 @@
   margin-top: 6px;
 }
 
+.highlights {
+  margin-top: 8px;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--muted);
+
+  & li + li {
+    margin-top: 2px;
+  }
+}
+
 .summary {
   font: italic 14px / 1.5 var(--serif);
   color: var(--muted);

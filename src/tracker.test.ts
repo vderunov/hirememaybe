@@ -230,7 +230,7 @@ const fit = {
   lang: 'uk' as const,
   cost: 0.03,
   summary: 'ok',
-  items: [{ requirement: 'React', nice: false, status: 'have' as const, note: '' }],
+  items: [{ requirement: 'React', nice: false, status: 'have' as const, note: '', mine: false }],
 }
 
 test('setFit saves a comparison on a tracked job and marks it changed; unknown jobs stay as they are', () => {

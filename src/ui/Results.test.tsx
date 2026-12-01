@@ -8,7 +8,7 @@ import { addFound } from '../tracker.ts'
 import type { FitCheck } from './FitPanel.tsx'
 import { Results, type RunState } from './Results.tsx'
 
-const noFit: FitCheck = { profile: null, ready: true, cost: '$0.02', run: vi.fn(), goTo: vi.fn() }
+const noFit: FitCheck = { profile: null, ready: true, cost: '$0.02', run: vi.fn(), goTo: vi.fn(), confirm: vi.fn() }
 
 beforeEach(() => {
   // jsdom has no Element.scrollTo.

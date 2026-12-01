@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Profile } from './criteria.ts'
-import { profileStamp, sanitizeFit } from './fit.ts'
+import { confirmFact, profileStamp, sanitizeFit } from './fit.ts'
 
 const profile: Profile = {
   title: 'Frontend Developer',
@@ -10,6 +10,7 @@ const profile: Profile = {
   languages: ['English B2'],
   location: 'Kyiv',
   summary: 'Senior frontend.',
+  highlights: [],
   sources: ['resume'],
 }
 
@@ -72,4 +73,56 @@ test('sanitizeFit keeps a known language, strips Markdown from text', () => {
   expect(sanitizeFit({ items, lang: 'de' })?.lang).toBeNull()
   expect(sanitizeFit({ items, summary: '`React` — так' })?.summary).toBe('React — так')
   expect(sanitizeFit({ items })?.items[0].note).toBe('5 років')
+})
+
+test('confirmFact moves an item to "have" as the user\'s own and adds the fact to the profile; undo reverses it', () => {
+  const fit = sanitizeFit({
+    stamp: profileStamp(profile),
+    items: [
+      { requirement: 'GraphQL', status: 'new', note: 'hint' },
+      { requirement: 'React', status: 'have' },
+    ],
+  }) as NonNullable<ReturnType<typeof sanitizeFit>>
+  const added = confirmFact(
+    { ...profile, highlights: ['graphql'] },
+    { ...fit, stamp: profileStamp({ ...profile, highlights: ['graphql'] }) },
+    'GraphQL',
+    true,
+  )
+  // The same fact in another case is replaced, not repeated.
+  expect(added.profile.highlights).toEqual(['GraphQL'])
+  expect(added.fit.items[0]).toMatchObject({ requirement: 'GraphQL', status: 'have', mine: true, note: 'hint' })
+  expect(added.fit.items[1]).toMatchObject({ status: 'have', mine: false })
+  // This comparison follows the change it caused.
+  expect(added.fit.stamp).toBe(profileStamp(added.profile))
+
+  const undone = confirmFact(added.profile, added.fit, 'GraphQL', false)
+  expect(undone.profile.highlights).toEqual([])
+  expect(undone.fit.items[0]).toMatchObject({ status: 'new', mine: false })
+  expect(undone.fit.stamp).toBe(profileStamp(undone.profile))
+})
+
+test('confirmFact leaves an already outdated comparison marked as outdated', () => {
+  const fit = sanitizeFit({ stamp: 'old', items: [{ requirement: 'GraphQL', status: 'new' }] }) as NonNullable<
+    ReturnType<typeof sanitizeFit>
+  >
+  expect(confirmFact(profile, fit, 'GraphQL', true).fit.stamp).toBe('old')
+})
+
+test('sanitizeFit keeps the "mine" mark only when it is exactly true', () => {
+  const fit = sanitizeFit({
+    items: [
+      { requirement: 'A', status: 'have', mine: true },
+      { requirement: 'B', status: 'have', mine: 'yes' },
+    ],
+  })
+  expect(fit?.items.map(i => i.mine)).toEqual([true, false])
+})
+
+test('profileStamp of a profile without facts matches the stamp from before facts existed', () => {
+  const { sources: _, highlights: __, ...old } = profile
+  let hash = 5381
+  for (const char of JSON.stringify(old)) hash = Math.imul(hash, 33) ^ (char.codePointAt(0) as number)
+  expect(profileStamp({ ...profile, highlights: [] })).toBe((hash >>> 0).toString(36))
+  expect(profileStamp({ ...profile, highlights: ['Fintech'] })).not.toBe((hash >>> 0).toString(36))
 })

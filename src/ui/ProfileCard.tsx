@@ -18,6 +18,8 @@ export function ProfileCard({
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(profile)
+  // Edited as plain lines: a fact may contain commas, so a chip input would split it.
+  const [facts, setFacts] = useState('')
   const id = useId()
   const editButton = useRef<HTMLButtonElement>(null)
   // The form and the view replace each other, so focus is moved by hand instead of falling to <body>.
@@ -49,6 +51,7 @@ export function ProfileCard({
             className="ghost"
             onClick={() => {
               setDraft(profile)
+              setFacts(profile.highlights.join('\n'))
               setEditing(true)
             }}
           >
@@ -60,6 +63,13 @@ export function ProfileCard({
         </div>
         <p className={css.facts}>{facts.join(' · ')}</p>
         {profile.skills.length > 0 && <p className={css.skills}>{profile.skills.join(', ')}</p>}
+        {profile.highlights.length > 0 && (
+          <ul className={css.highlights} aria-label={t.profile.highlights}>
+            {profile.highlights.map(h => (
+              <li key={h}>{h}</li>
+            ))}
+          </ul>
+        )}
         {profile.summary && <p className={css.summary}>{profile.summary}</p>}
       </div>
     )
@@ -72,7 +82,10 @@ export function ProfileCard({
       className={`${css.profile} ${css.editing}`}
       onSubmit={e => {
         e.preventDefault()
-        onChange({ ...draft, title: draft.title.trim(), location: draft.location?.trim() || null })
+        const highlights = [...new Set(facts.split('\n').map(f => f.trim().slice(0, LIMITS.highlightLength)))]
+          .filter(Boolean)
+          .slice(0, LIMITS.highlights)
+        onChange({ ...draft, title: draft.title.trim(), location: draft.location?.trim() || null, highlights })
         close()
       }}
     >
@@ -159,6 +172,21 @@ export function ProfileCard({
         value={draft.summary}
         onChange={e => set('summary', e.target.value)}
       />
+
+      <label className="lbl" htmlFor={`${id}-facts`} style={{ marginTop: 12 }}>
+        {t.profile.highlights}
+      </label>
+      <textarea
+        id={`${id}-facts`}
+        className={css.input}
+        rows={4}
+        value={facts}
+        aria-describedby={`${id}-facts-hint`}
+        onChange={e => setFacts(e.target.value)}
+      />
+      <p id={`${id}-facts-hint`} className={css.counter}>
+        {t.profile.highlightsHint}
+      </p>
 
       <div className="row" style={{ marginTop: 12 }}>
         <span className="spacer" />

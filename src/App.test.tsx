@@ -495,6 +495,31 @@ test('a comparison from the tracker is saved with the job', async () => {
   expect(pill(uk.app.keyPill.ok)).toBeTruthy()
 })
 
+test('"I have this" adds the fact to the profile and moves the item; the comparison stays current', async () => {
+  const url = seedFit()
+  const tracker = JSON.parse(localStorage.getItem('hmm:v1:tracker')!)
+  const criteria = JSON.parse(localStorage.getItem('hmm:v1:criteria')!)
+  const { profileStamp } = await import('./fit.ts')
+  const { sanitizeProfile } = await import('./criteria.ts')
+  tracker.jobs[0].fit = {
+    checkedAt: '2026-12-01T10:00:00.000Z',
+    stamp: profileStamp(sanitizeProfile(criteria.profile)),
+    lang: 'uk',
+    summary: '',
+    items: [{ requirement: 'GraphQL', nice: false, status: 'new', note: '' }],
+  }
+  localStorage.setItem('hmm:v1:tracker', JSON.stringify(tracker))
+  const user = await renderApp()
+  const row = screen.getAllByRole('listitem').find(li => li.getAttribute('data-url') === url) as HTMLElement
+  await user.click(within(row).getByRole('button', { name: new RegExp(uk.fit.toggle) }))
+  await user.click(within(row).getByRole('button', { name: `${uk.fit.mine}: GraphQL` }))
+  expect(JSON.parse(localStorage.getItem('hmm:v1:criteria')!).profile.highlights).toEqual(['GraphQL'])
+  const fit = JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs.find((j: { url: string }) => j.url === url).fit
+  expect(fit.items[0]).toMatchObject({ status: 'have', mine: true })
+  expect(within(row).getByText(uk.fit.mineNote)).toBeTruthy()
+  expect(within(row).queryByText(uk.fit.stale)).toBeNull()
+})
+
 test('without a key, the comparison leads to the key field on the search page', async () => {
   seedFit()
   sessionStorage.removeItem('hmm:v1:apiKey')

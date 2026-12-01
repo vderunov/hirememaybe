@@ -82,6 +82,7 @@ test('includes custom URLs and confirmed companies, and joins all modes', () => 
         languages: [],
         location: null,
         summary: '',
+        highlights: [],
         sources: ['resume', 'linkedin'],
       },
     }),

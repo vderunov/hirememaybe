@@ -170,7 +170,8 @@
 
   & li {
     display: grid;
-    grid-template-columns: 16px minmax(0, 1fr);
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    align-items: start;
     gap: 10px;
     padding: 8px 0;
     border-top: 1px solid var(--line);
@@ -290,4 +291,23 @@
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.mine {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--glass-2);
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
 }

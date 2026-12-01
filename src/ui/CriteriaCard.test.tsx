@@ -27,6 +27,7 @@ const profile: Profile = {
   languages: ['English B2'],
   location: 'Київ',
   summary: 'Досвідчений розробник.',
+  highlights: [],
   sources: ['resume'],
 }
 

@@ -10,6 +10,9 @@ export type Profile = {
   languages: string[]
   location: string | null
   summary: string
+  // Facts a job may ask about that the skills do not show: education, domains, leadership, projects.
+  // Used to compare the profile with a job, not sent with the search.
+  highlights: string[]
   sources: ('resume' | 'linkedin')[]
 }
 
@@ -38,6 +41,8 @@ export const LIMITS = {
   languageLength: 30,
   location: 80,
   summary: 600,
+  highlights: 20,
+  highlightLength: 120,
 }
 
 export type Criteria = {
@@ -71,6 +76,7 @@ export function sanitizeProfile(p: Record<string, unknown>): Profile {
     languages: list(p.languages, LIMITS.languages, LIMITS.languageLength),
     location: clean(p.location, LIMITS.location) || null,
     summary: clean(p.summary, LIMITS.summary),
+    highlights: list(p.highlights, LIMITS.highlights, LIMITS.highlightLength),
     sources: (['resume', 'linkedin'] as const).filter(s => Array.isArray(p.sources) && p.sources.includes(s)),
   }
 }

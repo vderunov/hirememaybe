@@ -12,6 +12,7 @@ const extracted = {
   languages: ['English B2'],
   location: 'Kyiv',
   summary: 'Досвідчений розробник.',
+  highlights: ['Fintech, 3 роки', 'Менторство двох джунів'],
 }
 
 const reply = (body: unknown, stop = 'end_turn') => json(message([text(JSON.stringify(body))], stop))
@@ -32,6 +33,8 @@ describe('extractProfile', () => {
     expect(body.output_config.effort).toBe('low')
     expect(body.output_config.format.type).toBe('json_schema')
     expect(body.output_config.format.schema.required).toContain('summary')
+    expect(body.output_config.format.schema.required).toContain('highlights')
+    expect(body.output_config.format.schema.properties.highlights.description).toContain('Ukrainian')
     expect(body.output_config.format.schema.properties.summary.description).toContain('Ukrainian')
     expect(body.fallbacks).toBe('default')
     expect(requests[0].headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01')
@@ -49,7 +52,7 @@ describe('extractProfile', () => {
   })
 
   test('merges into a previous profile and unions the sources', async () => {
-    const previous: Profile = { ...extracted, seniority: 'senior', sources: ['resume'] }
+    const previous: Profile = { ...extracted, seniority: 'senior', highlights: [], sources: ['resume'] }
     const { requests } = mockApi(reply({ ...extracted, title: 'Lead Frontend Engineer' }))
     const result = await extractProfile('k', 'claude-sonnet-5-5', { source: 'linkedin', pdf: 'JVBERi0x' }, previous)
 
@@ -65,7 +68,7 @@ describe('extractProfile', () => {
 
   test('does not duplicate a source that is already there', async () => {
     mockApi(reply(extracted))
-    const previous: Profile = { ...extracted, seniority: 'senior', sources: ['resume'] }
+    const previous: Profile = { ...extracted, seniority: 'senior', highlights: [], sources: ['resume'] }
     const result = await extractProfile('k', 'claude-sonnet-5-5', { source: 'resume', pdf: 'x' }, previous)
     expect(result.ok && result.profile.sources).toEqual(['resume'])
   })

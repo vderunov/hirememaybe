@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Job } from '../agent/search.ts'
-import type { Profile } from '../criteria.ts'
+import { LIMITS, type Profile } from '../criteria.ts'
 import { FIT_STATUSES, type Fit, profileStamp } from '../fit.ts'
 import { lang, t } from '../i18n.ts'
 import { formatUsd } from '../lib/cost.ts'
@@ -16,7 +16,11 @@ export type FitCheck = {
   run: (job: Job, profile: Profile, signal: AbortSignal) => Promise<{ ok: true } | { ok: false; message: string }>
   // Takes the user to the card that unblocks a comparison.
   goTo: (step: 'key' | 'criteria') => void
+  // "I have this" on a new item, or taking it back: updates the profile and this comparison.
+  confirm: (job: Job, fit: Fit, profile: Profile, requirement: string, mine: boolean) => void
 }
+
+type Actions = { full: boolean; onMine: (requirement: string, mine: boolean) => void } | null
 
 const ICONS = { have: 'check', related: 'related', new: 'plus' } as const
 
@@ -94,6 +98,20 @@ export function FitPanel({
       </button>
     )
 
+  const profile = check.profile
+  const actions: Actions =
+    fit && profile
+      ? {
+          full: profile.highlights.length >= LIMITS.highlights,
+          onMine: (requirement, mine) => {
+            check.confirm(job, fit, profile, requirement, mine)
+            setAnnounce(mine ? t.fit.added(requirement) : t.fit.removed(requirement))
+            // The pressed button moves to another group: keep the focus in the panel, and the page where it is.
+            panel.current?.focus({ preventScroll: true })
+          },
+        }
+      : null
+
   const outdated = !fit ? '' : stamp && fit.stamp !== stamp ? t.fit.stale : fit.lang && fit.lang !== lang ? t.fit.otherLang : ''
 
   return (
@@ -138,7 +156,7 @@ export function FitPanel({
                   {runButton(t.fit.refresh, true)}
                 </div>
               )}
-              <Result fit={fit} id={id} />
+              <Result fit={fit} id={id} actions={actions} />
             </>
           ) : (
             <>
@@ -146,6 +164,7 @@ export function FitPanel({
               {runButton(t.fit.run)}
             </>
           )}
+          {!busy && profile?.highlights.length === 0 && <p className={css.hint}>{t.fit.tip}</p>}
           {error && !busy && (
             <p className={css.error} role="alert">
               {error}
@@ -180,7 +199,7 @@ function Elapsed() {
   return <span className={css.clock}>{clock(now - startedAt)}</span>
 }
 
-function Result({ fit, id }: { fit: Fit; id: string }) {
+function Result({ fit, id, actions }: { fit: Fit; id: string; actions: Actions }) {
   const have = fit.items.filter(i => i.status === 'have').length
   return (
     <>
@@ -201,17 +220,28 @@ function Result({ fit, id }: { fit: Fit; id: string }) {
               <Icon name={ICONS[status]} /> {t.fit.groups[status]}
             </p>
             <ul aria-labelledby={`${id}-${status}`}>
-              {items.map(item => (
-                <li key={item.requirement}>
-                  <Icon name={ICONS[status]} />
-                  <div>
-                    <span className={css.req}>{item.requirement}</span>
-                    {item.nice && <span className={css.nice}>{t.fit.nice}</span>}
-                    {item.note && <p className={css.note}>{item.note}</p>}
-                  </div>
-                </li>
-              ))}
+              {items.map(item => {
+                const action = item.mine ? t.fit.undo : status === 'new' && !actions?.full ? t.fit.mine : ''
+                const note = item.mine ? t.fit.mineNote : item.note
+                return (
+                  <li key={item.requirement}>
+                    <Icon name={ICONS[status]} />
+                    <div>
+                      <span className={css.req}>{item.requirement}</span>
+                      {item.nice && <span className={css.nice}>{t.fit.nice}</span>}
+                      {note && <p className={css.note}>{note}</p>}
+                    </div>
+                    {actions && action && (
+                      <button type="button" className={css.mine} onClick={() => actions.onMine(item.requirement, !item.mine)}>
+                        {action}
+                        <span className="sr-only">: {item.requirement}</span>
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
+            {status === 'new' && actions?.full && <p className={css.hint}>{t.fit.factsFull(LIMITS.highlights)}</p>}
           </div>
         )
       })}

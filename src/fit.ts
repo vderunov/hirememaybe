@@ -1,4 +1,4 @@
-import type { Profile } from './criteria.ts'
+import { LIMITS, type Profile } from './criteria.ts'
 import { plainText } from './lib/text.ts'
 import { text } from './lib/validate.ts'
 
@@ -14,13 +14,17 @@ export type Fit = {
   lang: 'uk' | 'en' | null
   cost: number
   summary: string
-  items: { requirement: string; nice: boolean; status: (typeof FIT_STATUSES)[number]; note: string }[]
+  // mine: the user said they have it, so it moved from "new" to "have".
+  items: { requirement: string; nice: boolean; status: (typeof FIT_STATUSES)[number]; note: string; mine: boolean }[]
 }
 
 const MAX_ITEMS = 30
 
 // A short hash of what the comparison depends on. Sources are left out: they say where a fact came from.
-export function profileStamp({ sources: _, ...profile }: Profile) {
+// So are highlights while there are none: profiles saved before highlights existed keep their stamp,
+// and their comparisons are not marked as outdated by an upgrade.
+export function profileStamp({ sources: _, highlights, ...rest }: Profile) {
+  const profile = highlights.length ? { ...rest, highlights } : rest
   let hash = 5381
   for (const char of JSON.stringify(profile)) hash = Math.imul(hash, 33) ^ (char.codePointAt(0) as number)
   return (hash >>> 0).toString(36)
@@ -39,7 +43,7 @@ export function sanitizeFit(raw: unknown): Fit | null {
     // A repeated requirement is dropped: the list keys on it, and it would read as a second item anyway.
     if (!requirement || !status || seen.has(requirement.toLowerCase())) return []
     seen.add(requirement.toLowerCase())
-    return [{ requirement, nice: i.nice === true, status, note: plainText(text(i.note, 240) ?? '') }]
+    return [{ requirement, nice: i.nice === true, status, note: plainText(text(i.note, 240) ?? ''), mine: i.mine === true }]
   })
   if (items.length === 0) return null
   const cost = Number(r.cost)
@@ -50,5 +54,25 @@ export function sanitizeFit(raw: unknown): Fit | null {
     cost: Number.isFinite(cost) && cost > 0 ? cost : 0,
     summary: plainText(text(r.summary, 400) ?? ''),
     items,
+  }
+}
+
+// The user says a requirement listed as new is theirs, or takes that back. The fact goes into (or out of)
+// the profile's highlights, so later comparisons know it too, and the item moves between "new" and "have".
+// This comparison keeps up with the change it caused; others see a changed profile and offer an update.
+export function confirmFact(profile: Profile, fit: Fit, requirement: string, mine: boolean) {
+  const same = (h: string) => h.toLowerCase() === requirement.toLowerCase()
+  const rest = profile.highlights.filter(h => !same(h))
+  const next = { ...profile, highlights: mine ? [...rest, requirement.slice(0, LIMITS.highlightLength)] : rest }
+  const current = fit.stamp === profileStamp(profile)
+  return {
+    profile: next,
+    fit: {
+      ...fit,
+      stamp: current ? profileStamp(next) : fit.stamp,
+      items: fit.items.map(i =>
+        i.requirement === requirement ? { ...i, status: mine ? ('have' as const) : ('new' as const), mine } : i,
+      ),
+    },
   }
 }

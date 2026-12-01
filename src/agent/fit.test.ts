@@ -13,6 +13,7 @@ const profile: Profile = {
   languages: ['English B2'],
   location: null,
   summary: '',
+  highlights: [],
   sources: ['resume'],
 }
 

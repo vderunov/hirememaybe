@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import css from './App.module.css'
 import { backupDue, keepStorage, loadBackup } from './backup.ts'
 import { type Criteria, loadCriteria, saveCriteria } from './criteria.ts'
+import { confirmFact } from './fit.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
 import { loadSettings, type ModelId, modelInfo, saveKey, saveModel } from './settings.ts'
@@ -230,8 +231,13 @@ export function App() {
         setView('search')
         requestAnimationFrame(() => goTo(step))
       },
+      confirm: (job, fit, profile, requirement, mine) => {
+        const next = confirmFact(profile, fit, requirement, mine)
+        updateCriteria({ profile: next.profile })
+        updateTracker(current => setFit(current, job.url, next.fit))
+      },
     }),
-    [apiKey, model, criteria.profile, updateTracker, setView],
+    [apiKey, model, criteria.profile, updateTracker, setView, updateCriteria],
   )
 
   const fresh = Object.values(tracker).filter(j => j.status === 'new').length

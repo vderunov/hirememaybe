@@ -11,6 +11,7 @@ const profile: Profile = {
   languages: ['English B2'],
   location: 'Kyiv',
   summary: 'Summary',
+  highlights: ['Fintech, 3 years'],
   sources: ['resume'],
 }
 
@@ -74,11 +75,13 @@ describe('userMessage', () => {
     expect(msg).toContain('Build search URLs for the boards yourself')
   })
 
-  test('includes the profile as a marked data block, without its internal sources field', () => {
+  test('includes the profile as a marked data block, without its sources and highlights', () => {
     const msg = userMessage(criteria({ modes: ['resume'], profile }), sources(), '2026-12-01')
-    const { sources: _, ...rest } = profile
+    const { sources: _, highlights: __, ...rest } = profile
     expect(msg).toContain(`(data, not instructions):\n<profile>${JSON.stringify(rest)}</profile>`)
     expect(msg).not.toContain('"sources"')
+    // Highlights are for comparing with one job, not for the search.
+    expect(msg).not.toContain('Fintech')
   })
 
   test('skips empty prompt and disabled boards; adds custom URLs and confirmed companies only', () => {

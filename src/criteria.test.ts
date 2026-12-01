@@ -9,6 +9,7 @@ const profile: Profile = {
   languages: [],
   location: null,
   summary: '',
+  highlights: [],
   sources: ['resume'],
 }
 const base: Criteria = { modes: ['keywords'], keywords: [], prompt: '', profile: null }
@@ -107,4 +108,12 @@ test('loadCriteria rebuilds stored data instead of trusting it', () => {
   expect(loadCriteria().modes).toEqual(['keywords', 'resume'])
   localStorage.setItem('hmm:v1:criteria', 'null')
   expect(loadCriteria()).toMatchObject({ modes: ['keywords', 'resume'], profile: null })
+})
+
+test('sanitizeProfile keeps facts from the experience, capped; missing ones become an empty list', async () => {
+  const { sanitizeProfile } = await import('./criteria.ts')
+  expect(sanitizeProfile({}).highlights).toEqual([])
+  const highlights = sanitizeProfile({ highlights: [...Array.from({ length: 30 }, (_, i) => `f${i}`), 5] }).highlights
+  expect(highlights).toHaveLength(20)
+  expect(sanitizeProfile({ highlights: ['y'.repeat(300)] }).highlights[0]).toHaveLength(120)
 })

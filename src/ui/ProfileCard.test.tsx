@@ -13,6 +13,7 @@ const profile: Profile = {
   languages: ['English B2'],
   location: 'Київ',
   summary: 'Досвідчений розробник.',
+  highlights: [],
   sources: ['resume', 'linkedin'],
 }
 
@@ -125,4 +126,34 @@ test('cancel discards edits; reopening starts from the saved profile', async () 
       .getAllByRole('option')
       .map(o => o.textContent),
   ).toContain('principal')
+})
+
+test('facts from the experience: listed in the view, edited one per line', async () => {
+  const { onChange } = setup({ ...profile, highlights: ['Fintech, 3 роки', 'Менторство'] })
+  const list = screen.getByRole('list', { name: uk.profile.highlights })
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map(li => li.textContent),
+  ).toEqual(['Fintech, 3 роки', 'Менторство'])
+
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
+  const facts = screen.getByLabelText(uk.profile.highlights) as HTMLTextAreaElement
+  expect(facts.value).toBe('Fintech, 3 роки\nМенторство')
+  expect(facts.getAttribute('aria-describedby')).toBe(screen.getByText(uk.profile.highlightsHint).id)
+  // Commas stay inside a fact; blank and repeated lines go; each line and the list are capped.
+  fireEvent.change(facts, {
+    target: {
+      value: `  Вища освіта, КПІ  \n\nМенторство\nМенторство\n${'x'.repeat(200)}\n${Array.from({ length: 30 }, (_, i) => `f${i}`).join('\n')}`,
+    },
+  })
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.save }))
+  const { highlights } = onChange.mock.calls[0][0] as Profile
+  expect(highlights.slice(0, 3)).toEqual(['Вища освіта, КПІ', 'Менторство', 'x'.repeat(120)])
+  expect(highlights).toHaveLength(20)
+})
+
+test('no facts: no list in the view', () => {
+  setup()
+  expect(screen.queryByRole('list', { name: uk.profile.highlights })).toBeNull()
 })

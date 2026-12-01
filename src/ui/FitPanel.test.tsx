@@ -30,6 +30,7 @@ const profile: Profile = {
   languages: [],
   location: null,
   summary: '',
+  highlights: [],
   sources: ['resume'],
 }
 
@@ -40,10 +41,10 @@ const saved = (patch: Partial<Fit> = {}): Fit => ({
   cost: 0.03,
   summary: 'Твій React — саме те, що треба.',
   items: [
-    { requirement: 'React', nice: false, status: 'have', note: '5 років' },
-    { requirement: 'TypeScript', nice: false, status: 'have', note: '' },
-    { requirement: 'Next.js', nice: true, status: 'related', note: 'React близький' },
-    { requirement: 'GraphQL', nice: false, status: 'new', note: '' },
+    { requirement: 'React', nice: false, status: 'have', note: '5 років', mine: false },
+    { requirement: 'TypeScript', nice: false, status: 'have', note: '', mine: false },
+    { requirement: 'Next.js', nice: true, status: 'related', note: 'React близький', mine: false },
+    { requirement: 'GraphQL', nice: false, status: 'new', note: '', mine: false },
   ],
   ...patch,
 })
@@ -54,6 +55,7 @@ const checker = (patch: Partial<FitCheck> = {}): FitCheck => ({
   cost: '$0.02–0.08',
   run: vi.fn(async () => ({ ok: true as const })),
   goTo: vi.fn(),
+  confirm: vi.fn(),
   ...patch,
 })
 
@@ -201,4 +203,51 @@ test('cancel is quiet and keeps the focus; unmount aborts a running comparison',
   await userEvent.click(runButton(uk.fit.run))
   unmount()
   expect(signals[1].aborted).toBe(true)
+})
+
+test('"I have this" on a new item hands it to the app and keeps the focus in the panel', async () => {
+  const confirm = vi.fn()
+  const check = checker({ confirm })
+  render(<FitPanel job={job} fit={saved()} check={check} />)
+  await open()
+  // Only what is new gets the button.
+  expect(screen.getAllByRole('button', { name: new RegExp(uk.fit.mine) })).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: `${uk.fit.mine}: GraphQL` }))
+  expect(confirm).toHaveBeenCalledWith(job, saved(), profile, 'GraphQL', true)
+  expect(live().textContent).toBe(uk.fit.added('GraphQL'))
+  expect(document.activeElement).toBe(screen.getByRole('region'))
+})
+
+test('an item the user added is marked as theirs and can be taken back', async () => {
+  const confirm = vi.fn()
+  const items = saved().items.map(i => (i.requirement === 'GraphQL' ? { ...i, status: 'have' as const, mine: true } : i))
+  render(<FitPanel job={job} fit={saved({ items })} check={checker({ confirm })} />)
+  await open()
+  const have = screen.getAllByRole('list')[0]
+  expect(within(have).getByText(uk.fit.mineNote)).toBeTruthy()
+  expect(screen.queryByText(uk.fit.groups.new)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: `${uk.fit.undo}: GraphQL` }))
+  expect(confirm).toHaveBeenLastCalledWith(job, saved({ items }), profile, 'GraphQL', false)
+  expect(live().textContent).toBe(uk.fit.removed('GraphQL'))
+})
+
+test('a full list of facts or no profile: no "I have this"', async () => {
+  const full = { ...profile, highlights: Array.from({ length: 20 }, (_, i) => `f${i}`) }
+  const { rerender } = render(<FitPanel job={job} fit={saved()} check={checker({ profile: full })} />)
+  await open()
+  expect(screen.queryByRole('button', { name: new RegExp(uk.fit.mine) })).toBeNull()
+  expect(screen.getByText(uk.fit.factsFull(20))).toBeTruthy()
+  rerender(<FitPanel job={job} fit={saved()} check={checker({ profile: null })} />)
+  expect(screen.queryByRole('button', { name: new RegExp(uk.fit.mine) })).toBeNull()
+  expect(screen.queryByText(uk.fit.factsFull(20))).toBeNull()
+})
+
+test('a profile without facts gets a tip to upload the resume again', async () => {
+  const { rerender } = render(<FitPanel job={job} fit={undefined} check={checker()} />)
+  await open()
+  expect(screen.getByText(uk.fit.tip)).toBeTruthy()
+  rerender(<FitPanel job={job} fit={undefined} check={checker({ profile: { ...profile, highlights: ['Fintech'] } })} />)
+  expect(screen.queryByText(uk.fit.tip)).toBeNull()
+  rerender(<FitPanel job={job} fit={undefined} check={checker({ profile: null })} />)
+  expect(screen.queryByText(uk.fit.tip)).toBeNull()
 })
