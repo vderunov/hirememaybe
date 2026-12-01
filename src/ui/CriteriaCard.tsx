@@ -8,7 +8,22 @@ import { LinkedInBlock } from './LinkedInBlock.tsx'
 import { PdfDrop } from './PdfDrop.tsx'
 import { ProfileCard } from './ProfileCard.tsx'
 
-const PRESETS = ['Frontend', 'Backend', 'Full Stack', 'Web3', 'React', 'Node.js', 'Middle', 'Senior', 'Remote']
+const PRESETS = [
+  'Frontend',
+  'Backend',
+  'Mobile',
+  'QA',
+  'DevOps',
+  'Data Science',
+  'UI/UX',
+  'Product Manager',
+  'Python',
+  'Java',
+  'React',
+  'Middle',
+  'Senior',
+  'Remote',
+]
 
 export const CriteriaCard = memo(function CriteriaCard({
   criteria,

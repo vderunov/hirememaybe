@@ -75,18 +75,18 @@ test('mode toggles add and remove modes but keep at least one', async () => {
 test('keywords: chips and presets (case-insensitive, hidden once used)', async () => {
   const { state } = setup(base({ modes: ['keywords'], keywords: ['react'] }))
   expect(screen.queryByRole('button', { name: '+ React' })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: '+ Web3' }))
-  expect(state().keywords).toEqual(['react', 'Web3'])
-  expect(screen.queryByRole('button', { name: '+ Web3' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: '+ QA' }))
+  expect(state().keywords).toEqual(['react', 'QA'])
+  expect(screen.queryByRole('button', { name: '+ QA' })).toBeNull()
   expect(document.activeElement).toBe(screen.getByLabelText(uk.criteria.keywords))
   await userEvent.type(screen.getByLabelText(uk.criteria.keywords), 'Senior{Enter}')
-  expect(state().keywords).toEqual(['react', 'Web3', 'Senior'])
+  expect(state().keywords).toEqual(['react', 'QA', 'Senior'])
 })
 
 test('presets stop at the keyword limit', async () => {
   const twenty = Array.from({ length: 20 }, (_, i) => `k${i}`)
   const { state } = setup(base({ modes: ['keywords'], keywords: twenty }))
-  await userEvent.click(screen.getByRole('button', { name: '+ Web3' }))
+  await userEvent.click(screen.getByRole('button', { name: '+ QA' }))
   expect(state().keywords).toEqual(twenty)
 })
 
