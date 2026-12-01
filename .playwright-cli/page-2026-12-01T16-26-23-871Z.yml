@@ -1,0 +1,125 @@
+- generic [ref=e2]:
+  - link "Перейти до змісту" [ref=e3] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: hire me, maybe
+      - navigation [ref=e7]:
+        - button "Пошук" [ref=e8] [cursor=pointer]
+        - button "Мої вакансії" [ref=e9] [cursor=pointer]
+      - generic [ref=e10]: Немає ключа
+      - group "Мова інтерфейсу" [ref=e12]:
+        - button "UK" [pressed] [ref=e13] [cursor=pointer]
+        - button "EN" [ref=e14] [cursor=pointer]
+      - link "Код на GitHub" [ref=e15] [cursor=pointer]:
+        - /url: https://github.com/vderunov/hirememaybe
+  - main [ref=e19]:
+    - generic [ref=e20]:
+      - heading [level=1] [ref=e21]:
+        - text: Робота, яка
+        - emphasis [ref=e22]: шукає тебе.
+      - paragraph [ref=e23]: AI шукає вакансії на Djinni, DOU і сайтах компаній.
+    - generic [ref=e24]:
+      - generic [ref=e25]:
+        - region [ref=e26]:
+          - generic [ref=e27]:
+            - generic [ref=e28]: "01"
+            - generic [ref=e29]:
+              - heading "Твій Claude API ключ" [level=2] [ref=e30]
+              - paragraph [ref=e31]: "Ключ не зберігається у нас: він лишається у вашому браузері."
+          - generic [ref=e32]: API key
+          - generic [ref=e33]:
+            - textbox "API key" [ref=e34]:
+              - /placeholder: sk-ant-…
+            - button "Показати" [disabled] [ref=e35]
+            - button "Перевірити" [disabled] [ref=e36]
+          - status [ref=e37]
+          - generic [ref=e38]:
+            - generic [ref=e39]:
+              - checkbox "Запамʼятати на цьому пристрої" [ref=e40]
+              - text: Запамʼятати на цьому пристрої
+            - generic [ref=e41]:
+              - text: Модель
+              - combobox "Модель" [ref=e42]:
+                - option "Claude Sonnet 5.5 — рекомендовано" [selected]
+                - option "Claude Opus 5.5 — точніше, дорожче"
+                - option "Claude Haiku 5.5 — найдешевше"
+          - paragraph [ref=e43]:
+            - text: Ключ іде лише на api.anthropic.com ·
+            - link "створити ключ з лімітом ↗" [ref=e46] [cursor=pointer]:
+              - /url: https://platform.claude.com/settings/keys
+        - region [ref=e47]:
+          - generic [ref=e48]:
+            - generic [ref=e49]: "02"
+            - heading "Де шукаємо" [level=2] [ref=e51]
+          - generic [ref=e52]:
+            - generic [ref=e53] [cursor=pointer]:
+              - generic [aria-hidden] [ref=e54]: Dj
+              - generic [ref=e55]:
+                - text: Djinni
+                - generic [ref=e56]: djinni.co · вакансії
+              - switch "Djinni djinni.co · вакансії" [checked] [ref=e57]
+            - generic [ref=e58] [cursor=pointer]:
+              - generic [aria-hidden] [ref=e59]: DOU
+              - generic [ref=e60]:
+                - text: DOU
+                - generic [ref=e61]: jobs.dou.ua · вакансії
+              - switch "DOU jobs.dou.ua · вакансії" [checked] [ref=e62]
+          - generic [ref=e64] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e65]: "50"
+            - generic [ref=e66]:
+              - text: ТОП-50 DOU
+              - generic [ref=e67]: літо 2026 · 49 компаній
+            - switch "ТОП-50 DOU літо 2026 · 49 компаній" [ref=e68]
+          - generic [ref=e69]: Свої джерела
+          - generic [ref=e70]:
+            - textbox "Свої джерела" [ref=e71]:
+              - /placeholder: https://career.sigma.software або SoftServe — Enter чи встав список
+            - status [ref=e72]
+          - generic [ref=e73]: 0 / 100
+        - region [ref=e75]:
+          - generic [ref=e76]:
+            - generic [ref=e77]: "03"
+            - heading "Що шукаємо" [level=2] [ref=e79]
+          - group "Способи пошуку" [ref=e80]:
+            - button "Ключові слова" [pressed] [ref=e81] [cursor=pointer]
+            - button "Резюме" [pressed] [ref=e82] [cursor=pointer]
+            - button "LinkedIn" [ref=e83] [cursor=pointer]
+            - button "Запит своїми словами" [ref=e84] [cursor=pointer]
+          - generic [ref=e85]:
+            - generic [ref=e86]: Ключові слова
+            - generic [ref=e87]:
+              - textbox "Ключові слова" [ref=e88]:
+                - /placeholder: React, Senior, remote…
+              - status [ref=e89]
+            - generic [ref=e90]:
+              - button "+ Frontend" [ref=e91] [cursor=pointer]
+              - button "+ Backend" [ref=e92] [cursor=pointer]
+              - button "+ Full Stack" [ref=e93] [cursor=pointer]
+              - button "+ Web3" [ref=e94] [cursor=pointer]
+              - button "+ React" [ref=e95] [cursor=pointer]
+              - button "+ Node.js" [ref=e96] [cursor=pointer]
+              - button "+ Middle" [ref=e97] [cursor=pointer]
+              - button "+ Senior" [ref=e98] [cursor=pointer]
+              - button "+ Remote" [ref=e99] [cursor=pointer]
+          - generic [ref=e100]:
+            - generic [ref=e101]: Резюме
+            - generic [ref=e102]:
+              - button "Спершу додай API-ключ" [disabled] [ref=e103]
+              - status [ref=e104]
+              - text: Спершу додай API-ключ
+            - status
+            - paragraph [ref=e105]: файл не зберігається · ≈ $0.02
+      - complementary [ref=e106]:
+        - generic [ref=e107]:
+          - term [ref=e108]: Джерела
+          - definition [ref=e109]: Djinni, DOU
+          - term [ref=e110]: Критерії
+          - definition [ref=e111]: —
+        - button "Додай API-ключ" [disabled] [ref=e112]
+        - paragraph [ref=e113]: Орієнтовно $0.05–0.40 з твого ключа
+  - contentinfo [ref=e114]:
+    - generic [ref=e115]:
+      - text: "hire me, maybe · open-source · MIT · без серверів: дані лише у твоєму браузері ·"
+      - link "GitHub" [ref=e116] [cursor=pointer]:
+        - /url: https://github.com/vderunov/hirememaybe

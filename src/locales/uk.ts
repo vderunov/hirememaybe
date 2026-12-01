@@ -13,6 +13,7 @@ export const uk = {
     tabSearch: 'Пошук',
     tabTracker: 'Мої вакансії',
     langLabel: 'Мова інтерфейсу',
+    source: 'Код на GitHub',
     keyPill: { ok: 'Ключ підключено', empty: 'Немає ключа', error: 'Ключ не працює', unchecked: 'Ключ не перевірено' },
     heroStart: 'Робота, яка ',
     heroAccent: 'шукає тебе.',

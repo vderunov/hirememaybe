@@ -13,6 +13,7 @@ export const en: Messages = {
     tabSearch: 'Search',
     tabTracker: 'My jobs',
     langLabel: 'Interface language',
+    source: 'Source code on GitHub',
     keyPill: { ok: 'Key connected', empty: 'No key', error: 'Key not working', unchecked: 'Key not checked' },
     heroStart: 'A job that ',
     heroAccent: 'finds you.',
