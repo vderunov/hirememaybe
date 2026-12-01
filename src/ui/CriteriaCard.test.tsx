@@ -232,3 +232,17 @@ test('updating with nothing new says so', async () => {
   await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
   expect(await screen.findByText(uk.criteria.profileUpdated(uk.criteria.fromSource.resume, 0))).toBeTruthy()
 })
+
+test('keywords past the fourth are muted and explained as left out of the site search', async () => {
+  setup(base({ keywords: ['React', 'Frontend', 'TypeScript', 'Senior'] }))
+  const hint = uk.criteria.keywordsSearchFirst(4)
+  expect(screen.queryByText(hint)).toBeNull()
+  expect(document.querySelector('[data-rest]')).toBeNull()
+
+  await userEvent.click(screen.getByRole('button', { name: '+ Remote' }))
+  expect(screen.getByText(hint)).toBeTruthy()
+  const rest = document.querySelectorAll('[data-rest]')
+  expect(rest).toHaveLength(1)
+  expect(rest[0].textContent).toContain('Remote')
+  expect(rest[0].getAttribute('title')).toBe(uk.criteria.keywordRest)
+})

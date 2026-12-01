@@ -11,6 +11,8 @@ export function ChipInput({
   maxLength,
   placeholder,
   describe,
+  restFrom,
+  restTitle,
   sameAs = value => value.toLowerCase(),
 }: {
   id: string
@@ -20,6 +22,9 @@ export function ChipInput({
   maxLength: number
   placeholder?: string
   describe?: (value: string) => { label: string; tag: string; tone: 'url' | 'name' | 'bad'; title?: string }
+  // Chips from this index on are shown muted, with restTitle as their tooltip.
+  restFrom?: number
+  restTitle?: string
   // What makes two values the same chip; case-insensitive text by default.
   sameAs?: (value: string) => string
 }) {
@@ -57,10 +62,17 @@ export function ChipInput({
     <>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a mouse shortcut to the input, which is itself keyboard-reachable */}
       <div className={css.chips} onClick={e => e.target === e.currentTarget && document.getElementById(id)?.focus()}>
-        {values.map(value => {
+        {values.map((value, i) => {
           const d = describe?.(value)
+          const rest = restFrom !== undefined && i >= restFrom
           return (
-            <span key={value} className={css.chip} data-tone={d?.tone} title={d?.title}>
+            <span
+              key={value}
+              className={css.chip}
+              data-tone={d?.tone}
+              data-rest={rest || undefined}
+              title={d?.title ?? (rest ? restTitle : undefined)}
+            >
               {d && <i>{d.tag}</i>}
               {d?.label ?? value}
               <button

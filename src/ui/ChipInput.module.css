@@ -56,6 +56,13 @@
   }
 }
 
+/* Kept, but left out of the board search query. */
+.chip[data-rest] {
+  border-style: dashed;
+  color: var(--muted);
+  background: none;
+}
+
 .chip i {
   font: 500 10px var(--mono);
   font-style: normal;

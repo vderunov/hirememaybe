@@ -78,6 +78,9 @@ export const en: Messages = {
     modesLabel: 'Ways to search',
     keywords: 'Keywords',
     keywordsPlaceholder: 'React, Senior, remote…',
+    keywordsSearchFirst: n =>
+      `Only the first ${n} go into the Djinni and DOU search: the site looks for jobs with all of them at once. The agent uses the rest when it scores jobs. Put your role and stack first.`,
+    keywordRest: 'Not used in the site search, only when scoring jobs',
     resume: 'Resume',
     resumeNew: 'Upload a new version',
     resumeDrop: 'Drop a PDF',

@@ -25,6 +25,7 @@ export type Mode = (typeof MODES)[number]['id']
 export const LIMITS = {
   keywords: 20,
   keywordLength: 40,
+  searchKeywords: 4, // board search needs every word to match, so only the first few go into the query
   prompt: 1000,
   pdfBytes: 10 * 1024 * 1024,
   linkedinText: 30_000,

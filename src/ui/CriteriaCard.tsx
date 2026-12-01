@@ -104,7 +104,12 @@ export const CriteriaCard = memo(function CriteriaCard({
             max={LIMITS.keywords}
             maxLength={LIMITS.keywordLength}
             placeholder={t.criteria.keywordsPlaceholder}
+            restFrom={LIMITS.searchKeywords}
+            restTitle={t.criteria.keywordRest}
           />
+          {criteria.keywords.length > LIMITS.searchKeywords && (
+            <p className="note">{t.criteria.keywordsSearchFirst(LIMITS.searchKeywords)}</p>
+          )}
           <div className={css.presets}>
             {PRESETS.filter(p => !criteria.keywords.some(k => k.toLowerCase() === p.toLowerCase())).map(p => (
               <button
