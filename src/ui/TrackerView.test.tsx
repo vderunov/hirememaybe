@@ -185,7 +185,7 @@ test('exports JSON and CSV as downloads and revokes the blob URL later', async (
 
   fireEvent.click(screen.getByRole('button', { name: uk.tracker.exportJson }))
   fireEvent.click(screen.getByRole('button', { name: uk.tracker.exportCsv }))
-  expect(clicked.map(a => a.download)).toEqual(['hiremaybe-2026-12-01.json', 'hiremaybe-2026-12-01.csv'])
+  expect(clicked.map(a => a.download)).toEqual(['hirememaybe-2026-12-01.json', 'hirememaybe-2026-12-01.csv'])
   expect(clicked.map(a => a.href)).toEqual(['blob:1', 'blob:2'])
   expect(blobs[0].type).toBe('application/json')
   expect(blobs[1].type).toBe('text/csv;charset=utf-8')

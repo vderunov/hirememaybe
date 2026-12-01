@@ -1,6 +1,7 @@
 import { memo, useCallback, useId, useRef, useState } from 'react'
 import { t } from '../i18n.ts'
 import { postedWhen, shortDate } from '../lib/dates.ts'
+import { keepRange } from '../lib/text.ts'
 import {
   exportCsv,
   exportJson,
@@ -134,7 +135,7 @@ export function TrackerView({
           className="ghost"
           disabled={!all.length}
           aria-describedby={`${id}-backup`}
-          onClick={() => download(`hiremaybe-${stamp}.json`, exportJson(tracker), 'application/json')}
+          onClick={() => download(`hirememaybe-${stamp}.json`, exportJson(tracker), 'application/json')}
         >
           {t.tracker.exportJson}
         </button>
@@ -142,7 +143,7 @@ export function TrackerView({
           type="button"
           className="ghost"
           disabled={!all.length}
-          onClick={() => download(`hiremaybe-${stamp}.csv`, exportCsv(tracker), 'text/csv;charset=utf-8')}
+          onClick={() => download(`hirememaybe-${stamp}.csv`, exportCsv(tracker), 'text/csv;charset=utf-8')}
         >
           {t.tracker.exportCsv}
         </button>
@@ -189,7 +190,7 @@ const Row = memo(function Row({
         </a>
         <div className={css.sub}>
           {job.company} · {job.host.replace(/^www\./, '')}
-          {job.salary && <> · {job.salary}</>}
+          {job.salary && <> · {keepRange(job.salary)}</>}
           {job.matchScore > 0 && <> · {t.tracker.match(job.matchScore)}</>}
           {job.verified === false && <span className={css.unverified}> · {t.results.unverified}</span>}
         </div>

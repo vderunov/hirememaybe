@@ -3,6 +3,7 @@ import type { Job, Phase } from '../agent/search.ts'
 import { t } from '../i18n.ts'
 import { estimateCost, formatUsd, totalTokens, type Usage } from '../lib/cost.ts'
 import { freshness, postedWhen } from '../lib/dates.ts'
+import { keepRange } from '../lib/text.ts'
 import { top50Rank } from '../sources.ts'
 import { STATUSES, type Status, type Tracker } from '../tracker.ts'
 import { Icon } from './Icon.tsx'
@@ -159,7 +160,7 @@ const JobCard = memo(function JobCard({
         )}
         {job.salary && (
           <span className={css.tag} data-kind="money">
-            {job.salary}
+            {keepRange(job.salary)}
           </span>
         )}
         {tags.map(tag => (
