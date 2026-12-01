@@ -12,6 +12,20 @@ fieldset {
 
 html {
   color-scheme: dark;
+  /* Reserve the scrollbar's room even on short pages, so the layout does not jump sideways. */
+  scrollbar-gutter: stable;
+}
+
+/* The footer sits at the bottom of the window even when the page is short. */
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#main {
+  flex: 1 0 auto;
+  width: 100%;
 }
 
 body {

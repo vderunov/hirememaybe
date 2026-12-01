@@ -247,9 +247,9 @@ const Row = memo(function Row({
           onBlur={() => setConfirming(false)}
         >
           {confirming ? (
-            <>
+            <span className={css.sure}>
               {t.tracker.sure} <span className="sr-only">{t.tracker.sureHint(job.title)}</span>
-            </>
+            </span>
           ) : (
             '✕'
           )}

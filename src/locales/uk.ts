@@ -54,7 +54,7 @@ export const uk = {
         : 'Ці джерела не пройшли перевірку й не будуть використані:',
     top50Label: 'ТОП-50 DOU',
     top50Sub: (edition: string, n: number) => `${edition} · ${n} ${plural(n, ['компанія', 'компанії', 'компаній'])}`,
-    top50Batch: (n: number, total: number) => `ТОП-50 DOU (${n} з ${total} цього разу)`,
+    top50Batch: (n: number, total: number) => `ТОП-50 DOU (${n}\u00a0з\u00a0${total}\u00a0цього\u00a0разу)`,
     top50Types: 'Тип компаній',
     top50All: 'усі',
     top50Type: { product: 'продуктові', service: 'сервісні', hybrid: 'гібридні' },
