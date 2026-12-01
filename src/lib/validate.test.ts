@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
+import { uk } from '../locales/uk.ts'
 import { classifySource, parseUrl, sanitizeJob } from './validate.ts'
 
 const kinds: [string, 'url' | 'name' | 'bad'][] = [
@@ -7,6 +8,9 @@ const kinds: [string, 'url' | 'name' | 'bad'][] = [
   ['macpaw.com/careers', 'url'],
   ['HTTPS://Career.Sigma.Software/Vacancies/', 'url'],
   ['https://xn--80ak6aa92e.com', 'url'],
+  ['192.168.0.1', 'bad'],
+  ['10.0.0.1/careers', 'bad'],
+  ['127.0.0.1:8080', 'bad'],
   ['Sigma', 'name'],
   ['EPAM Systems', 'name'],
   ["Levi's & Co.", 'name'],
@@ -91,4 +95,8 @@ test('sanitizeJob marks a cut title with an ellipsis and drops the dangling dash
   const job = sanitizeJob({ url: 'https://djinni.co/jobs/1', title, company: 'Acme' })
   assert.equal(job?.title, `${'a'.repeat(136)}…`)
   assert.equal(sanitizeJob({ url: 'https://djinni.co/jobs/1', title: ' Dev ', company: 'Acme' })?.title, 'Dev')
+})
+
+test('a bare IPv4 is refused as an IP, not taken as a company name', () => {
+  assert.deepEqual(classifySource('192.168.0.1'), { kind: 'bad', reason: uk.validate.ip })
 })

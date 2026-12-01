@@ -14,7 +14,12 @@ export function classifySource(raw: string): SourceInput {
   if (!value) return { kind: 'bad', reason: t.validate.empty }
   if (value.length > 200) return { kind: 'bad', reason: t.validate.tooLong }
 
-  const looksLikeUrl = /^[a-z][a-z\d+.-]*:/i.test(value) || (!/\s/.test(value) && /\.[a-z]{2,}(\/|$)/i.test(value))
+  // A bare IPv4 (192.168.0.1, with an optional port or path) is an address too: without this it has no letter TLD,
+  // passes as a company name, and is never refused as an IP.
+  const looksLikeUrl =
+    /^[a-z][a-z\d+.-]*:/i.test(value) ||
+    (!/\s/.test(value) && /\.[a-z]{2,}(\/|$)/i.test(value)) ||
+    /^\d{1,3}(\.\d{1,3}){3}([:/]|$)/.test(value)
   if (!looksLikeUrl) return NAME.test(value) ? { kind: 'name', name: value } : { kind: 'bad', reason: t.validate.badName }
 
   const url = parseUrl(value)
