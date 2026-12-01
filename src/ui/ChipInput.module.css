@@ -56,6 +56,19 @@
   }
 }
 
+.chip[data-reorder] {
+  cursor: grab;
+  user-select: none;
+  /* The browser would scroll or select instead of letting the chip be dragged by touch. */
+  touch-action: none;
+}
+
+.chip[data-dragged] {
+  cursor: grabbing;
+  border-color: rgb(255 154 61 / 0.6);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+
 /* Kept, but left out of the board search query. */
 .chip[data-rest] {
   border-style: dashed;

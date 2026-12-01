@@ -106,6 +106,7 @@ export const CriteriaCard = memo(function CriteriaCard({
             placeholder={t.criteria.keywordsPlaceholder}
             restFrom={LIMITS.searchKeywords}
             restTitle={t.criteria.keywordRest}
+            reorder
           />
           {criteria.keywords.length > LIMITS.searchKeywords && (
             <p className="note">{t.criteria.keywordsSearchFirst(LIMITS.searchKeywords)}</p>

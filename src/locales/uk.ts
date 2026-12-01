@@ -81,7 +81,7 @@ export const uk = {
     keywords: 'Ключові слова',
     keywordsPlaceholder: 'React, Senior, remote…',
     keywordsSearchFirst: (n: number) =>
-      `У пошук на Djinni і DOU йдуть перші ${n} ${plural(n, ['слово', 'слова', 'слів'])}: сайт шукає вакансії з усіма ними одразу. Решту агент враховує, коли оцінює вакансії. Роль і стек краще ставити на початок.`,
+      `У пошук на Djinni і DOU йдуть перші ${n} ${plural(n, ['слово', 'слова', 'слів'])}: сайт шукає вакансії з усіма ними одразу. Решту агент враховує, коли оцінює вакансії. Перетягни роль і стек на початок.`,
     keywordRest: 'Не йде в пошук на сайтах, лише в оцінку вакансій',
     resume: 'Резюме',
     resumeNew: 'Завантаж нову версію',
@@ -151,6 +151,8 @@ export const uk = {
     duplicate: (v: string) => `Уже є: ${v}`,
     tooLong: (max: number) => `Задовго, максимум ${max} символів`,
     full: (max: number) => `Максимум ${max}`,
+    drag: 'Перетягни, щоб змінити порядок',
+    moved: (v: string, pos: number, total: number) => `${v}: місце ${pos} з ${total}`,
   },
 
   run: {

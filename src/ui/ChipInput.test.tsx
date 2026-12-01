@@ -144,3 +144,46 @@ test('an over-long value typed and confirmed stays in the field; a later valid o
   await userEvent.type(input()!, 'Vue{Enter}')
   expect(input()!.value).toBe('')
 })
+
+test('reorder: Alt+Arrow on a remove button moves the chip and announces its place', async () => {
+  const { onChange } = setup(['a', 'b', 'c'], { reorder: true })
+  screen.getByRole('button', { name: uk.chip.remove('c') }).focus()
+  await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}')
+  expect(onChange).toHaveBeenLastCalledWith(['a', 'c', 'b'])
+  expect(announced()).toBe(uk.chip.moved('c', 2, 3))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: uk.chip.remove('c') }))
+
+  onChange.mockClear()
+  await userEvent.keyboard('{Alt>}{ArrowLeft}{ArrowLeft}{/Alt}')
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(chips()).toEqual([uk.chip.remove('c'), uk.chip.remove('a'), uk.chip.remove('b')])
+})
+
+test('reorder: dragging a chip over another moves it there', () => {
+  const { onChange } = setup(['a', 'b', 'c'], { reorder: true })
+  const chip = (v: string) => screen.getByRole('button', { name: uk.chip.remove(v) }).parentElement as HTMLElement
+  const a = chip('a')
+  a.setPointerCapture = vi.fn()
+  const over = vi.fn(() => chip('c'))
+  document.elementFromPoint = over
+
+  // A plain press and release is not a move.
+  fireEvent.pointerDown(a, { button: 0, pointerId: 1 })
+  fireEvent.pointerUp(a, { pointerId: 1 })
+  expect(onChange).not.toHaveBeenCalled()
+  expect(announced()).toBe('')
+
+  fireEvent.pointerDown(a, { button: 0, pointerId: 1 })
+  fireEvent.pointerMove(a, { pointerId: 1 })
+  expect(onChange).toHaveBeenLastCalledWith(['b', 'c', 'a'])
+  fireEvent.pointerUp(chip('a'), { pointerId: 1 })
+  expect(announced()).toBe(uk.chip.moved('a', 3, 3))
+  Reflect.deleteProperty(document, 'elementFromPoint')
+})
+
+test('without reorder chips do not move', async () => {
+  const { onChange } = setup(['a', 'b'])
+  screen.getByRole('button', { name: uk.chip.remove('b') }).focus()
+  await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}')
+  expect(onChange).not.toHaveBeenCalled()
+})

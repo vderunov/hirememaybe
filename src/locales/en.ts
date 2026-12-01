@@ -79,7 +79,7 @@ export const en: Messages = {
     keywords: 'Keywords',
     keywordsPlaceholder: 'React, Senior, remote…',
     keywordsSearchFirst: n =>
-      `Only the first ${n} go into the Djinni and DOU search: the site looks for jobs with all of them at once. The agent uses the rest when it scores jobs. Put your role and stack first.`,
+      `Only the first ${n} go into the Djinni and DOU search: the site looks for jobs with all of them at once. The agent uses the rest when it scores jobs. Drag your role and stack to the front.`,
     keywordRest: 'Not used in the site search, only when scoring jobs',
     resume: 'Resume',
     resumeNew: 'Upload a new version',
@@ -148,6 +148,8 @@ export const en: Messages = {
     duplicate: v => `Already added: ${v}`,
     tooLong: max => `Too long, ${max} characters max`,
     full: max => `${max} max`,
+    drag: 'Drag to reorder',
+    moved: (v, pos, total) => `${v}: position ${pos} of ${total}`,
   },
 
   run: {

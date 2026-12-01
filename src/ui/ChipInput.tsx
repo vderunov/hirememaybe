@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { t } from '../i18n.ts'
 import css from './ChipInput.module.css'
 
 // Enter adds a chip; pasting a list separated by newlines, commas or semicolons adds them all.
+// With reorder, chips can be dragged (mouse or touch), or moved with Alt+Left/Right on their remove button.
 export function ChipInput({
   id,
   values,
@@ -13,6 +14,7 @@ export function ChipInput({
   describe,
   restFrom,
   restTitle,
+  reorder = false,
   sameAs = value => value.toLowerCase(),
 }: {
   id: string
@@ -25,6 +27,7 @@ export function ChipInput({
   // Chips from this index on are shown muted, with restTitle as their tooltip.
   restFrom?: number
   restTitle?: string
+  reorder?: boolean
   // What makes two values the same chip; case-insensitive text by default.
   sameAs?: (value: string) => string
 }) {
@@ -32,6 +35,18 @@ export function ChipInput({
   // A skipped value is shown to everyone; a removal is only announced to screen readers.
   const [note, setNote] = useState({ text: '', shown: false })
   const full = values.length >= max
+  const box = useRef<HTMLDivElement>(null)
+  // The chip being dragged and where it started, so a plain click is not announced as a move.
+  const [drag, setDrag] = useState<{ value: string; from: number } | null>(null)
+  const dragged = drag?.value
+
+  const move = (value: string, to: number) => {
+    const from = values.indexOf(value)
+    if (from < 0 || to < 0 || to >= values.length || to === from) return
+    const next = values.filter(v => v !== value)
+    next.splice(to, 0, value)
+    onChange(next)
+  }
 
   // Returns the over-long values, so they stay in the field to be shortened instead of being lost.
   const add = (raw: string) => {
@@ -61,7 +76,7 @@ export function ChipInput({
   return (
     <>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a mouse shortcut to the input, which is itself keyboard-reachable */}
-      <div className={css.chips} onClick={e => e.target === e.currentTarget && document.getElementById(id)?.focus()}>
+      <div ref={box} className={css.chips} onClick={e => e.target === e.currentTarget && document.getElementById(id)?.focus()}>
         {values.map((value, i) => {
           const d = describe?.(value)
           const rest = restFrom !== undefined && i >= restFrom
@@ -71,13 +86,43 @@ export function ChipInput({
               className={css.chip}
               data-tone={d?.tone}
               data-rest={rest || undefined}
-              title={d?.title ?? (rest ? restTitle : undefined)}
+              data-reorder={reorder || undefined}
+              data-dragged={dragged === value || undefined}
+              title={d?.title ?? (rest ? restTitle : reorder ? t.chip.drag : undefined)}
+              onPointerDown={e => {
+                if (!reorder || e.button !== 0 || (e.target as Element).closest('button')) return
+                e.currentTarget.setPointerCapture(e.pointerId)
+                setDrag({ value, from: i })
+              }}
+              onPointerMove={e => {
+                if (dragged !== value) return
+                // Pointer capture keeps events on this chip; hit-testing finds the chip under the pointer.
+                const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(`.${css.chip}`)
+                const list = box.current
+                if (list && over && over !== e.currentTarget && over.parentElement === list)
+                  move(value, [...list.children].indexOf(over))
+              }}
+              onPointerUp={() => {
+                if (dragged !== value) return
+                if (i !== drag?.from) setNote({ text: t.chip.moved(value, i + 1, values.length), shown: false })
+                setDrag(null)
+              }}
+              onPointerCancel={() => setDrag(null)}
             >
               {d && <i>{d.tag}</i>}
               {d?.label ?? value}
               <button
                 type="button"
                 aria-label={t.chip.remove(value)}
+                aria-keyshortcuts={reorder ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
+                onKeyDown={e => {
+                  if (!reorder || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+                  e.preventDefault()
+                  const to = i + (e.key === 'ArrowLeft' ? -1 : 1)
+                  if (to < 0 || to >= values.length) return
+                  move(value, to)
+                  setNote({ text: t.chip.moved(value, to + 1, values.length), shown: false })
+                }}
                 onClick={() => {
                   remove(value)
                   document.getElementById(id)?.focus()
