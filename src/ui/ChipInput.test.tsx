@@ -188,3 +188,31 @@ test('without reorder chips do not move', async () => {
   await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}')
   expect(onChange).not.toHaveBeenCalled()
 })
+
+test('reorder: a drag over the same chip or outside the list moves nothing; a cancelled drag ends quietly', () => {
+  const { onChange } = setup(['a', 'b', 'c'], { reorder: true })
+  const chip = (v: string) => screen.getByRole('button', { name: uk.chip.remove(v) }).parentElement as HTMLElement
+  const a = chip('a')
+  let target: Element | null = a
+  document.elementFromPoint = vi.fn(() => target)
+
+  fireEvent.pointerDown(a, { button: 0, pointerId: 1 })
+  fireEvent.pointerMove(a, { pointerId: 1 })
+  target = document.body
+  fireEvent.pointerMove(a, { pointerId: 1 })
+  target = null
+  fireEvent.pointerMove(a, { pointerId: 1 })
+  expect(onChange).not.toHaveBeenCalled()
+  expect(document.querySelector('[data-dragged]')).not.toBeNull()
+  fireEvent.pointerCancel(window, { pointerId: 1 })
+  expect(document.querySelector('[data-dragged]')).toBeNull()
+  expect(announced()).toBe('')
+  Reflect.deleteProperty(document, 'elementFromPoint')
+})
+
+test('reorder: Alt+Right on the last chip stays put', async () => {
+  const { onChange } = setup(['a', 'b'], { reorder: true })
+  screen.getByRole('button', { name: uk.chip.remove('b') }).focus()
+  await userEvent.keyboard('{Alt>}{ArrowRight}{/Alt}')
+  expect(onChange).not.toHaveBeenCalled()
+})

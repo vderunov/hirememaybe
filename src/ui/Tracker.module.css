@@ -138,10 +138,10 @@
 .row {
   /* Off-screen rows skip layout and paint: hundreds of tracked jobs open without a long frame. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 76px;
+  contain-intrinsic-size: auto 92px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 130px auto;
-  gap: 16px;
+  gap: 0 16px;
   align-items: center;
   padding: 14px 20px;
   border-top: 1px solid var(--line);
@@ -366,16 +366,8 @@
   color: var(--sun-3);
 }
 
+/* A row of its own under the title, dates and actions, so on a phone the status and note stay next to the title. */
 .fit {
-  margin-top: 10px;
-  max-width: 640px;
-
-  & > div > button {
-    width: auto;
-  }
-}
-
-/* An open comparison makes the row tall: keep the dates and actions at its top, by the title. */
-.row:has([data-fit]) {
-  align-items: start;
+  grid-column: 1 / -1;
+  margin-top: 2px;
 }

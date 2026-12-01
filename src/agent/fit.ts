@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type { Profile } from '../criteria.ts'
 import { profileStamp, sanitizeFit } from '../fit.ts'
-import { t } from '../i18n.ts'
+import { lang, t } from '../i18n.ts'
 import { addUsage, emptyUsage, estimateCost } from '../lib/cost.ts'
 import { isHaiku } from '../settings.ts'
 import { createClient, describeError, fallbackParams } from './client.ts'
@@ -47,8 +47,8 @@ const SYSTEM = `You compare one job vacancy with a candidate's profile, to show 
 How to work:
 - Open the vacancy URL with web_fetch and read only that page.
 - List its requirements: technologies, experience, domain, spoken languages, responsibilities. Skip benefits, the company description and generic soft skills such as "team player". At most 20, the most important first. Set nice=true for those the vacancy calls nice to have, a plus or optional.
-- status "have": the profile clearly shows it. note: the fact from the profile that shows it (years, role, project).
-- status "related": the profile shows something close or transferable (a similar tool, a neighbouring domain, part of it, fewer years). note: what in the profile is close, and in a few words how to mention it when applying. If anything in the profile is close, choose "related" over "new".
+- status "have": the profile states it outright. note: the fact from the profile that shows it (years, role, project, a listed skill). Do not infer "have" from years of experience or from what such work usually involves: if the profile does not name it, it is not "have".
+- status "related": the profile shows something close or transferable (a similar tool, a neighbouring domain, fewer years), or only part of a requirement that lists several things. note: what in the profile is close, and in a few words how to mention it when applying. If anything in the profile is close, choose "related" over "new".
 - status "new": nothing in the profile is close. note: empty, or one short neutral hint, for example that the candidate may have it even though the profile does not mention it.
 - Use only facts from the profile. Never invent experience.
 - Tone: calm and encouraging. Never call anything a gap, lack, weakness, mismatch or missing, and never say the candidate does not fit or is not qualified.
@@ -126,6 +126,7 @@ export async function checkFit({
         ...input,
         checkedAt: new Date().toISOString(),
         stamp: profileStamp(profile),
+        lang,
         cost: estimateCost(usage, model),
       })
       return fit ? { ok: true as const, fit } : fail(t.fit.empty)

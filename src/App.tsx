@@ -11,7 +11,7 @@ import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
 import { CriteriaCard } from './ui/CriteriaCard.tsx'
 import type { FitCheck } from './ui/FitPanel.tsx'
 import { Results, type RunState } from './ui/Results.tsx'
-import { RunPanel } from './ui/RunPanel.tsx'
+import { goTo, RunPanel } from './ui/RunPanel.tsx'
 import { SourcesCard } from './ui/SourcesCard.tsx'
 import { TrackerView } from './ui/TrackerView.tsx'
 
@@ -216,14 +216,22 @@ export function App() {
         try {
           const { checkFit } = await import('./agent/fit.ts')
           const result = await checkFit({ apiKey, model, job, profile, signal })
-          if (result.ok) updateTracker(current => setFit(current, job.url, result.fit))
+          if (result.ok) {
+            updateTracker(current => setFit(current, job.url, result.fit))
+            // An answer proves the key works, as a search does.
+            setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
+          }
           return result
         } catch {
           return { ok: false, message: t.moduleFailed }
         }
       },
+      goTo: step => {
+        setView('search')
+        requestAnimationFrame(() => goTo(step))
+      },
     }),
-    [apiKey, model, criteria.profile, updateTracker],
+    [apiKey, model, criteria.profile, updateTracker, setView],
   )
 
   const fresh = Object.values(tracker).filter(j => j.status === 'new').length

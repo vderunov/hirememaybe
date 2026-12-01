@@ -227,6 +227,7 @@ test('import dates an applied job by its last update, and leaves a new one undat
 const fit = {
   checkedAt: '2026-12-01T10:00:00.000Z',
   stamp: 'abc',
+  lang: 'uk' as const,
   cost: 0.03,
   summary: 'ok',
   items: [{ requirement: 'React', nice: false, status: 'have' as const, note: '' }],

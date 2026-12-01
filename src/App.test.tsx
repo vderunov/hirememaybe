@@ -432,7 +432,15 @@ test('the first saved job asks the browser to keep the storage', async () => {
 // A tracked job, a profile and a key, with the tracker open: everything a comparison needs.
 function seedFit() {
   const url = 'https://jobs.dou.ua/companies/acme/vacancies/7'
-  localStorage.setItem('hmm:v1:tracker', JSON.stringify({ jobs: [{ ...job(7, 'Senior React', 80), url }] }))
+  localStorage.setItem(
+    'hmm:v1:tracker',
+    JSON.stringify({
+      jobs: [
+        { ...job(7, 'Senior React', 80), url },
+        { ...job(8, 'Middle React', 70), url: `${url}8` },
+      ],
+    }),
+  )
   localStorage.setItem(
     'hmm:v1:criteria',
     JSON.stringify({
@@ -446,6 +454,7 @@ function seedFit() {
 
 test('a comparison from the tracker is saved with the job', async () => {
   const url = seedFit()
+  // Both jobs are compared below; the fetched page only has to come from the same site.
   mockApi(
     json(
       message(
@@ -470,10 +479,30 @@ test('a comparison from the tracker is saved with the job', async () => {
     ),
   )
   const user = await renderApp()
-  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.toggle) }))
+  expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
+  const [first, second] = screen.getAllByRole('button', { name: new RegExp(uk.fit.toggle) })
+  await user.click(first)
   await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
   expect(await screen.findByText(uk.fit.groups.have)).toBeTruthy()
-  expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs[0].fit.items[0].requirement).toBe('React')
+  const saved = JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs.find((j: { fit?: unknown }) => j.fit)
+  expect(saved.fit.items[0].requirement).toBe('React')
+  expect(saved.fit.lang).toBe('uk')
+  // An answer proves the key works; a second one leaves it so.
+  expect(pill(uk.app.keyPill.ok)).toBeTruthy()
+  await user.click(second)
+  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  await vi.waitFor(() => expect(screen.getAllByText(uk.fit.groups.have)).toHaveLength(2))
+  expect(pill(uk.app.keyPill.ok)).toBeTruthy()
+})
+
+test('without a key, the comparison leads to the key field on the search page', async () => {
+  seedFit()
+  sessionStorage.removeItem('hmm:v1:apiKey')
+  const user = await renderApp()
+  await user.click(screen.getAllByRole('button', { name: new RegExp(uk.fit.toggle) })[0])
+  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.needKey) }))
+  await vi.waitFor(() => expect(document.activeElement).toBe(keyInput()))
+  expect(tab(uk.app.tabSearch).getAttribute('aria-current')).toBe('page')
 })
 
 test('comparison module load failure', async () => {
@@ -482,7 +511,7 @@ test('comparison module load failure', async () => {
     throw new Error('chunk failed')
   })
   const user = await renderApp()
-  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.toggle) }))
+  await user.click(screen.getAllByRole('button', { name: new RegExp(uk.fit.toggle) })[0])
   await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
   expect((await screen.findByRole('alert')).textContent).toBe(uk.moduleFailed)
   vi.doUnmock('./agent/fit.ts')
@@ -492,7 +521,7 @@ test('a failed comparison saves nothing', async () => {
   seedFit()
   mockApi(apiError(401, 'authentication_error'))
   const user = await renderApp()
-  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.toggle) }))
+  await user.click(screen.getAllByRole('button', { name: new RegExp(uk.fit.toggle) })[0])
   await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
   expect((await screen.findByRole('alert')).textContent).toBe(uk.errors.auth)
   expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs[0].fit).toBeUndefined()

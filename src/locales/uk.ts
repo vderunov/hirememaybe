@@ -5,7 +5,8 @@ const jobs = (n: number) => plural(n, ['вакансію', 'вакансії', '
 export const uk = {
   locale: 'uk',
   languageName: 'Ukrainian',
-  address: 'In Ukrainian, address the user informally, with "ти" (never "ви").',
+  address:
+    'In Ukrainian, address the user informally, with "ти" (never "ви"). Do not assume their gender: avoid gendered past-tense forms such as "працював"/"працювала" and say "у тебе є досвід" instead.',
   moduleFailed: 'Не вдалося завантажити модуль. Онови сторінку.',
   storageFull: 'Сховище браузера заповнене — зміни трекера не збережено. Зроби експорт JSON і видали старі вакансії.',
 
@@ -209,6 +210,8 @@ export const uk = {
     needKey: 'Додай API-ключ, щоб порівняти.',
     needProfile: 'Щоб порівняти, додай резюме або профіль LinkedIn у пошуку.',
     checking: 'Агент читає вакансію і порівнює з профілем…',
+    usually: 'Зазвичай це 20–40 секунд.',
+    otherLang: 'Це порівняння зроблено іншою мовою.',
     cancel: 'Скасувати',
     done: 'Порівняння готове.',
     headlineBefore: 'Збігається ',

@@ -1,4 +1,5 @@
 import type { Profile } from './criteria.ts'
+import { plainText } from './lib/text.ts'
 import { text } from './lib/validate.ts'
 
 // How one requirement of a vacancy relates to the profile. "new" is information, not a shortfall:
@@ -9,6 +10,8 @@ export type Fit = {
   checkedAt: string
   // profileStamp of the profile it was made from: a different stamp means the profile changed since.
   stamp: string
+  // Interface language it was written in: after a switch, the user is offered a fresh one.
+  lang: 'uk' | 'en' | null
   cost: number
   summary: string
   items: { requirement: string; nice: boolean; status: (typeof FIT_STATUSES)[number]; note: string }[]
@@ -36,15 +39,16 @@ export function sanitizeFit(raw: unknown): Fit | null {
     // A repeated requirement is dropped: the list keys on it, and it would read as a second item anyway.
     if (!requirement || !status || seen.has(requirement.toLowerCase())) return []
     seen.add(requirement.toLowerCase())
-    return [{ requirement, nice: i.nice === true, status, note: text(i.note, 240) ?? '' }]
+    return [{ requirement, nice: i.nice === true, status, note: plainText(text(i.note, 240) ?? '') }]
   })
   if (items.length === 0) return null
   const cost = Number(r.cost)
   return {
     checkedAt: typeof r.checkedAt === 'string' && !Number.isNaN(Date.parse(r.checkedAt)) ? r.checkedAt : new Date().toISOString(),
     stamp: typeof r.stamp === 'string' ? r.stamp.slice(0, 16) : '',
+    lang: r.lang === 'uk' || r.lang === 'en' ? r.lang : null,
     cost: Number.isFinite(cost) && cost > 0 ? cost : 0,
-    summary: text(r.summary, 400) ?? '',
+    summary: plainText(text(r.summary, 400) ?? ''),
     items,
   }
 }

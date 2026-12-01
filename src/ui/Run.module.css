@@ -270,9 +270,9 @@
   }
 }
 
-/* An open comparison needs room: the card takes the whole row of the grid. */
-.job:has([data-fit]) {
-  grid-column: 1 / -1;
+/* An open comparison stays in its column, so no card jumps; its neighbours keep their own height. */
+.jobs:has([data-fit]) {
+  align-items: start;
 }
 
 .why {

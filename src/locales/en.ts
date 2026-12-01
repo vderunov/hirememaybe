@@ -5,7 +5,7 @@ const jobs = (n: number) => (n === 1 ? 'job' : 'jobs')
 export const en: Messages = {
   locale: 'en',
   languageName: 'English',
-  address: 'Address the user directly as "you".',
+  address: 'Address the user directly as "you". Do not assume their gender.',
   moduleFailed: 'Could not load a module. Reload the page.',
   storageFull: 'Browser storage is full — tracker changes were not saved. Export to JSON and delete old jobs.',
 
@@ -203,6 +203,8 @@ export const en: Messages = {
     needKey: 'Add an API key to compare.',
     needProfile: 'To compare, add a resume or a LinkedIn profile in Search.',
     checking: 'The agent is reading the job and comparing it with your profile…',
+    usually: 'This usually takes 20–40 seconds.',
+    otherLang: 'This comparison was made in another language.',
     cancel: 'Cancel',
     done: 'The comparison is ready.',
     headlineBefore: 'You match ',

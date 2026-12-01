@@ -30,6 +30,7 @@
 }
 
 .panel {
+  max-width: 720px;
   margin-top: 12px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -38,6 +39,50 @@
   gap: 16px;
   font-size: 14px;
   overflow-wrap: anywhere;
+
+  /* Focus lands here when a run ends, for screen readers; a ring around the whole panel would only distract. */
+  &:focus {
+    outline: none;
+  }
+}
+
+/* The tracker's toggle: one per row, so it is quiet text, not a button-shaped block. */
+.compact {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #b3a6ff;
+  font-size: 13px;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &::after {
+    content: " ▾";
+  }
+
+  &[aria-expanded="true"]::after {
+    content: " ▴";
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sun-2);
+  font-size: 13px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .intro,
@@ -48,6 +93,7 @@
 
 .run {
   align-self: flex-start;
+  max-width: 100%;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -73,12 +119,13 @@
   gap: 10px 16px;
   color: var(--sun-2);
 
-  & p {
+  & p:first-child {
+    flex-basis: 100%;
     animation: pulse 1.4s ease-in-out infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    & p {
+    & p:first-child {
       animation: none;
     }
   }
@@ -185,13 +232,36 @@
   color: var(--muted);
 }
 
-.stale {
+/* Above the result, so it is read first; its button is secondary to "Open job" below. */
+.outdated {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
   font-size: 13px;
   color: var(--muted);
+}
+
+.rerun {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--glass-2);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.clock {
+  font: 12px var(--mono);
+  color: var(--faint);
 }
 
 .error {

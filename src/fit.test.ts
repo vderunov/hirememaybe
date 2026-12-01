@@ -65,3 +65,11 @@ test('sanitizeFit returns null without usable items', () => {
   expect(sanitizeFit({ items: 'React' })).toBeNull()
   expect(sanitizeFit({ items: [{ requirement: 'React', status: 'maybe' }] })).toBeNull()
 })
+
+test('sanitizeFit keeps a known language, strips Markdown from text', () => {
+  const items = [{ requirement: 'React', status: 'have', note: '**5 років**' }]
+  expect(sanitizeFit({ items, lang: 'en' })?.lang).toBe('en')
+  expect(sanitizeFit({ items, lang: 'de' })?.lang).toBeNull()
+  expect(sanitizeFit({ items, summary: '`React` — так' })?.summary).toBe('React — так')
+  expect(sanitizeFit({ items })?.items[0].note).toBe('5 років')
+})

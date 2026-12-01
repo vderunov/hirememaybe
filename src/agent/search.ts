@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { Criteria } from '../criteria.ts'
 import { t } from '../i18n.ts'
 import { addUsage, emptyUsage, estimateCost, type Usage } from '../lib/cost.ts'
+import { plainText } from '../lib/text.ts'
 import { parseUrl, sanitizeJob } from '../lib/validate.ts'
 import { isHaiku, modelInfo } from '../settings.ts'
 import { allowedDomains, onTarget, type Sources, searchTargets } from '../sources.ts'
@@ -209,7 +210,7 @@ export async function runSearch({
           .map(b => b.text.trim())
           .join('\n\n')
           .trim()
-        return { ok: true as const, usage, summary: shorten(summary, MAX_SUMMARY) }
+        return { ok: true as const, usage, summary: shorten(plainText(summary), MAX_SUMMARY) }
       }
       if (message.stop_reason === 'max_tokens') return { ok: false as const, usage, message: t.agent.cutOff }
 

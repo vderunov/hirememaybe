@@ -9,7 +9,7 @@ import { addFound, type Tracker, update } from '../tracker.ts'
 import type { FitCheck } from './FitPanel.tsx'
 import { TrackerView } from './TrackerView.tsx'
 
-const noFit: FitCheck = { profile: null, ready: true, cost: '$0.02', run: vi.fn() }
+const noFit: FitCheck = { profile: null, ready: true, cost: '$0.02', run: vi.fn(), goTo: vi.fn() }
 
 afterEach(() => {
   vi.useRealTimers()

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Job } from '../agent/search.ts'
 import type { Profile } from '../criteria.ts'
 import { FIT_STATUSES, type Fit, profileStamp } from '../fit.ts'
-import { t } from '../i18n.ts'
+import { lang, t } from '../i18n.ts'
 import { formatUsd } from '../lib/cost.ts'
 import { shortDate } from '../lib/dates.ts'
 import css from './Fit.module.css'
@@ -14,53 +14,93 @@ export type FitCheck = {
   ready: boolean // an API key is set
   cost: string // rough price of one comparison on the chosen model
   run: (job: Job, profile: Profile, signal: AbortSignal) => Promise<{ ok: true } | { ok: false; message: string }>
+  // Takes the user to the card that unblocks a comparison.
+  goTo: (step: 'key' | 'criteria') => void
 }
 
 const ICONS = { have: 'check', related: 'related', new: 'plus' } as const
 
+const clock = (ms: number) => {
+  const seconds = Math.floor(ms / 1000)
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
 // "My experience & this job": opens under a job card or a tracker row, so the user sees what they
 // already bring before opening the vacancy. Strengths come first; what is new is listed calmly and never counted.
-export function FitPanel({ job, fit, check }: { job: Job; fit: Fit | undefined; check: FitCheck }) {
+// compact: a quiet text toggle for the tracker, where every row has one.
+export function FitPanel({
+  job,
+  fit,
+  check,
+  compact = false,
+}: {
+  job: Job
+  fit: Fit | undefined
+  check: FitCheck
+  compact?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [announce, setAnnounce] = useState('')
   const controller = useRef<AbortController | null>(null)
+  const panel = useRef<HTMLElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const wasBusy = useRef(false)
   const id = useId()
   const stamp = useMemo(() => check.profile && profileStamp(check.profile), [check.profile])
 
   useEffect(() => () => controller.current?.abort(), [])
+  // The button that started a run disappears with it, and so does Cancel when the run ends:
+  // keep the keyboard focus on what replaces them instead of letting it fall to the page.
+  useEffect(() => {
+    if (busy) cancel.current?.focus()
+    else if (wasBusy.current) panel.current?.focus()
+    wasBusy.current = busy
+  }, [busy])
 
   const start = async (profile: Profile) => {
-    controller.current = new AbortController()
+    const current = new AbortController()
+    controller.current = current
     setBusy(true)
     setError('')
     setAnnounce(t.fit.checking)
-    const result = await check.run(job, profile, controller.current.signal)
+    const result = await check.run(job, profile, current.signal)
     controller.current = null
     setBusy(false)
-    setAnnounce(result.ok ? t.fit.done : '')
-    if (!result.ok) setError(result.message)
+    // A cancel is the user's own choice, not an error to show.
+    if (result.ok) setAnnounce(t.fit.done)
+    else if (current.signal.aborted) setAnnounce(t.fit.stopped)
+    else {
+      setAnnounce('')
+      setError(result.message)
+    }
   }
 
-  // A button when the comparison can run, otherwise the one thing missing.
-  const runButton = (label: string) =>
+  // A button when the comparison can run, otherwise a link to the one thing missing.
+  const runButton = (label: string, quiet = false) =>
     !check.profile ? (
-      <p className={css.hint}>{t.fit.needProfile}</p>
+      <button type="button" className={css.link} onClick={() => check.goTo('criteria')}>
+        {t.fit.needProfile} →
+      </button>
     ) : !check.ready ? (
-      <p className={css.hint}>{t.fit.needKey}</p>
+      <button type="button" className={css.link} onClick={() => check.goTo('key')}>
+        {t.fit.needKey} →
+      </button>
     ) : (
-      <button type="button" className={css.run} onClick={() => start(check.profile as Profile)}>
+      <button type="button" className={quiet ? css.rerun : css.run} onClick={() => start(check.profile as Profile)}>
         {label}
         <span className={css.cost}>{t.fit.cost(check.cost)}</span>
       </button>
     )
 
+  const outdated = !fit ? '' : stamp && fit.stamp !== stamp ? t.fit.stale : fit.lang && fit.lang !== lang ? t.fit.otherLang : ''
+
   return (
     <div className={css.fit}>
       <button
         type="button"
-        className={css.toggle}
+        className={compact ? css.compact : css.toggle}
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={() => setOpen(o => !o)}
@@ -69,26 +109,36 @@ export function FitPanel({ job, fit, check }: { job: Job; fit: Fit | undefined; 
         <span className="sr-only">: {job.title}</span>
       </button>
       {open && (
-        <section id={`${id}-panel`} className={css.panel} aria-label={`${t.fit.toggle}: ${job.title}`} data-fit="">
+        <section
+          ref={panel}
+          id={`${id}-panel`}
+          className={css.panel}
+          aria-label={`${t.fit.toggle}: ${job.title}`}
+          tabIndex={-1}
+          data-fit=""
+        >
           <p className="sr-only" role="status">
             {announce}
           </p>
           {busy ? (
             <div className={css.busy}>
-              <p aria-hidden="true">{t.fit.checking}</p>
-              <button type="button" className="ghost" onClick={() => controller.current?.abort()}>
+              <p aria-hidden="true">
+                {t.fit.checking} <Elapsed />
+              </p>
+              <p className={css.hint}>{t.fit.usually}</p>
+              <button ref={cancel} type="button" className="ghost" onClick={() => controller.current?.abort()}>
                 {t.fit.cancel}
               </button>
             </div>
           ) : fit ? (
             <>
-              <Result fit={fit} id={id} />
-              {stamp && fit.stamp !== stamp && (
-                <div className={css.stale}>
-                  <p>{t.fit.stale}</p>
-                  {runButton(t.fit.refresh)}
+              {outdated && (
+                <div className={css.outdated}>
+                  <p>{outdated}</p>
+                  {runButton(t.fit.refresh, true)}
                 </div>
               )}
+              <Result fit={fit} id={id} />
             </>
           ) : (
             <>
@@ -117,6 +167,17 @@ export function FitPanel({ job, fit, check }: { job: Job; fit: Fit | undefined; 
       )}
     </div>
   )
+}
+
+// Seconds since the run started: the wait is long enough that a moving number helps. Not announced.
+function Elapsed() {
+  const [startedAt] = useState(Date.now)
+  const [now, setNow] = useState(startedAt)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return <span className={css.clock}>{clock(now - startedAt)}</span>
 }
 
 function Result({ fit, id }: { fit: Fit; id: string }) {

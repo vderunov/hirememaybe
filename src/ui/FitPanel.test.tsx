@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Job } from '../agent/search.ts'
@@ -36,6 +36,7 @@ const profile: Profile = {
 const saved = (patch: Partial<Fit> = {}): Fit => ({
   checkedAt: '2026-12-01T10:00:00.000Z',
   stamp: profileStamp(profile),
+  lang: 'uk',
   cost: 0.03,
   summary: 'Твій React — саме те, що треба.',
   items: [
@@ -52,11 +53,14 @@ const checker = (patch: Partial<FitCheck> = {}): FitCheck => ({
   ready: true,
   cost: '$0.02–0.08',
   run: vi.fn(async () => ({ ok: true as const })),
+  goTo: vi.fn(),
   ...patch,
 })
 
 const toggle = () => screen.getByRole('button', { name: new RegExp(uk.fit.toggle) })
 const open = () => userEvent.click(toggle())
+const runButton = (name: string) => screen.getByRole('button', { name: new RegExp(name) })
+const live = () => screen.getAllByRole('status')[0]
 
 test('closed by default; the toggle opens and closes the panel', async () => {
   render(<FitPanel job={job} fit={undefined} check={checker()} />)
@@ -66,36 +70,50 @@ test('closed by default; the toggle opens and closes the panel', async () => {
   const panel = screen.getByRole('region', { name: `${uk.fit.toggle}: ${job.title}` })
   expect(toggle().getAttribute('aria-controls')).toBe(panel.id)
   expect(within(panel).getByText(uk.fit.intro)).toBeTruthy()
-  expect(within(panel).getByRole('button', { name: new RegExp(uk.fit.run) }).textContent).toContain(uk.fit.cost('$0.02–0.08'))
+  expect(runButton(uk.fit.run).textContent).toContain(uk.fit.cost('$0.02–0.08'))
   await open()
   expect(screen.queryByRole('region')).toBeNull()
 })
 
-test('says what is missing instead of a run button', async () => {
-  const { rerender } = render(<FitPanel job={job} fit={undefined} check={checker({ profile: null })} />)
+test('the tracker gets a quiet text toggle', () => {
+  const { rerender } = render(<FitPanel job={job} fit={undefined} check={checker()} />)
+  const big = toggle().className
+  rerender(<FitPanel job={job} fit={undefined} check={checker()} compact />)
+  expect(toggle().className).not.toBe(big)
+})
+
+test('without a profile or a key, a link leads to the card that fixes it', async () => {
+  const goTo = vi.fn()
+  const { rerender } = render(<FitPanel job={job} fit={undefined} check={checker({ profile: null, goTo })} />)
   await open()
-  expect(screen.getByText(uk.fit.needProfile)).toBeTruthy()
-  rerender(<FitPanel job={job} fit={undefined} check={checker({ ready: false })} />)
-  expect(screen.getByText(uk.fit.needKey)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(uk.fit.needProfile) }))
+  expect(goTo).toHaveBeenLastCalledWith('criteria')
+  rerender(<FitPanel job={job} fit={undefined} check={checker({ ready: false, goTo })} />)
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(uk.fit.needKey) }))
+  expect(goTo).toHaveBeenLastCalledWith('key')
   expect(screen.queryByRole('button', { name: new RegExp(uk.fit.run) })).toBeNull()
 })
 
-test('runs the comparison, announces progress and the result', async () => {
+test('a run shows how long it takes, keeps the focus on Cancel, then on the result', async () => {
   let finish = (_: { ok: true }) => {}
   const run = vi.fn(() => new Promise<{ ok: true }>(resolve => (finish = resolve)))
   const check = checker({ run })
   const { rerender } = render(<FitPanel job={job} fit={undefined} check={check} />)
   await open()
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  await userEvent.click(runButton(uk.fit.run))
   expect(run).toHaveBeenCalledWith(job, profile, expect.any(AbortSignal))
-  const live = screen.getAllByRole('status')[0]
-  expect(live.textContent).toBe(uk.fit.checking)
-  expect(screen.getByRole('button', { name: uk.fit.cancel })).toBeTruthy()
-  finish({ ok: true })
+  expect(live().textContent).toBe(uk.fit.checking)
+  expect(screen.getByText(uk.fit.usually)).toBeTruthy()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: uk.fit.cancel }))
+  expect(screen.getByText('0:00')).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 1100)))
+  expect(screen.getByText('0:01')).toBeTruthy()
   // The app saves the comparison into the tracker, which brings it back here as a prop.
   rerender(<FitPanel job={job} fit={saved()} check={check} />)
+  await act(async () => finish({ ok: true }))
   expect(await screen.findByText(uk.fit.groups.have)).toBeTruthy()
-  expect(live.textContent).toBe(uk.fit.done)
+  expect(live().textContent).toBe(uk.fit.done)
+  expect(document.activeElement).toBe(screen.getByRole('region'))
 })
 
 test('shows strengths first, related next, new last, with no count of what is new', async () => {
@@ -107,7 +125,7 @@ test('shows strengths first, related next, new last, with no count of what is ne
   )
   expect(within(panel).getByText('Твій React — саме те, що треба.')).toBeTruthy()
   const lists = within(panel).getAllByRole('list')
-  expect(lists.map(l => l.getAttribute('aria-labelledby')).map(id => document.getElementById(id!)!.textContent?.trim())).toEqual([
+  expect(lists.map(l => document.getElementById(l.getAttribute('aria-labelledby')!)!.textContent?.trim())).toEqual([
     uk.fit.groups.have,
     uk.fit.groups.related,
     uk.fit.groups.new,
@@ -121,8 +139,8 @@ test('shows strengths first, related next, new last, with no count of what is ne
   const link = within(panel).getByRole('link', { name: new RegExp(uk.fit.open.replace(' ↗', '')) })
   expect(link.getAttribute('href')).toBe(job.url)
   expect(link.getAttribute('rel')).toBe('noopener noreferrer')
-  // Up to date: no refresh offered.
-  expect(within(panel).queryByText(uk.fit.stale)).toBeNull()
+  // Up to date and in this language: no update offered.
+  expect(within(panel).queryByRole('button', { name: new RegExp(uk.fit.refresh) })).toBeNull()
 })
 
 test('without strengths there is no headline; an empty summary and a zero cost are not shown', async () => {
@@ -134,14 +152,21 @@ test('without strengths there is no headline; an empty summary and a zero cost a
   expect(screen.queryByText(/≈/)).toBeNull()
 })
 
-test('a comparison made from an older profile offers an update', async () => {
+test('a comparison from an older profile or in another language offers an update, above the result', async () => {
   const run = vi.fn(async () => ({ ok: true as const }))
   const { rerender } = render(<FitPanel job={job} fit={saved({ stamp: 'old' })} check={checker({ run })} />)
   await open()
-  expect(screen.getByText(uk.fit.stale)).toBeTruthy()
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(uk.fit.refresh) }))
+  const notice = screen.getByText(uk.fit.stale)
+  expect(notice.compareDocumentPosition(screen.getByText(uk.fit.groups.have)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await userEvent.click(runButton(uk.fit.refresh))
   expect(run).toHaveBeenCalledOnce()
-  // With the profile removed there is nothing to update from.
+
+  rerender(<FitPanel job={job} fit={saved({ lang: 'en' })} check={checker({ run })} />)
+  expect(screen.getByText(uk.fit.otherLang)).toBeTruthy()
+  // Unknown language (saved before this was recorded): nothing to say.
+  rerender(<FitPanel job={job} fit={saved({ lang: null })} check={checker({ run })} />)
+  expect(screen.queryByText(uk.fit.otherLang)).toBeNull()
+  // With the profile removed there is nothing to compare an old stamp with.
   rerender(<FitPanel job={job} fit={saved({ stamp: 'old' })} check={checker({ profile: null })} />)
   expect(screen.queryByText(uk.fit.stale)).toBeNull()
 })
@@ -151,12 +176,12 @@ test('a failed comparison shows its message as an alert', async () => {
     <FitPanel job={job} fit={undefined} check={checker({ run: vi.fn(async () => ({ ok: false as const, message: 'Boom' })) })} />,
   )
   await open()
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  await userEvent.click(runButton(uk.fit.run))
   expect((await screen.findByRole('alert')).textContent).toBe('Boom')
-  expect(screen.getAllByRole('status')[0].textContent).toBe('')
+  expect(live().textContent).toBe('')
 })
 
-test('cancel and unmount abort a running comparison', async () => {
+test('cancel is quiet and keeps the focus; unmount aborts a running comparison', async () => {
   const signals: AbortSignal[] = []
   const run = vi.fn(
     (_job: Job, _profile: Profile, signal: AbortSignal) =>
@@ -167,11 +192,13 @@ test('cancel and unmount abort a running comparison', async () => {
   )
   const { unmount } = render(<FitPanel job={job} fit={undefined} check={checker({ run })} />)
   await open()
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  await userEvent.click(runButton(uk.fit.run))
   await userEvent.click(screen.getByRole('button', { name: uk.fit.cancel }))
   expect(signals[0].aborted).toBe(true)
-  expect(await screen.findByText(uk.fit.stopped)).toBeTruthy()
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  await vi.waitFor(() => expect(live().textContent).toBe(uk.fit.stopped))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('region'))
+  await userEvent.click(runButton(uk.fit.run))
   unmount()
   expect(signals[1].aborted).toBe(true)
 })

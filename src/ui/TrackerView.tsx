@@ -244,9 +244,6 @@ const Row = memo(function Row({
             }}
           />
         )}
-        <div className={css.fit}>
-          <FitPanel job={job} fit={job.fit} check={fitCheck} />
-        </div>
       </div>
       <div className={css.dates}>
         {/* Icon + short date on screen; the full label ("posted …") for screen readers and on hover. */}
@@ -292,6 +289,9 @@ const Row = memo(function Row({
             '✕'
           )}
         </button>
+      </div>
+      <div className={css.fit}>
+        <FitPanel job={job} fit={job.fit} check={fitCheck} compact />
       </div>
     </li>
   )
