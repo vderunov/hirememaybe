@@ -21,6 +21,7 @@ export const RunPanel = memo(function RunPanel({
   criteria,
   sources,
   running,
+  stopReady = true,
   onRun,
   onStop,
 }: {
@@ -29,6 +30,8 @@ export const RunPanel = memo(function RunPanel({
   criteria: Criteria
   sources: Sources
   running: boolean
+  // False in the first second of a run, when a stop is ignored.
+  stopReady?: boolean
   onRun: () => void
   onStop: () => void
 }) {
@@ -67,7 +70,7 @@ export const RunPanel = memo(function RunPanel({
       </dl>
       {unconfirmed > 0 && !running && <p className={css.warn}>{t.run.unconfirmed(unconfirmed)}</p>}
       {running ? (
-        <button type="button" className={`${css.run} ${css.busy}`} onClick={onStop}>
+        <button type="button" className={`${css.run} ${css.busy}`} aria-disabled={!stopReady || undefined} onClick={onStop}>
           {t.run.stop}
         </button>
       ) : (

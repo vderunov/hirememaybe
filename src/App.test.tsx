@@ -197,6 +197,12 @@ test('stop aborts a running search', async () => {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 500)
   await user.click(screen.getByRole('button', { name: uk.results.stop }))
   expect(screen.queryByText(uk.agent.stopped)).toBeNull()
+  // Both look inactive in the first second, then become ordinary buttons.
+  const stopButtons = () => [runButton(), screen.getByRole('button', { name: uk.results.stop })]
+  expect(stopButtons().map(b => b.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
+  await vi.waitFor(() => expect(stopButtons().map(b => b.getAttribute('aria-disabled'))).toEqual([null, null]), {
+    timeout: 2000,
+  })
   clock.mockReturnValue(now + 1500)
   await user.click(screen.getByRole('button', { name: uk.results.stop }))
   expect(await screen.findByText(uk.agent.stopped)).toBeTruthy()

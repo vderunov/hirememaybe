@@ -25,12 +25,15 @@ export function Results({
   run,
   model,
   tracker,
+  stopReady = true,
   onStop,
   onStatus,
 }: {
   run: RunState
   model: string
   tracker: Tracker
+  // False in the first second of a run, when a stop is ignored.
+  stopReady?: boolean
   onStop: () => void
   onStatus: (url: string, status: Status) => void
 }) {
@@ -70,7 +73,7 @@ export function Results({
             </span>
           )}
           {run.status === 'running' && (
-            <button type="button" className="ghost" onClick={onStop}>
+            <button type="button" className="ghost" aria-disabled={!stopReady || undefined} onClick={onStop}>
               {t.results.stop}
             </button>
           )}

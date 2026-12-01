@@ -64,6 +64,11 @@
   background: var(--glass-2);
   color: var(--text);
   box-shadow: none;
+
+  /* The first second of a run, when Stop is ignored. */
+  &[aria-disabled="true"] {
+    opacity: 0.5;
+  }
 }
 
 .cost {
