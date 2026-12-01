@@ -2,6 +2,8 @@
 
 An open-source AI agent that looks for IT jobs on Djinni, DOU and company career sites. Give it keywords, a resume, your LinkedIn profile or a plain request, and it collects matching jobs into a tracker.
 
+**Try it: [hirememaybe-three.vercel.app](https://hirememaybe-three.vercel.app)**
+
 The app runs entirely in your browser, with no backend, accounts, analytics or third-party scripts. Searches run on Claude with your own API key. Anthropic's servers fetch the job pages through the `web_search` and `web_fetch` tools, limited to the domains you picked, so there is nothing to host or proxy.
 
 ## Cost
