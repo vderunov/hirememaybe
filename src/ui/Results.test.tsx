@@ -77,6 +77,20 @@ test('error: shows the message instead of the empty state', () => {
   setup(run({ status: 'error', message: 'Ключ недійсний' }))
   expect(screen.getByText('Ключ недійсний')).toBeTruthy()
   expect(screen.queryByText(uk.results.empty)).toBeNull()
+  // Nothing saved: the heading says the search failed, not "found 0".
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(uk.results.failed)
+})
+
+test('an error after some jobs were saved keeps the count in the heading', () => {
+  setup(run({ status: 'error', message: 'Boom', jobs: [job('https://jobs.dou.ua/1')] }))
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${uk.results.foundBefore}1${uk.results.foundAfter(1)}`)
+})
+
+test('a job without a score shows a dash, not 0%', () => {
+  setup(run({ jobs: [job('https://jobs.dou.ua/1', { matchScore: 0 })] }))
+  expect(screen.getByText('—')).toBeTruthy()
+  expect(screen.getByText(uk.results.noMatch)).toBeTruthy()
+  expect(screen.queryByText(uk.results.match(0))).toBeNull()
 })
 
 test('shows tokens and estimated cost', () => {

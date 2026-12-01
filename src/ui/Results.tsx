@@ -52,9 +52,16 @@ export function Results({
     <section className={css.results} aria-labelledby="results-title">
       <div className={css.head}>
         <h2 id="results-title">
-          {t.results.foundBefore}
-          <em>{jobs.length}</em>
-          {t.results.foundAfter(jobs.length)}
+          {/* "Found 0 jobs" over an error read as an empty but successful search. */}
+          {run.status === 'error' && jobs.length === 0 ? (
+            t.results.failed
+          ) : (
+            <>
+              {t.results.foundBefore}
+              <em>{jobs.length}</em>
+              {t.results.foundAfter(jobs.length)}
+            </>
+          )}
         </h2>
         <div className={css.meta}>
           {totalTokens(run.usage) > 0 && (
@@ -128,8 +135,9 @@ const JobCard = memo(function JobCard({
     <article className={css.job}>
       <div className={css.jtop}>
         <div className={css.ring} style={{ '--p': job.matchScore } as CSSProperties}>
-          <span aria-hidden="true">{job.matchScore}</span>
-          <span className="sr-only">{t.results.match(job.matchScore)}</span>
+          {/* 0 means the model gave no score, not a 0% match. */}
+          <span aria-hidden="true">{job.matchScore || '—'}</span>
+          <span className="sr-only">{job.matchScore ? t.results.match(job.matchScore) : t.results.noMatch}</span>
         </div>
         <div>
           <h3>{job.title}</h3>

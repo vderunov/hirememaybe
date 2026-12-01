@@ -167,6 +167,7 @@ export const uk = {
   },
 
   results: {
+    failed: 'Пошук не вдався',
     foundBefore: 'Знайдено ',
     foundAfter: (n: number) => ` ${jobs(n)}`,
     tokens: 'токенів',
@@ -184,6 +185,7 @@ export const uk = {
     step: (n: number) => `крок ${n}`,
     empty: 'Цього разу нічого не знайшлось. Спробуй інші ключові слова або додай джерела.',
     match: (n: number) => `Збіг ${n}%`,
+    noMatch: 'Збіг не оцінено',
     seen: 'вже бачили',
     unverified: 'може бути закрита',
     top50: (rank: number) => `ТОП-50 · #${rank}`,
@@ -215,6 +217,7 @@ export const uk = {
     permission: 'Цей ключ не має доступу. Перевір налаштування workspace у Claude Console.',
     notFound: 'Ця модель недоступна для твого ключа. Обери іншу.',
     rateLimit: 'Забагато запитів. Спробуй за хвилину.',
+    overloaded: 'Claude зараз перевантажений або недоступний. Спробуй за кілька хвилин.',
     connection: 'Немає зʼєднання з api.anthropic.com. Перевір інтернет.',
     api: (status?: number, detail?: string) =>
       `Помилка API${status ? ` (${status})` : ''}${detail ? `: ${detail}` : ''}. Спробуй ще раз.`,

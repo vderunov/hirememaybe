@@ -161,6 +161,7 @@ export const en: Messages = {
   },
 
   results: {
+    failed: 'Search failed',
     foundBefore: 'Found ',
     foundAfter: n => ` ${jobs(n)}`,
     tokens: 'tokens',
@@ -178,6 +179,7 @@ export const en: Messages = {
     step: n => `step ${n}`,
     empty: 'Nothing turned up this time. Try other keywords or add sources.',
     match: n => `Match ${n}%`,
+    noMatch: 'Match not rated',
     seen: 'seen before',
     unverified: 'may be closed',
     top50: rank => `Top-50 · #${rank}`,
@@ -209,6 +211,7 @@ export const en: Messages = {
     permission: 'This key has no access. Check the workspace settings in Claude Console.',
     notFound: 'This model is not available for your key. Pick another one.',
     rateLimit: 'Too many requests. Try again in a minute.',
+    overloaded: 'Claude is overloaded or unavailable right now. Try again in a few minutes.',
     connection: 'No connection to api.anthropic.com. Check your internet.',
     api: (status, detail) => `API error${status ? ` (${status})` : ''}${detail ? `: ${detail}` : ''}. Try again.`,
     unknown: 'Something went wrong. Try again.',

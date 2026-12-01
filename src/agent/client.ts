@@ -27,6 +27,8 @@ export function describeError(error: unknown) {
   if (error instanceof Anthropic.NotFoundError) return t.errors.notFound
   if (error instanceof Anthropic.RateLimitError) return t.errors.rateLimit
   if (error instanceof Anthropic.APIConnectionError) return t.errors.connection
+  // 5xx, including 529 "Overloaded": a problem on Anthropic's side, so the raw API text helps no one.
+  if (error instanceof Anthropic.InternalServerError) return t.errors.overloaded
   if (error instanceof Anthropic.APIError) {
     const detail = (error.error as { error?: { message?: unknown } } | undefined)?.error?.message
     return t.errors.api(error.status, typeof detail === 'string' ? detail.slice(0, 200) : undefined)

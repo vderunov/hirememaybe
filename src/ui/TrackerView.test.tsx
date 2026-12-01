@@ -33,6 +33,8 @@ function sample(): Tracker {
     job('https://www.djinni.co/2', { title: 'Frontend Dev' }),
   ])
   t = update(t, 'https://jobs.dou.ua/1', { status: 'applied', note: 'HR Олена' })
+  // The list sorts by foundAt; both were found in the same call, so pin the order instead of racing the clock.
+  t['https://www.djinni.co/2'] = { ...t['https://www.djinni.co/2'], foundAt: '2026-01-01T00:00:00.000Z' }
   return t
 }
 

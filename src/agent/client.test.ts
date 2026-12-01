@@ -18,6 +18,8 @@ describe('checkKey', () => {
     [403, 'permission_error', uk.errors.permission],
     [404, 'not_found_error', uk.errors.notFound],
     [429, 'rate_limit_error', uk.errors.rateLimit],
+    [500, 'api_error', uk.errors.overloaded],
+    [529, 'overloaded_error', uk.errors.overloaded],
     [400, 'invalid_request_error', uk.errors.api(400, 'error')],
   ])('maps HTTP %i to a readable message', async (status, type, text) => {
     mockApi(apiError(status, type))
