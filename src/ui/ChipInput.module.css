@@ -58,7 +58,10 @@
 
 .chip[data-reorder] {
   cursor: grab;
+  /* Prefixed for Safari before 26; no copy menu on an iOS long press either. */
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   /* The browser would scroll or select instead of letting the chip be dragged by touch. */
   touch-action: none;
 }
