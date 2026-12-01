@@ -5,7 +5,8 @@ import { estimateCost, formatUsd, totalTokens, type Usage } from '../lib/cost.ts
 import { freshness, postedWhen } from '../lib/dates.ts'
 import { keepRange } from '../lib/text.ts'
 import { top50Rank } from '../sources.ts'
-import { STATUSES, type Status, type Tracker } from '../tracker.ts'
+import { STATUSES, type Status, type Tracked, type Tracker } from '../tracker.ts'
+import { type FitCheck, FitPanel } from './FitPanel.tsx'
 import { Icon } from './Icon.tsx'
 import css from './Run.module.css'
 
@@ -26,12 +27,14 @@ export function Results({
   model,
   tracker,
   stopReady = true,
+  fitCheck,
   onStop,
   onStatus,
 }: {
   run: RunState
   model: string
   tracker: Tracker
+  fitCheck: FitCheck
   // False in the first second of a run, when a stop is ignored.
   stopReady?: boolean
   onStop: () => void
@@ -110,7 +113,14 @@ export function Results({
       {jobs.length > 0 && (
         <div className={css.jobs}>
           {jobs.map(job => (
-            <JobCard key={job.url} job={job} seen={seen.has(job.url)} status={tracker[job.url]?.status} onStatus={onStatus} />
+            <JobCard
+              key={job.url}
+              job={job}
+              seen={seen.has(job.url)}
+              tracked={tracker[job.url]}
+              fitCheck={fitCheck}
+              onStatus={onStatus}
+            />
           ))}
         </div>
       )}
@@ -122,14 +132,18 @@ export function Results({
 const JobCard = memo(function JobCard({
   job,
   seen,
-  status,
+  tracked,
+  fitCheck,
   onStatus,
 }: {
   job: Job
   seen: boolean
-  status: Status | undefined
+  // The tracker's copy: its status and saved comparison. Missing if the user deleted it meanwhile.
+  tracked: Tracked | undefined
+  fitCheck: FitCheck
   onStatus: (url: string, status: Status) => void
 }) {
+  const status = tracked?.status
   const rank = top50Rank(job.url)
   const tags = [job.seniority, job.remote ? 'remote' : null, job.location]
     .filter((tag): tag is string => !!tag)
@@ -201,6 +215,7 @@ const JobCard = memo(function JobCard({
           </select>
         )}
       </div>
+      {tracked && <FitPanel job={job} fit={tracked.fit} check={fitCheck} />}
     </article>
   )
 })

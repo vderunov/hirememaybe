@@ -1,0 +1,119 @@
+import { expect, test } from 'vitest'
+import type { Profile } from '../criteria.ts'
+import { profileStamp } from '../fit.ts'
+import { uk } from '../locales/uk.ts'
+import { apiError, json, message, mockApi, serverToolUse, text, toolUse } from '../test/api.ts'
+import { checkFit } from './fit.ts'
+
+const profile: Profile = {
+  title: 'Frontend Developer',
+  seniority: 'senior',
+  years: 5,
+  skills: ['React', 'TypeScript'],
+  languages: ['English B2'],
+  location: null,
+  summary: '',
+  sources: ['resume'],
+}
+
+const job = { url: 'https://jobs.dou.ua/companies/acme/vacancies/1', host: 'jobs.dou.ua', title: 'Senior React', company: 'Acme' }
+
+const fetched = (ok = true) => ({
+  type: 'web_fetch_tool_result',
+  tool_use_id: 'srvtoolu_web_fetch',
+  content: ok
+    ? {
+        type: 'web_fetch_result',
+        url: job.url,
+        retrieved_at: '2026-12-01T10:00:00Z',
+        content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'React, GraphQL' } },
+      }
+    : { type: 'web_fetch_tool_error', error_code: 'url_not_accessible' },
+})
+
+const report = (input: Record<string, unknown> = {}) =>
+  toolUse('report_fit', {
+    found: true,
+    summary: 'Твій React — головне.',
+    items: [
+      { requirement: 'React', nice: false, status: 'have', note: '5 років' },
+      { requirement: 'GraphQL', nice: true, status: 'new', note: '' },
+    ],
+    ...input,
+  })
+
+const reply = (content: Record<string, unknown>[], stop = 'tool_use') =>
+  json(message([serverToolUse('web_fetch', { url: job.url }), ...(content as never[])], stop))
+
+const check = (model = 'claude-sonnet-5-5', signal = new AbortController().signal) =>
+  checkFit({ apiKey: 'sk-ant-test', model, job, profile, signal })
+
+test('reads the vacancy and returns a checked comparison stamped with the profile', async () => {
+  const { requests } = mockApi(reply([fetched(), report()]))
+  const result = await check()
+  expect(result.ok).toBe(true)
+  if (!result.ok) return
+  expect(result.fit.items.map(i => i.status)).toEqual(['have', 'new'])
+  expect(result.fit.stamp).toBe(profileStamp(profile))
+  expect(result.fit.cost).toBeGreaterThan(0)
+
+  const { body, headers } = requests[0]
+  const tools = body.tools as Record<string, unknown>[]
+  expect(tools[0]).toMatchObject({ type: 'web_fetch_20260209', allowed_domains: ['jobs.dou.ua'], max_uses: 2 })
+  expect(tools[1]).toMatchObject({ name: 'report_fit', strict: true })
+  expect(body.output_config).toEqual({ effort: 'low' })
+  expect(body.fallbacks).toBe('default')
+  expect(headers.get('anthropic-beta')).toContain('server-side-fallback')
+  // The profile goes as data, without where it came from.
+  const prompt = (body.messages as { content: string }[])[0].content
+  expect(prompt).toContain(job.url)
+  expect(prompt).toContain('<profile>')
+  expect(prompt).not.toContain('sources')
+  expect(String(body.system)).toContain('Never call anything a gap')
+})
+
+test('continues after pause_turn', async () => {
+  const { requests } = mockApi(
+    json(message([serverToolUse('web_fetch', { url: job.url }), fetched()], 'pause_turn')),
+    json(message([report()], 'tool_use')),
+  )
+  const result = await check()
+  expect(result.ok).toBe(true)
+  expect(requests).toHaveLength(2)
+  expect((requests[1].body.messages as { role: string }[]).map(m => m.role)).toEqual(['user', 'assistant'])
+})
+
+test('Haiku gets the older fetch tool and no server-side fallback', async () => {
+  const { requests } = mockApi(reply([fetched(), report()]))
+  await check('claude-haiku-5-5')
+  expect((requests[0].body.tools as { type: string }[])[0].type).toBe('web_fetch_20250910')
+  expect(requests[0].body.fallbacks).toBeUndefined()
+})
+
+test('a page nobody read, or one the model says is not the vacancy, gives no comparison', async () => {
+  mockApi(reply([fetched(false), report()]))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
+  mockApi(reply([fetched(), report({ found: false, items: [] })]))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
+})
+
+test('refusal, no report, an empty report and endless pauses are reported', async () => {
+  mockApi(json(message([text('no')], 'refusal')))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.refused })
+  mockApi(reply([fetched(), text('Готово.')], 'end_turn'))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.noAnswer })
+  mockApi(reply([fetched(), report({ items: [] })]))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.empty })
+  const { requests } = mockApi(json(message([text('…')], 'pause_turn')))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.noAnswer })
+  expect(requests).toHaveLength(4)
+})
+
+test('API errors and cancelling', async () => {
+  mockApi(apiError(401, 'authentication_error'))
+  expect(await check()).toEqual({ ok: false, message: uk.errors.auth })
+  mockApi(reply([fetched(), report()]))
+  const controller = new AbortController()
+  controller.abort()
+  expect(await check('claude-sonnet-5-5', controller.signal)).toEqual({ ok: false, message: uk.fit.stopped })
+})

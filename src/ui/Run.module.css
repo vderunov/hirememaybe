@@ -270,6 +270,11 @@
   }
 }
 
+/* An open comparison needs room: the card takes the whole row of the grid. */
+.job:has([data-fit]) {
+  grid-column: 1 / -1;
+}
+
 .why {
   font-size: 13px;
   color: var(--muted);

@@ -428,3 +428,72 @@ test('the first saved job asks the browser to keep the storage', async () => {
   await user.click(runButton())
   await vi.waitFor(() => expect(persist).toHaveBeenCalledOnce())
 })
+
+// A tracked job, a profile and a key, with the tracker open: everything a comparison needs.
+function seedFit() {
+  const url = 'https://jobs.dou.ua/companies/acme/vacancies/7'
+  localStorage.setItem('hmm:v1:tracker', JSON.stringify({ jobs: [{ ...job(7, 'Senior React', 80), url }] }))
+  localStorage.setItem(
+    'hmm:v1:criteria',
+    JSON.stringify({
+      profile: { title: 'Frontend Developer', skills: ['React'], languages: [], summary: '', sources: ['resume'] },
+    }),
+  )
+  sessionStorage.setItem('hmm:v1:apiKey', 'sk-ant-x')
+  sessionStorage.setItem('hmm:v1:view', 'tracker')
+  return url
+}
+
+test('a comparison from the tracker is saved with the job', async () => {
+  const url = seedFit()
+  mockApi(
+    json(
+      message(
+        [
+          {
+            type: 'web_fetch_tool_result',
+            tool_use_id: 'srvtoolu_1',
+            content: {
+              type: 'web_fetch_result',
+              url,
+              content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'React' } },
+            },
+          },
+          toolUse('report_fit', {
+            found: true,
+            summary: 'Твій React — головне.',
+            items: [{ requirement: 'React', nice: false, status: 'have', note: '5 років' }],
+          }),
+        ],
+        'tool_use',
+      ),
+    ),
+  )
+  const user = await renderApp()
+  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.toggle) }))
+  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  expect(await screen.findByText(uk.fit.groups.have)).toBeTruthy()
+  expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs[0].fit.items[0].requirement).toBe('React')
+})
+
+test('comparison module load failure', async () => {
+  seedFit()
+  vi.doMock('./agent/fit.ts', () => {
+    throw new Error('chunk failed')
+  })
+  const user = await renderApp()
+  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.toggle) }))
+  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  expect((await screen.findByRole('alert')).textContent).toBe(uk.moduleFailed)
+  vi.doUnmock('./agent/fit.ts')
+})
+
+test('a failed comparison saves nothing', async () => {
+  seedFit()
+  mockApi(apiError(401, 'authentication_error'))
+  const user = await renderApp()
+  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.toggle) }))
+  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  expect((await screen.findByRole('alert')).textContent).toBe(uk.errors.auth)
+  expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs[0].fit).toBeUndefined()
+})

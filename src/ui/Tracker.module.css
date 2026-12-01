@@ -365,3 +365,17 @@
 .unverified {
   color: var(--sun-3);
 }
+
+.fit {
+  margin-top: 10px;
+  max-width: 640px;
+
+  & > div > button {
+    width: auto;
+  }
+}
+
+/* An open comparison makes the row tall: keep the dates and actions at its top, by the title. */
+.row:has([data-fit]) {
+  align-items: start;
+}

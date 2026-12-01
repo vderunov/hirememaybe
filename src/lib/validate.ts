@@ -53,7 +53,7 @@ export function parseUrl(value: string, { keepQuery = false } = {}) {
 }
 
 // Over the cap: cut, drop the dangling dash or comma, and mark the cut with an ellipsis.
-function text(v: unknown, max: number) {
+export function text(v: unknown, max: number) {
   const value = typeof v === 'string' ? v.trim() : ''
   if (!value) return null
   return value.length <= max ? value : `${value.slice(0, max - 1).replace(/[\s,;:–—-]+$/, '')}…`

@@ -6,7 +6,10 @@ import type { Job } from '../agent/search.ts'
 import { type Backup, loadBackup } from '../backup.ts'
 import { uk } from '../locales/uk.ts'
 import { addFound, type Tracker, update } from '../tracker.ts'
+import type { FitCheck } from './FitPanel.tsx'
 import { TrackerView } from './TrackerView.tsx'
+
+const noFit: FitCheck = { profile: null, ready: true, cost: '$0.02', run: vi.fn() }
 
 afterEach(() => {
   vi.useRealTimers()
@@ -60,6 +63,7 @@ function setup(initial: Tracker = sample(), initialBackup: Backup = loadBackup()
           onSearch={onSearch}
           backup={backup}
           onBackup={setBackup}
+          fitCheck={noFit}
         />
       </main>
     )

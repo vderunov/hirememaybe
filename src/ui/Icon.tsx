@@ -6,6 +6,9 @@ const PATHS = {
   send: 'M14.5 1.5 7 9M14.5 1.5 10 14.5 7 9 1.5 6l13-4.5Z',
   lock: 'M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3 7h10v7.5H3V7Z',
   warning: 'M8 1.5 15 14H1L8 1.5ZM8 6v3.5M8 11.5v.5',
+  check: 'M3 8.5 6.5 12 13 4.5',
+  related: 'M2 6c2-2 4 2 6 0s4 2 6 0M2 10.5c2-2 4 2 6 0s4 2 6 0',
+  plus: 'M8 3v10M3 8h10',
 }
 
 export function Icon({ name }: { name: keyof typeof PATHS }) {

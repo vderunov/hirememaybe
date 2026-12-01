@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import css from './App.module.css'
 import { backupDue, keepStorage, loadBackup } from './backup.ts'
 import { type Criteria, loadCriteria, saveCriteria } from './criteria.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
-import { loadSettings, type ModelId, saveKey, saveModel } from './settings.ts'
+import { loadSettings, type ModelId, modelInfo, saveKey, saveModel } from './settings.ts'
 import { loadSources, markSearched, type Sources, saveSources, searchTargets } from './sources.ts'
-import { addFound, loadTracker, type Status, saveTracker, type Tracker, update } from './tracker.ts'
+import { addFound, loadTracker, type Status, saveTracker, setFit, type Tracker, update } from './tracker.ts'
 import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
 import { CriteriaCard } from './ui/CriteriaCard.tsx'
+import type { FitCheck } from './ui/FitPanel.tsx'
 import { Results, type RunState } from './ui/Results.tsx'
 import { RunPanel } from './ui/RunPanel.tsx'
 import { SourcesCard } from './ui/SourcesCard.tsx'
@@ -205,6 +206,26 @@ export function App() {
     if (current.current === checked) setStatus(next)
   }, [apiKey, model])
 
+  // The profile is compared even when resume/LinkedIn is switched off for the search: it is still the user's.
+  const fitCheck = useMemo<FitCheck>(
+    () => ({
+      profile: criteria.profile,
+      ready: apiKey !== '',
+      cost: modelInfo(model).perFit,
+      run: async (job, profile, signal) => {
+        try {
+          const { checkFit } = await import('./agent/fit.ts')
+          const result = await checkFit({ apiKey, model, job, profile, signal })
+          if (result.ok) updateTracker(current => setFit(current, job.url, result.fit))
+          return result
+        } catch {
+          return { ok: false, message: t.moduleFailed }
+        }
+      },
+    }),
+    [apiKey, model, criteria.profile, updateTracker],
+  )
+
   const fresh = Object.values(tracker).filter(j => j.status === 'new').length
   const due = backupDue(tracker, backup)
 
@@ -317,6 +338,7 @@ export function App() {
                   model={model}
                   tracker={tracker}
                   stopReady={stopReady}
+                  fitCheck={fitCheck}
                   onStop={stopSearch}
                   onStatus={updateStatus}
                 />
@@ -329,6 +351,7 @@ export function App() {
             onChange={updateTracker}
             backup={backup}
             onBackup={setBackup}
+            fitCheck={fitCheck}
             onSearch={() => {
               setView('search')
               requestAnimationFrame(() => document.getElementById('main')?.focus())

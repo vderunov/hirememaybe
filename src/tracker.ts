@@ -1,4 +1,5 @@
 import type { Job } from './agent/search.ts'
+import { type Fit, sanitizeFit } from './fit.ts'
 import { t } from './i18n.ts'
 import { sanitizeJob } from './lib/validate.ts'
 
@@ -22,6 +23,7 @@ export type Tracked = Job & {
   foundAt: string
   appliedAt: string | null
   updatedAt: string
+  fit?: Fit
 }
 
 export type Tracker = Record<string, Tracked>
@@ -63,6 +65,12 @@ export function update(tracker: Tracker, url: string, patch: Partial<Pick<Tracke
   return { ...tracker, [url]: { ...job, ...patch, appliedAt, updatedAt: now() } }
 }
 
+// Counts as a change: a comparison costs money, so it should reach the next backup.
+export function setFit(tracker: Tracker, url: string, fit: Fit) {
+  const job = tracker[url]
+  return job ? { ...tracker, [url]: { ...job, fit, updatedAt: now() } } : tracker
+}
+
 export function remove(tracker: Tracker, url: string) {
   const { [url]: _, ...rest } = tracker
   return rest
@@ -90,6 +98,7 @@ export function importJobs(tracker: Tracker, text: string) {
     }
     const status = STATUSES.find(s => s.id === raw.status)?.id ?? 'new'
     const updatedAt = date(raw.updatedAt) ?? now()
+    const fit = sanitizeFit(raw.fit)
     const job: Tracked = {
       ...found,
       // Entries saved before this field existed were not flagged; only an explicit false is.
@@ -100,6 +109,7 @@ export function importJobs(tracker: Tracker, text: string) {
       // An applied job without a date (a hand-made file) takes its last update as the best guess.
       appliedAt: date(raw.appliedAt) ?? (APPLIED.includes(status) ? updatedAt : null),
       updatedAt,
+      ...(fit && { fit }),
     }
     const existing = next[job.url]
     if (!existing) added++

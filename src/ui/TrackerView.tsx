@@ -14,6 +14,7 @@ import {
   type Tracker,
   update,
 } from '../tracker.ts'
+import { type FitCheck, FitPanel } from './FitPanel.tsx'
 import { Icon } from './Icon.tsx'
 import css from './Tracker.module.css'
 
@@ -41,8 +42,10 @@ export function TrackerView({
   onSearch,
   backup,
   onBackup,
+  fitCheck,
 }: {
   tracker: Tracker
+  fitCheck: FitCheck
   onChange: (update: (current: Tracker) => Tracker) => void
   onSearch: () => void
   backup: Backup
@@ -189,7 +192,7 @@ export function TrackerView({
       ) : (
         <ul className={css.list}>
           {jobs.map(j => (
-            <Row key={j.url} job={j} onUpdate={updateJob} onRemove={removeJob} />
+            <Row key={j.url} job={j} fitCheck={fitCheck} onUpdate={updateJob} onRemove={removeJob} />
           ))}
         </ul>
       )}
@@ -200,10 +203,12 @@ export function TrackerView({
 
 const Row = memo(function Row({
   job,
+  fitCheck,
   onUpdate,
   onRemove,
 }: {
   job: Tracked
+  fitCheck: FitCheck
   onUpdate: (url: string, patch: Patch, from: Element) => void
   onRemove: (url: string, from: Element) => void
 }) {
@@ -239,6 +244,9 @@ const Row = memo(function Row({
             }}
           />
         )}
+        <div className={css.fit}>
+          <FitPanel job={job} fit={job.fit} check={fitCheck} />
+        </div>
       </div>
       <div className={css.dates}>
         {/* Icon + short date on screen; the full label ("posted …") for screen readers and on hover. */}

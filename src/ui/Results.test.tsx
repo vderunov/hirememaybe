@@ -5,7 +5,10 @@ import type { Job } from '../agent/search.ts'
 import { emptyUsage } from '../lib/cost.ts'
 import { uk } from '../locales/uk.ts'
 import { addFound } from '../tracker.ts'
+import type { FitCheck } from './FitPanel.tsx'
 import { Results, type RunState } from './Results.tsx'
+
+const noFit: FitCheck = { profile: null, ready: true, cost: '$0.02', run: vi.fn() }
 
 beforeEach(() => {
   // jsdom has no Element.scrollTo.
@@ -45,7 +48,7 @@ const announcedPhase = () => progress()!.querySelector('[role=status]')!.textCon
 function setup(state: RunState, tracker = {}) {
   const onStop = vi.fn()
   const onStatus = vi.fn()
-  render(<Results run={state} model="claude-sonnet-5-5" tracker={tracker} onStop={onStop} onStatus={onStatus} />)
+  render(<Results run={state} model="claude-sonnet-5-5" tracker={tracker} fitCheck={noFit} onStop={onStop} onStatus={onStatus} />)
   return { onStop, onStatus }
 }
 
@@ -240,7 +243,14 @@ test('a DOU vacancy of a Top-50 company gets its rank badge', () => {
 
 test('completion is announced to screen readers; errors as alerts', () => {
   const { rerender } = render(
-    <Results run={run({ status: 'running' })} model="claude-sonnet-5-5" tracker={{}} onStop={vi.fn()} onStatus={vi.fn()} />,
+    <Results
+      run={run({ status: 'running' })}
+      model="claude-sonnet-5-5"
+      tracker={{}}
+      fitCheck={noFit}
+      onStop={vi.fn()}
+      onStatus={vi.fn()}
+    />,
   )
   const live = screen.getAllByRole('status').find(el => el.className === 'sr-only')!
   expect(live.textContent).toBe('')
@@ -249,6 +259,7 @@ test('completion is announced to screen readers; errors as alerts', () => {
       run={run({ status: 'done', jobs: [job('https://jobs.dou.ua/1')] })}
       model="claude-sonnet-5-5"
       tracker={{}}
+      fitCheck={noFit}
       onStop={vi.fn()}
       onStatus={vi.fn()}
     />,
@@ -259,6 +270,7 @@ test('completion is announced to screen readers; errors as alerts', () => {
       run={run({ status: 'error', message: 'Boom' })}
       model="claude-sonnet-5-5"
       tracker={{}}
+      fitCheck={noFit}
       onStop={vi.fn()}
       onStatus={vi.fn()}
     />,

@@ -1,0 +1,223 @@
+/* "My experience & this job". No red or warning colours anywhere: what is new is information, not a problem.
+   Mint for what the user has, violet for related, plain muted text for what is new. */
+
+.fit {
+  width: 100%;
+}
+
+.toggle {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid rgb(143 123 255 / 0.45);
+  border-radius: 10px;
+  background: rgb(143 123 255 / 0.1);
+  color: var(--text);
+  font-size: 13px;
+
+  &:hover {
+    background: rgb(143 123 255 / 0.18);
+  }
+
+  &::after {
+    content: " ▾";
+    color: var(--muted);
+  }
+
+  &[aria-expanded="true"]::after {
+    content: " ▴";
+  }
+}
+
+.panel {
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.intro,
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.run {
+  align-self: flex-start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sun);
+  color: #1b0c04;
+  font-weight: 600;
+}
+
+.cost {
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.busy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  color: var(--sun-2);
+
+  & p {
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & p {
+      animation: none;
+    }
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.headline {
+  font: 400 22px / 1.25 var(--serif);
+
+  & em {
+    font-style: italic;
+    color: var(--mint);
+  }
+}
+
+.summary {
+  color: var(--muted);
+  margin-top: -8px;
+}
+
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.group {
+  & ul {
+    list-style: none;
+    padding: 0;
+    margin-top: 4px;
+  }
+
+  & li {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 10px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  & li > svg {
+    margin-top: 0.25em;
+  }
+
+  &[data-status="have"] svg {
+    color: var(--mint);
+  }
+
+  &[data-status="have"] .groupTitle {
+    color: var(--mint);
+  }
+
+  &[data-status="related"] svg,
+  &[data-status="related"] .groupTitle {
+    color: #b3a6ff;
+  }
+
+  &[data-status="new"] svg,
+  &[data-status="new"] .groupTitle {
+    color: var(--muted);
+  }
+
+  &[data-status="new"] .req {
+    font-weight: 500;
+  }
+}
+
+.req {
+  font-weight: 600;
+}
+
+.nice {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+  vertical-align: 1px;
+}
+
+.note {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.reassure {
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--glass);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.error {
+  font-size: 13px;
+  color: var(--sun-3);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--sun);
+  color: #1b0c04;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}

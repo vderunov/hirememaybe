@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect, test } from 'vitest'
-import { addFound, exportCsv, exportJson, importJobs, loadTracker, remove, saveTracker, update } from './tracker.ts'
+import { addFound, exportCsv, exportJson, importJobs, loadTracker, remove, saveTracker, setFit, update } from './tracker.ts'
 
 const job = (url: string) => ({
   url,
@@ -222,4 +222,28 @@ test('import dates an applied job by its last update, and leaves a new one undat
   )
   expect(tracker['https://jobs.dou.ua/a'].appliedAt).toBe(at)
   expect(tracker['https://jobs.dou.ua/b'].appliedAt).toBeNull()
+})
+
+const fit = {
+  checkedAt: '2026-12-01T10:00:00.000Z',
+  stamp: 'abc',
+  cost: 0.03,
+  summary: 'ok',
+  items: [{ requirement: 'React', nice: false, status: 'have' as const, note: '' }],
+}
+
+test('setFit saves a comparison on a tracked job and marks it changed; unknown jobs stay as they are', () => {
+  const t = addFound({}, [job('https://jobs.dou.ua/a')])
+  t['https://jobs.dou.ua/a'].updatedAt = '2020-01-01T00:00:00.000Z'
+  const next = setFit(t, 'https://jobs.dou.ua/a', fit)
+  assert.deepEqual(next['https://jobs.dou.ua/a'].fit, fit)
+  assert.ok(next['https://jobs.dou.ua/a'].updatedAt > '2020-01-01')
+  assert.equal(setFit(t, 'https://jobs.dou.ua/zzz', fit), t)
+})
+
+test('a comparison survives export and import; a broken one is dropped', () => {
+  const t = setFit(addFound({}, [job('https://jobs.dou.ua/a')]), 'https://jobs.dou.ua/a', fit)
+  assert.deepEqual(importJobs({}, exportJson(t)).tracker['https://jobs.dou.ua/a'].fit, fit)
+  const broken = JSON.stringify({ jobs: [{ ...job('https://jobs.dou.ua/b'), fit: { items: 'all of them' } }] })
+  assert.equal('fit' in importJobs({}, broken).tracker['https://jobs.dou.ua/b'], false)
 })

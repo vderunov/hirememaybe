@@ -1,7 +1,7 @@
 import { t } from './i18n.ts'
 
 // Price per 1M tokens, USD. `perSearch` is a rough range for one search run, shown before starting;
-// `maxCost` is the hard stop for one run, about twice its upper end.
+// `maxCost` is the hard stop for one run, about twice its upper end. `perFit`: one vacancy comparison.
 export const MODELS = [
   {
     id: 'claude-sonnet-5-5',
@@ -11,6 +11,7 @@ export const MODELS = [
     input: 2,
     output: 10,
     perSearch: '$0.05–0.40',
+    perFit: '$0.02–0.08',
     maxCost: 1.6,
   },
   {
@@ -21,6 +22,7 @@ export const MODELS = [
     input: 4,
     output: 20,
     perSearch: '$0.10–0.80',
+    perFit: '$0.04–0.15',
     maxCost: 3.2,
   },
   {
@@ -31,6 +33,7 @@ export const MODELS = [
     input: 0.1,
     output: 0.5,
     perSearch: '$0.01–0.05',
+    perFit: '< $0.01',
     maxCost: 0.2,
   },
 ] as const
