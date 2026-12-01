@@ -361,3 +361,33 @@ test('switching views opens the new one at its top', async () => {
   await user.click(tab(uk.app.tabSearch))
   expect(document.documentElement.scrollTop).toBe(0)
 })
+
+test('a reload keeps the open view, and the badge counts only new jobs', async () => {
+  const tracked = (n: number, status: string) => ({
+    ...job(n, `Job ${n}`, 80),
+    host: 'jobs.dou.ua',
+    status,
+    note: '',
+    foundAt: '2026-11-30T10:00:00.000Z',
+    appliedAt: null,
+    updatedAt: '2026-11-30T10:00:00.000Z',
+  })
+  localStorage.setItem('hmm:v1:tracker', JSON.stringify({ version: 1, jobs: [tracked(1, 'new'), tracked(2, 'applied')] }))
+  sessionStorage.setItem('hmm:v1:view', 'tracker')
+  const user = await renderApp()
+  expect(tab(/Мої вакансії/).getAttribute('aria-current')).toBe('page')
+  expect(tab(/Мої вакансії/).textContent).toBe(`${uk.app.tabTracker} 1${uk.app.fresh(1)}`)
+  await user.click(tab(uk.app.tabSearch))
+  expect(sessionStorage.getItem('hmm:v1:view')).toBe('search')
+})
+
+test('the blocked run button takes the user to the field that unblocks it', async () => {
+  const user = await renderApp()
+  await user.click(runButton())
+  expect(document.activeElement).toBe(keyInput())
+  expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+  await user.type(keyInput(), 'sk-ant-x')
+  expect(runButton().textContent).toBe(uk.run.needCriteria)
+  await user.click(runButton())
+  expect(document.activeElement).toBe(screen.getByLabelText(uk.criteria.keywords))
+})

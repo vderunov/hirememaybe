@@ -81,7 +81,10 @@ test('several invalid sources use the plural message', async () => {
 
 test('without a key the resolve button is disabled', () => {
   setup({ ...empty(), custom: ['SoftServe'] }, '')
-  expect((screen.getByRole('button', { name: uk.sources.resolveButton }) as HTMLButtonElement).disabled).toBe(true)
+  const button = screen.getByRole('button', { name: uk.sources.resolveButton }) as HTMLButtonElement
+  expect(button.disabled).toBe(true)
+  // Disabled outright: no aria-disabled="false" contradicting it.
+  expect(button.hasAttribute('aria-disabled')).toBe(false)
   expect(screen.getByText(uk.sources.needKey)).toBeTruthy()
 })
 

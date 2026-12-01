@@ -24,7 +24,8 @@ export function ChipInput({
   sameAs?: (value: string) => string
 }) {
   const [draft, setDraft] = useState('')
-  const [note, setNote] = useState('')
+  // A skipped value is shown to everyone; a removal is only announced to screen readers.
+  const [note, setNote] = useState({ text: '', shown: false })
   const full = values.length >= max
 
   const add = (raw: string) => {
@@ -38,67 +39,68 @@ export function ChipInput({
       else if (next.some(v => sameAs(v) === sameAs(value))) skipped = t.chip.duplicate(value)
       else next.push(value)
     }
-    setNote(skipped)
+    setNote({ text: skipped, shown: skipped !== '' })
     onChange(next)
   }
 
   const remove = (value: string) => {
-    setNote(t.chip.removed(value))
+    setNote({ text: t.chip.removed(value), shown: false })
     onChange(values.filter(v => v !== value))
   }
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a mouse shortcut to the input, which is itself keyboard-reachable
-    <div className={css.chips} onClick={e => e.target === e.currentTarget && document.getElementById(id)?.focus()}>
-      {values.map(value => {
-        const d = describe?.(value)
-        return (
-          <span key={value} className={css.chip} data-tone={d?.tone} title={d?.title}>
-            {d && <i>{d.tag}</i>}
-            {d?.label ?? value}
-            <button
-              type="button"
-              aria-label={t.chip.remove(value)}
-              onClick={() => {
-                remove(value)
-                document.getElementById(id)?.focus()
-              }}
-            >
-              ×
-            </button>
-          </span>
-        )
-      })}
-      <input
-        id={id}
-        value={draft}
-        readOnly={full}
-        placeholder={full ? t.chip.full(max) : values.length ? '' : placeholder}
-        maxLength={maxLength}
-        onChange={e => setDraft(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' && draft.trim()) {
-            e.preventDefault()
-            add(draft)
+    <>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a mouse shortcut to the input, which is itself keyboard-reachable */}
+      <div className={css.chips} onClick={e => e.target === e.currentTarget && document.getElementById(id)?.focus()}>
+        {values.map(value => {
+          const d = describe?.(value)
+          return (
+            <span key={value} className={css.chip} data-tone={d?.tone} title={d?.title}>
+              {d && <i>{d.tag}</i>}
+              {d?.label ?? value}
+              <button
+                type="button"
+                aria-label={t.chip.remove(value)}
+                onClick={() => {
+                  remove(value)
+                  document.getElementById(id)?.focus()
+                }}
+              >
+                ×
+              </button>
+            </span>
+          )
+        })}
+        <input
+          id={id}
+          value={draft}
+          readOnly={full}
+          placeholder={full ? t.chip.full(max) : values.length ? '' : placeholder}
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && draft.trim()) {
+              e.preventDefault()
+              add(draft)
+              setDraft('')
+            }
+            if (e.key === 'Backspace' && !draft && values.length) remove(values[values.length - 1])
+          }}
+          onBlur={() => {
+            if (draft.trim()) add(draft)
             setDraft('')
-          }
-          if (e.key === 'Backspace' && !draft && values.length) remove(values[values.length - 1])
-        }}
-        onBlur={() => {
-          if (draft.trim()) add(draft)
-          setDraft('')
-        }}
-        onPaste={e => {
-          const text = e.clipboardData.getData('text')
-          if (/[\n,;]/.test(text)) {
-            e.preventDefault()
-            add(text)
-          }
-        }}
-      />
-      <span className="sr-only" role="status">
-        {note}
-      </span>
-    </div>
+          }}
+          onPaste={e => {
+            const text = e.clipboardData.getData('text')
+            if (/[\n,;]/.test(text)) {
+              e.preventDefault()
+              add(text)
+            }
+          }}
+        />
+      </div>
+      <p className={note.shown ? css.note : 'sr-only'} role="status">
+        {note.text}
+      </p>
+    </>
   )
 }

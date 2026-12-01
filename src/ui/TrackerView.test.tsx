@@ -292,3 +292,8 @@ test('a status change keeps the row where it is', async () => {
   await userEvent.selectOptions(screen.getByRole('combobox', { name: uk.results.status(before[1]!.replace(' ↗', '')) }), 'offer')
   expect(titles()).toEqual(before)
 })
+
+test('a job without a match score does not claim 0%', () => {
+  setup(addFound({}, [job('https://jobs.dou.ua/9', { matchScore: 0 })]))
+  expect(screen.queryByText(new RegExp(uk.tracker.match(0)))).toBeNull()
+})

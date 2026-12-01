@@ -36,6 +36,14 @@ test('appliedAt is set once, on the first "applied"', () => {
   assert.equal(t['https://jobs.dou.ua/a'].appliedAt, first)
 })
 
+test('a job moved straight to interview or offer gets its application date', () => {
+  let t = addFound({}, [job('https://jobs.dou.ua/a'), job('https://jobs.dou.ua/b')])
+  t = update(t, 'https://jobs.dou.ua/a', { status: 'interview' })
+  t = update(t, 'https://jobs.dou.ua/b', { status: 'rejected' })
+  assert.ok(t['https://jobs.dou.ua/a'].appliedAt)
+  assert.equal(t['https://jobs.dou.ua/b'].appliedAt, null)
+})
+
 test('export then import round-trips', () => {
   let t = addFound({}, [job('https://jobs.dou.ua/a'), job('https://djinni.co/jobs/1')])
   t = update(t, 'https://djinni.co/jobs/1', { status: 'offer', note: 'ура' })

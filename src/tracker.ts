@@ -56,7 +56,9 @@ export function addFound(tracker: Tracker, jobs: Job[]) {
 export function update(tracker: Tracker, url: string, patch: Partial<Pick<Tracked, 'status' | 'note'>>) {
   const job = tracker[url]
   if (!job) return tracker
-  const appliedAt = patch.status === 'applied' && !job.appliedAt ? now() : job.appliedAt
+  // Interview and offer imply an application, so a job moved straight there gets its date too.
+  const applied = patch.status === 'applied' || patch.status === 'interview' || patch.status === 'offer'
+  const appliedAt = applied && !job.appliedAt ? now() : job.appliedAt
   return { ...tracker, [url]: { ...job, ...patch, appliedAt, updatedAt: now() } }
 }
 

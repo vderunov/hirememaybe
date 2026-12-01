@@ -12,6 +12,7 @@ export const uk = {
   app: {
     tabSearch: 'Пошук',
     tabTracker: 'Мої вакансії',
+    fresh: (n: number) => `: ${n} ${plural(n, ['нова', 'нові', 'нових'])}`,
     langLabel: 'Мова інтерфейсу',
     source: 'Код на GitHub',
     keyPill: { ok: 'Ключ підключено', empty: 'Немає ключа', error: 'Ключ не працює', unchecked: 'Ключ не перевірено' },
@@ -25,7 +26,7 @@ export const uk = {
 
   key: {
     title: 'Твій Claude API ключ',
-    stored: 'Ключ не зберігається у нас: він лишається у вашому браузері.',
+    stored: 'Ключ не зберігається у нас: він лишається у твоєму браузері.',
     show: 'Показати',
     hide: 'Сховати',
     check: 'Перевірити',

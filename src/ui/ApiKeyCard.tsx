@@ -32,7 +32,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
   const looksWrong = apiKey !== '' && !apiKey.startsWith('sk-ant-')
 
   return (
-    <section className="card" aria-labelledby={`${id}-title`}>
+    <section className="card" aria-labelledby={`${id}-title`} data-step="key">
       <div className="step">
         <span className="n">01</span>
         <div>
@@ -66,7 +66,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
           {visible ? t.key.hide : t.key.show}
         </button>
         {/* aria-disabled while checking: a disabled button would drop the keyboard focus it holds. */}
-        <button type="submit" className="ghost" disabled={!apiKey} aria-disabled={status.kind === 'checking'}>
+        <button type="submit" className="ghost" disabled={!apiKey} aria-disabled={status.kind === 'checking' || undefined}>
           {status.kind === 'checking' ? t.key.checking : t.key.check}
         </button>
       </form>

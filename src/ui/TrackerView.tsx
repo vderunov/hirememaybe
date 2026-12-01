@@ -189,7 +189,8 @@ const Row = memo(function Row({
         </a>
         <div className={css.sub}>
           {job.company} · {job.host.replace(/^www\./, '')}
-          {job.salary && <> · {job.salary}</>} · {t.tracker.match(job.matchScore)}
+          {job.salary && <> · {job.salary}</>}
+          {job.matchScore > 0 && <> · {t.tracker.match(job.matchScore)}</>}
           {job.verified === false && <span className={css.unverified}> · {t.results.unverified}</span>}
         </div>
         {job.note && !noteOpen && <p className={css.noteText}>{job.note}</p>}
