@@ -351,3 +351,13 @@ test('a skip link leads to the main content', async () => {
   expect(main.tagName).toBe('MAIN')
   expect(main.tabIndex).toBe(-1)
 })
+
+test('switching views opens the new one at its top', async () => {
+  const user = await renderApp()
+  document.documentElement.scrollTop = 600
+  await user.click(tab(/Мої вакансії/))
+  expect(document.documentElement.scrollTop).toBe(0)
+  document.documentElement.scrollTop = 600
+  await user.click(tab(uk.app.tabSearch))
+  expect(document.documentElement.scrollTop).toBe(0)
+})

@@ -284,3 +284,11 @@ test('hidden import input is out of the tab order and named; the visible button 
   expect(input.tabIndex).toBe(-1)
   expect(input.getAttribute('aria-label')).toBe(uk.tracker.importJson)
 })
+
+test('a status change keeps the row where it is', async () => {
+  setup()
+  const titles = () => screen.getAllByRole('listitem').map(row => row.querySelector('a')?.textContent)
+  const before = titles()
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: uk.results.status(before[1]!.replace(' ↗', '')) }), 'offer')
+  expect(titles()).toEqual(before)
+})

@@ -222,3 +222,11 @@ test('Top-50 rotates 20 companies per search; the label says so; keys are rememb
   const hybrid = searchTargets({ ...s, top50: { on: true, types: ['hybrid'] } })[0]
   expect(hybrid.label).toBe(uk.sources.top50Label) // a selection of 20 or fewer needs no batch label
 })
+
+test('duplicates saved by an older version collapse into the first spelling', () => {
+  localStorage.setItem(
+    'hmm:v1:sources',
+    JSON.stringify({ custom: ['https://career.sigma.software', 'career.sigma.software/', 'SoftServe', 'softserve'] }),
+  )
+  expect(loadSources().custom).toEqual(['https://career.sigma.software', 'SoftServe'])
+})

@@ -11,6 +11,7 @@ export function ChipInput({
   maxLength,
   placeholder,
   describe,
+  sameAs = value => value.toLowerCase(),
 }: {
   id: string
   values: string[]
@@ -19,6 +20,8 @@ export function ChipInput({
   maxLength: number
   placeholder?: string
   describe?: (value: string) => { label: string; tag: string; tone: 'url' | 'name' | 'bad'; title?: string }
+  // What makes two values the same chip; case-insensitive text by default.
+  sameAs?: (value: string) => string
 }) {
   const [draft, setDraft] = useState('')
   const [note, setNote] = useState('')
@@ -32,7 +35,7 @@ export function ChipInput({
       if (!value) continue
       if (next.length >= max) skipped = t.chip.full(max)
       else if (value.length > maxLength) skipped = t.chip.tooLong(maxLength)
-      else if (next.some(v => v.toLowerCase() === value.toLowerCase())) skipped = t.chip.duplicate(value)
+      else if (next.some(v => sameAs(v) === sameAs(value))) skipped = t.chip.duplicate(value)
       else next.push(value)
     }
     setNote(skipped)

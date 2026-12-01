@@ -46,7 +46,8 @@ export function TrackerView({
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const id = useId()
-  const all = Object.values(tracker).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  // Newest finds first. Not by updatedAt: a row must stay where it is when its status or note changes.
+  const all = Object.values(tracker).sort((a, b) => b.foundAt.localeCompare(a.foundAt))
   const jobs = filter === 'all' ? all : all.filter(j => j.status === filter)
   const stamp = new Date().toISOString().slice(0, 10)
 
