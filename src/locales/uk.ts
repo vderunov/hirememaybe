@@ -261,7 +261,7 @@ export const uk = {
     none: 'Немає вакансій з цим статусом.',
     count: (n: number) => `${n} ${plural(n, ['вакансія', 'вакансії', 'вакансій'])}`,
     backupHint: 'Збережи копію: дані лише в цьому браузері',
-    match: (n: number) => `збіг ${n}%`,
+    match: (n: number) => `збіг\u00a0${n}%`,
     notePlaceholder: 'Хто рекрутер, дата співбесіди, вилка…',
     found: (d: string) => `знайдено ${d}`,
     posted: (d: string) => `опубліковано ${d}`,

@@ -60,6 +60,8 @@ test('duplicates (case-insensitive) and over-long values are skipped', async () 
   fireEvent.paste(input()!, { clipboardData: { getData: () => 'way-too-long-value,Vue' } })
   expect(onChange).toHaveBeenLastCalledWith(['React', 'Vue'])
   expect(announced()).toBe(uk.chip.tooLong(10))
+  // The over-long value stays in the field to be shortened.
+  expect(input()!.value).toBe('way-too-long-value')
   // A skipped value is explained on screen, not only to screen readers.
   expect(screen.getByRole('status').className).not.toBe('sr-only')
   await userEvent.click(screen.getByRole('button', { name: uk.chip.remove('Vue') }))
@@ -131,4 +133,14 @@ test('describe decorates chips with tag, tone, tooltip and label', () => {
   expect(chip.getAttribute('data-tone')).toBe('bad')
   expect(chip.getAttribute('title')).toBe('why')
   expect(chip.querySelector('i')!.textContent).toBe('url')
+})
+
+test('an over-long value typed and confirmed stays in the field; a later valid one clears it', async () => {
+  const { input, onChange } = setup()
+  await userEvent.type(input()!, 'abcdefghijklmnop{Enter}')
+  expect(onChange).toHaveBeenLastCalledWith([])
+  expect(input()!.value).toBe('abcdefghijklmnop')
+  await userEvent.clear(input()!)
+  await userEvent.type(input()!, 'Vue{Enter}')
+  expect(input()!.value).toBe('')
 })

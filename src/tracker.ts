@@ -13,6 +13,9 @@ export const STATUSES = [
 
 export type Status = (typeof STATUSES)[number]['id']
 
+// Statuses that mean the user has applied: reaching one records the application date.
+const APPLIED: Status[] = ['applied', 'interview', 'offer']
+
 export type Tracked = Job & {
   status: Status
   note: string
@@ -56,9 +59,7 @@ export function addFound(tracker: Tracker, jobs: Job[]) {
 export function update(tracker: Tracker, url: string, patch: Partial<Pick<Tracked, 'status' | 'note'>>) {
   const job = tracker[url]
   if (!job) return tracker
-  // Interview and offer imply an application, so a job moved straight there gets its date too.
-  const applied = patch.status === 'applied' || patch.status === 'interview' || patch.status === 'offer'
-  const appliedAt = applied && !job.appliedAt ? now() : job.appliedAt
+  const appliedAt = patch.status && APPLIED.includes(patch.status) && !job.appliedAt ? now() : job.appliedAt
   return { ...tracker, [url]: { ...job, ...patch, appliedAt, updatedAt: now() } }
 }
 
@@ -87,15 +88,18 @@ export function importJobs(tracker: Tracker, text: string) {
       skipped++
       continue
     }
+    const status = STATUSES.find(s => s.id === raw.status)?.id ?? 'new'
+    const updatedAt = date(raw.updatedAt) ?? now()
     const job: Tracked = {
       ...found,
       // Entries saved before this field existed were not flagged; only an explicit false is.
       verified: raw.verified !== false,
-      status: STATUSES.find(s => s.id === raw.status)?.id ?? 'new',
+      status,
       note: typeof raw.note === 'string' ? raw.note.trim().slice(0, 2000) : '',
       foundAt: date(raw.foundAt) ?? now(),
-      appliedAt: date(raw.appliedAt),
-      updatedAt: date(raw.updatedAt) ?? now(),
+      // An applied job without a date (a hand-made file) takes its last update as the best guess.
+      appliedAt: date(raw.appliedAt) ?? (APPLIED.includes(status) ? updatedAt : null),
+      updatedAt,
     }
     const existing = next[job.url]
     if (!existing) added++

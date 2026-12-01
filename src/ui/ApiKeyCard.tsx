@@ -28,6 +28,8 @@ export const ApiKeyCard = memo(function ApiKeyCard({
   onForget: () => void
 }) {
   const [visible, setVisible] = useState(false)
+  // A cleared key hides the field again, so the next key pasted in is not shown in clear text.
+  if (!apiKey && visible) setVisible(false)
   const id = useId()
   const looksWrong = apiKey !== '' && !apiKey.startsWith('sk-ant-')
 

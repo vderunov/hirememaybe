@@ -290,13 +290,16 @@ select {
     min-width: 0;
   }
 
+  /* Label above a full-width select: beside it, the model name was cut off at 360px. */
   .check:has(select) {
     flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
 
     & select {
-      flex: 1 1 200px;
+      width: 100%;
       min-width: 0;
-      max-width: 100%;
     }
   }
 }

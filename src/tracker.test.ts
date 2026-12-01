@@ -148,7 +148,8 @@ test('import keeps every field, caps the list and fills missing dates', () => {
     status: 'applied',
   })
   expect(j.foundAt).toBe('2026-11-01T00:00:00.000Z')
-  expect(j.appliedAt).toBeNull()
+  // Applied but without a valid date: the last update stands in for it.
+  expect(j.appliedAt).toBe(j.updatedAt)
   expect(Date.parse(j.updatedAt)).not.toBeNaN()
 })
 
@@ -210,4 +211,15 @@ test('import keeps an explicit verified: false and treats older entries without 
   const { tracker } = importJobs({}, file)
   expect(tracker['https://jobs.dou.ua/a'].verified).toBe(false)
   expect(tracker['https://jobs.dou.ua/b'].verified).toBe(true)
+})
+
+test('import dates an applied job by its last update, and leaves a new one undated', () => {
+  const at = '2026-11-20T09:00:00.000Z'
+  const raw = (url: string, status: string) => ({ url, title: 'T', company: 'C', status, updatedAt: at })
+  const { tracker } = importJobs(
+    {},
+    JSON.stringify({ jobs: [raw('https://jobs.dou.ua/a', 'offer'), raw('https://jobs.dou.ua/b', 'new')] }),
+  )
+  expect(tracker['https://jobs.dou.ua/a'].appliedAt).toBe(at)
+  expect(tracker['https://jobs.dou.ua/b'].appliedAt).toBeNull()
 })

@@ -70,6 +70,32 @@ describe('ApiKeyCard', () => {
     expect(keyInput().value).toBe('sk-ant-x')
   })
 
+  test('a cleared key masks the field again', async () => {
+    function Wrapper() {
+      const [key, setKey] = useState('sk-ant-x')
+      return (
+        <ApiKeyCard
+          apiKey={key}
+          remember={false}
+          model="claude-sonnet-5-5"
+          status={{ kind: key ? 'unchecked' : 'empty' }}
+          onKey={setKey}
+          onRemember={vi.fn()}
+          onModel={vi.fn()}
+          onCheck={vi.fn()}
+          onForget={() => setKey('')}
+        />
+      )
+    }
+    render(<Wrapper />)
+    await userEvent.click(screen.getByRole('button', { name: uk.key.show }))
+    expect(keyInput().type).toBe('text')
+    await userEvent.click(screen.getByRole('button', { name: uk.key.forget }))
+    expect(keyInput().type).toBe('password')
+    await userEvent.type(keyInput(), 'sk-ant-y')
+    expect(keyInput().type).toBe('password')
+  })
+
   test('show / hide toggles masking', async () => {
     setup({ apiKey: 'sk-ant-x', status: { kind: 'unchecked' } })
     await userEvent.click(screen.getByRole('button', { name: uk.key.show }))

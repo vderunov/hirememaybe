@@ -247,7 +247,7 @@ export const en: Messages = {
     none: 'No jobs with this status.',
     count: n => `${n} ${jobs(n)}`,
     backupHint: 'Keep a copy: data lives only in this browser',
-    match: n => `match ${n}%`,
+    match: n => `match\u00a0${n}%`,
     notePlaceholder: 'Recruiter, interview date, salary range…',
     found: d => `found ${d}`,
     posted: d => `posted ${d}`,

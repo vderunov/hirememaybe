@@ -28,19 +28,24 @@ export function ChipInput({
   const [note, setNote] = useState({ text: '', shown: false })
   const full = values.length >= max
 
+  // Returns the over-long values, so they stay in the field to be shortened instead of being lost.
   const add = (raw: string) => {
     const next = [...values]
+    const tooLong: string[] = []
     let skipped = ''
     for (const part of raw.split(/[\n,;]+/)) {
       const value = part.trim()
       if (!value) continue
       if (next.length >= max) skipped = t.chip.full(max)
-      else if (value.length > maxLength) skipped = t.chip.tooLong(maxLength)
-      else if (next.some(v => sameAs(v) === sameAs(value))) skipped = t.chip.duplicate(value)
+      else if (value.length > maxLength) {
+        skipped = t.chip.tooLong(maxLength)
+        tooLong.push(value)
+      } else if (next.some(v => sameAs(v) === sameAs(value))) skipped = t.chip.duplicate(value)
       else next.push(value)
     }
     setNote({ text: skipped, shown: skipped !== '' })
     onChange(next)
+    return tooLong.join(', ')
   }
 
   const remove = (value: string) => {
@@ -80,20 +85,19 @@ export function ChipInput({
           onKeyDown={e => {
             if (e.key === 'Enter' && draft.trim()) {
               e.preventDefault()
-              add(draft)
-              setDraft('')
+              setDraft(add(draft))
             }
             if (e.key === 'Backspace' && !draft && values.length) remove(values[values.length - 1])
           }}
           onBlur={() => {
-            if (draft.trim()) add(draft)
-            setDraft('')
+            setDraft(draft.trim() ? add(draft) : '')
           }}
           onPaste={e => {
             const text = e.clipboardData.getData('text')
             if (/[\n,;]/.test(text)) {
               e.preventDefault()
-              add(text)
+              const rest = add(text)
+              if (rest) setDraft(rest)
             }
           }}
         />

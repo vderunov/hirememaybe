@@ -390,4 +390,9 @@ test('the blocked run button takes the user to the field that unblocks it', asyn
   expect(runButton().textContent).toBe(uk.run.needCriteria)
   await user.click(runButton())
   expect(document.activeElement).toBe(screen.getByLabelText(uk.criteria.keywords))
+  // With no source, it lands on the first board switch.
+  for (const board of screen.getAllByRole('switch').slice(0, 2)) await user.click(board)
+  expect(runButton().textContent).toBe(uk.run.needSource)
+  await user.click(runButton())
+  expect(document.activeElement).toBe(screen.getAllByRole('switch')[0])
 })
