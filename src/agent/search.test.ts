@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, expect, test } from 'vitest'
 import { uk } from '../locales/uk.ts'
-import { acceptJobs, isVerified, newRun, recheck, type SearchEvent, saveJobs, shorten } from './search.ts'
+import { acceptJobs, citedSources, isVerified, newRun, recheck, type SearchEvent, saveJobs, shorten } from './search.ts'
 
 // Sources as acceptJobs sees them: host plus the source URL.
 const on = (...hosts: string[]) => hosts.map(host => ({ host, url: `https://${host}` }))
@@ -203,4 +203,22 @@ describe('recheck at the end of a run', () => {
     recheck(run, e => events.push(e))
     expect(events).toEqual([])
   })
+})
+
+test('citedSources keeps http(s) pages once each, names untitled ones by host and stops at 8', () => {
+  expect(
+    citedSources([
+      { url: 'https://jobs.dou.ua/a', title: ' DOU: React ' },
+      { url: 'https://jobs.dou.ua/a', title: 'again' },
+      { url: 'javascript:alert(1)', title: 'x' },
+      { url: 'http://', title: 'broken' },
+      { url: 42, title: 'not a string' },
+      { url: 'https://djinni.co/jobs/1' },
+    ]),
+  ).toEqual([
+    { url: 'https://jobs.dou.ua/a', title: 'DOU: React' },
+    { url: 'https://djinni.co/jobs/1', title: 'djinni.co' },
+  ])
+  const many = Array.from({ length: 12 }, (_, i) => ({ url: `https://jobs.dou.ua/${i}`, title: `t${i}` }))
+  expect(citedSources(many)).toHaveLength(8)
 })

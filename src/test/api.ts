@@ -47,8 +47,16 @@ export function sse(msg: ReturnType<typeof message>) {
         delta: { type: 'input_json_delta', partial_json: JSON.stringify(block.input) },
       })
     } else if (block.type === 'text') {
-      events.push({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } })
+      // Citations stream as their own deltas, after a start block with an empty list.
+      const citations = (block.citations ?? null) as unknown[] | null
+      events.push({
+        type: 'content_block_start',
+        index,
+        content_block: { type: 'text', text: '', ...(citations && { citations: [] }) },
+      })
       events.push({ type: 'content_block_delta', index, delta: { type: 'text_delta', text: block.text } })
+      for (const citation of citations ?? [])
+        events.push({ type: 'content_block_delta', index, delta: { type: 'citations_delta', citation } })
     } else {
       events.push({ type: 'content_block_start', index, content_block: block })
     }

@@ -4,7 +4,7 @@ import type { Job } from '../../agent/search.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage, estimateCost } from '../../lib/cost.ts'
-import { addUsage, asInput, createClient, describeError, refused } from './client.ts'
+import { addUsage, asInput, createClient, describeError, filtered, MAX_OUTPUT, refused } from './client.ts'
 
 const reportTool = {
   type: 'function' as const,
@@ -46,7 +46,7 @@ export async function checkFit({
     for (let attempt = 0; ; attempt++) {
       // parse() also parses the strict report arguments.
       const response = await client.responses.parse(
-        { model, input, tools, store: false, reasoning: { effort: 'low' }, max_output_tokens: 16_000, max_tool_calls: 3 },
+        { model, input, tools, store: false, reasoning: { effort: 'low' }, max_output_tokens: MAX_OUTPUT, max_tool_calls: 3 },
         { signal },
       )
       const actions = response.output.map(item => (item.type === 'web_search_call' ? item.action : undefined))
@@ -57,7 +57,9 @@ export async function checkFit({
       // The tool returns no page text: a page opened on the vacancy's host in this run is the proof it was read.
       fetched ||= opened > 0
 
-      if (refused(response.output)) return fail(t.fit.refused)
+      if (refused(response.output) || filtered(response)) return fail(t.fit.refused)
+      // Out of tokens: a report in this response may be cut off, so it is not used.
+      if (response.status === 'incomplete') return fail(t.fit.noAnswer)
       const call = response.output.find(item => item.type === 'function_call' && item.name === REPORT_FIT.name)
       // The page never loaded: ask for it once more in the same conversation, after a pause.
       if (!fetched && attempt === 0) {

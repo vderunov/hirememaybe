@@ -63,6 +63,16 @@ export const openPage = (url: string | null, status = 'completed'): Item => ({
   action: { type: 'open_page', url },
 })
 
+// A stream that starts, then fails with a server error event (the SDK raises an APIError without a status).
+export function streamError(message = 'The server had an error') {
+  const events = [
+    { type: 'response.created', response: { ...response([]), status: 'in_progress' } },
+    { type: 'error', error: { type: 'server_error', code: 'server_error', message } },
+  ]
+  const body = events.map((e, i) => `event: ${e.type}\ndata: ${JSON.stringify({ ...e, sequence_number: i })}\n\n`).join('')
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+}
+
 // The event stream the SDK reads: created, each item added and done, then the final lifecycle event.
 export function stream(resp: ReturnType<typeof response>) {
   const events: Record<string, unknown>[] = [
@@ -78,8 +88,8 @@ export function stream(resp: ReturnType<typeof response>) {
   return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
 }
 
-export const openaiError = (status: number, code: string | null = null, message = 'error') =>
-  new Response(JSON.stringify({ error: { message, type: 'error', code } }), {
+export const openaiError = (status: number, code: string | null = null, message = 'error', type = 'error') =>
+  new Response(JSON.stringify({ error: { message, type, code } }), {
     status,
     headers: { 'content-type': 'application/json', 'retry-after-ms': '1' },
   })

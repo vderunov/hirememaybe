@@ -1,5 +1,5 @@
 import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react'
-import type { Job, Phase } from '../agent/search.ts'
+import type { Job, Phase, Source } from '../agent/search.ts'
 import { t } from '../i18n.ts'
 import { estimateCost, formatUsd, totalTokens, type Usage } from '../lib/cost.ts'
 import { freshness, postedWhen } from '../lib/dates.ts'
@@ -19,6 +19,7 @@ export type RunState = {
   startedAt: number
   progress?: { phase: Phase; step: number }
   summary?: string
+  sources?: Source[]
   message?: string
 }
 
@@ -107,6 +108,19 @@ export function Results({
         <p className={css.summary}>
           <b>{t.results.agentSays}</b>
           {run.summary}
+        </p>
+      )}
+      {run.sources && run.sources.length > 0 && (
+        <p className={css.sources}>
+          {t.results.sources}{' '}
+          {run.sources.map((source, i) => (
+            <span key={source.url}>
+              {i > 0 && ' · '}
+              <a href={source.url} target="_blank" rel="noopener noreferrer">
+                {source.title}
+              </a>
+            </span>
+          ))}
         </p>
       )}
 

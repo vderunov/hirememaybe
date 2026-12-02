@@ -40,7 +40,7 @@ describe('runSearch', () => {
   test('streams with tools limited to the selected domains, caching, task budget and fallback', async () => {
     const { requests } = mockApi(done())
     const r = run()
-    expect(await r.promise).toEqual({ ok: true, usage: expect.any(Object), summary: 'Готово.' })
+    expect(await r.promise).toEqual({ ok: true, usage: expect.any(Object), summary: 'Готово.', sources: [] })
 
     const body = requests[0].body as any
     expect(body.stream).toBe(true)
@@ -51,7 +51,7 @@ describe('runSearch', () => {
     expect(body.tools[2]).toMatchObject({ name: 'save_jobs', strict: true, eager_input_streaming: true })
     // Regression: the API rejects user_location with country UA (found in the first real run).
     expect(body.tools[0]).not.toHaveProperty('user_location')
-    expect(body.max_tokens).toBe(16_000)
+    expect(body.max_tokens).toBe(64_000)
     expect(body.cache_control).toEqual({ type: 'ephemeral' })
     expect(body.output_config).toEqual({ effort: 'medium', task_budget: { type: 'tokens', total: 200_000 } })
     expect(body.fallbacks).toBe('default')
@@ -69,6 +69,50 @@ describe('runSearch', () => {
     expect(body.tools[1].type).toBe('web_fetch_20250910')
     expect(body.fallbacks).toBeUndefined()
     expect(requests[0].headers.get('anthropic-beta')).toBe('task-budgets-2026-03-13')
+    // Haiku's basic tools count max_uses over the whole run (one turn), so the per-run limits apply,
+    // and the prompt does not claim the limit resets.
+    expect(body.tools[0].max_uses).toBe(10)
+    expect(body.tools[1].max_uses).toBe(30)
+    expect(body.system).not.toContain('max_uses_exceeded')
+  })
+
+  test('the summary keeps the web search citations of its text as sources', async () => {
+    const cite = {
+      type: 'web_search_result_location',
+      url: 'https://djinni.co/jobs/1',
+      title: 'Senior React',
+      encrypted_index: 'x',
+      cited_text: '…',
+    }
+    mockApi(sse(message([{ type: 'text', text: 'Почни з NerdySoft.', citations: [cite] } as never])))
+    expect(await run().promise).toMatchObject({
+      ok: true,
+      summary: 'Почни з NerdySoft.',
+      sources: [{ url: 'https://djinni.co/jobs/1', title: 'Senior React' }],
+    })
+  })
+
+  test('out of tokens with no text to show is a cut-off, not a finished search', async () => {
+    mockApi(sse(message([{ type: 'thinking', thinking: '', signature: 's' }], 'max_tokens')))
+    expect(await run().promise).toMatchObject({ ok: false, message: uk.agent.cutOff })
+  })
+
+  test('an overloaded error event inside the stream retries the turn; other API errors do not', async () => {
+    const overloaded = () =>
+      new Response(
+        `event: message_start\ndata: ${JSON.stringify({ type: 'message_start', message: { ...message([]), stop_reason: null } })}\n\n` +
+          `event: error\ndata: ${JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } })}\n\n`,
+        { status: 200, headers: { 'content-type': 'text/event-stream' } },
+      )
+    const { requests } = mockApi(overloaded(), done())
+    const r = run()
+    expect(await r.promise).toMatchObject({ ok: true, summary: 'Готово.' })
+    expect(requests).toHaveLength(2)
+    expect(r.logs()).toEqual([uk.agent.retrying])
+
+    const again = mockApi(overloaded())
+    expect(await run().promise).toMatchObject({ ok: false, message: uk.errors.overloaded('Claude') })
+    expect(again.requests).toHaveLength(3)
   })
 
   test('saved jobs are validated, emitted, and reported back to the model', async () => {

@@ -159,6 +159,24 @@
   }
 }
 
+.sources {
+  margin: -8px 0 20px;
+  max-width: 70ch;
+  font-size: 13px;
+  color: var(--faint);
+
+  & a {
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  & a:hover {
+    color: var(--text);
+  }
+}
+
 .error {
   color: var(--rose);
   margin-bottom: 16px;

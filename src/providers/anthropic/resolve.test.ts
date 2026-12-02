@@ -105,9 +105,12 @@ describe('resolveCompanies', () => {
     expect(requests).toHaveLength(4)
   })
 
-  test('refusal', async () => {
-    mockApi(json(message([], 'refusal')))
+  test('refusal and max_tokens come before the report: a cut-off report is not used', async () => {
+    const partial = toolUse('report_careers_pages', { results: [{ name: 'A', company: 'A', url: 'https://a.com/jobs' }] })
+    mockApi(json(message([partial], 'refusal')))
     expect(await resolveCompanies('k', 'claude-sonnet-5-5', ['A'])).toEqual({ ok: false, message: uk.agent.resolveRefused })
+    mockApi(json(message([partial], 'max_tokens')))
+    expect(await resolveCompanies('k', 'claude-sonnet-5-5', ['A'])).toEqual({ ok: false, message: uk.agent.resolveEmpty })
   })
 
   test('end_turn without the report tool call', async () => {

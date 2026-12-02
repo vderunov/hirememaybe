@@ -1,5 +1,5 @@
 import type { ProfileInput } from '../agent/profile.ts'
-import type { Job, SearchEvent } from '../agent/search.ts'
+import type { Job, SearchEvent, Source } from '../agent/search.ts'
 import type { Criteria, Profile } from '../criteria.ts'
 import type { Fit } from '../fit.ts'
 import type { Usage } from '../lib/cost.ts'
@@ -18,7 +18,7 @@ export type Provider = {
     sources: Sources
     signal: AbortSignal
     onEvent: (event: SearchEvent) => void
-  }): Promise<{ ok: true; usage: Usage; summary: string; stopped?: boolean } | (Fail & { usage: Usage })>
+  }): Promise<{ ok: true; usage: Usage; summary: string; sources?: Source[]; stopped?: boolean } | (Fail & { usage: Usage })>
   extractProfile(
     apiKey: string,
     model: string,

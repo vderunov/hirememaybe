@@ -76,6 +76,28 @@ test('done without jobs: empty message, summary, no tokens line', () => {
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${uk.results.foundBefore}0${uk.results.foundAfter(0)}`)
 })
 
+test('cited sources under the summary are links that open in a new tab; none, no line', () => {
+  setup(
+    run({
+      summary: 'Почни з NerdySoft.',
+      sources: [
+        { url: 'https://djinni.co/jobs/1', title: 'Senior React' },
+        { url: 'https://jobs.dou.ua/v/2', title: 'jobs.dou.ua' },
+      ],
+    }),
+  )
+  expect(screen.getByText(uk.results.sources, { exact: false })).toBeTruthy()
+  const links = ['Senior React', 'jobs.dou.ua'].map(name => screen.getByRole('link', { name }) as HTMLAnchorElement)
+  expect(links.map(a => a.href)).toEqual(['https://djinni.co/jobs/1', 'https://jobs.dou.ua/v/2'])
+  for (const a of links) {
+    expect(a.target).toBe('_blank')
+    expect(a.rel).toBe('noopener noreferrer')
+  }
+  cleanup()
+  setup(run({ summary: 'Нічого.', sources: [] }))
+  expect(screen.queryByText(uk.results.sources, { exact: false })).toBeNull()
+})
+
 test('error: shows the message instead of the empty state', () => {
   setup(run({ status: 'error', message: 'Ключ недійсний' }))
   expect(screen.getByText('Ключ недійсний')).toBeTruthy()

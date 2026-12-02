@@ -95,6 +95,11 @@ test('a page that opened but is not the vacancy is not retried', async () => {
 test('refusal, no report and an empty report are reported', async () => {
   mockApi(reply(refusal()))
   expect(await check()).toEqual({ ok: false, message: uk.fit.refused })
+  mockApi(json({ ...response([opened()], { status: 'incomplete' }), incomplete_details: { reason: 'content_filter' } }))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.refused })
+  // Out of tokens: the report may be cut off, so it is not used.
+  mockApi(json(response([opened(), report()], { status: 'incomplete' })))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.noAnswer })
   mockApi(reply(opened(), say('Готово.')))
   expect(await check()).toEqual({ ok: false, message: uk.fit.noAnswer })
   mockApi(reply(opened(), report({ items: [] })))

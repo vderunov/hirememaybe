@@ -4,8 +4,8 @@ import { approx, estimateCost, formatUsd } from './cost.ts'
 
 test('prices Sonnet 5.5 with cache and web search', () => {
   const u = { input: 1_000_000, output: 100_000, cacheWrite: 1_000_000, cacheRead: 1_000_000, webSearches: 10, webFetches: 40 }
-  // 2 + 2.5 + 0.2 + 1 + 0.1 (web fetch has no per-request fee)
-  assert.ok(Math.abs(estimateCost(u, 'claude-sonnet-5-5') - 5.8) < 1e-9)
+  // 2 + 2.5 + 0.1 (cache reads at 0.05x) + 1 + 0.1 (web fetch has no per-request fee)
+  assert.ok(Math.abs(estimateCost(u, 'claude-sonnet-5-5') - 5.7) < 1e-9)
 })
 
 test('formats small amounts', () => {

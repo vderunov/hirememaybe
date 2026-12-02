@@ -133,7 +133,9 @@ export function App() {
       setRun(
         r =>
           r &&
-          (result.ok ? { ...r, status: 'done', summary: result.summary } : { ...r, status: 'error', message: result.message }),
+          (result.ok
+            ? { ...r, status: 'done', summary: result.summary, sources: result.sources }
+            : { ...r, status: 'error', message: result.message }),
       )
     } catch {
       setRun(r => r && { ...r, status: 'error', message: t.moduleFailed })

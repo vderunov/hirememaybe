@@ -54,6 +54,11 @@ test('refusal, no report, another tool call and API errors', async () => {
   expect(await resolveCompanies('k', 'm', ['A'])).toEqual({ ok: false, message: uk.agent.resolveEmpty })
   mockApi(json(response([call('something_else', {})])))
   expect(await resolveCompanies('k', 'm', ['A'])).toEqual({ ok: false, message: uk.agent.resolveEmpty })
+  // A report in a cut-off or filtered response is not used: it may be partial.
+  mockApi(json(response([report([{ name: 'A', company: 'A', url: 'https://a.com/jobs' }])], { status: 'incomplete' })))
+  expect(await resolveCompanies('k', 'm', ['A'])).toEqual({ ok: false, message: uk.agent.resolveEmpty })
+  mockApi(json({ ...response([], { status: 'incomplete' }), incomplete_details: { reason: 'content_filter' } }))
+  expect(await resolveCompanies('k', 'm', ['A'])).toEqual({ ok: false, message: uk.agent.resolveRefused })
   mockApi(openaiError(429, 'insufficient_quota'))
   expect(await resolveCompanies('k', 'm', ['A'])).toEqual({ ok: false, message: uk.errors.payment('OpenAI Platform') })
 })

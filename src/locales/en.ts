@@ -185,6 +185,7 @@ export const en: Messages = {
     foundAfter: n => ` ${jobs(n)}`,
     tokens: 'tokens',
     agentSays: 'Agent: ',
+    sources: 'Sources:',
     stop: 'Stop',
     working: 'agent is working…',
     announceDone: n => `Search finished: ${n} ${jobs(n)} found.`,
@@ -266,7 +267,10 @@ export const en: Messages = {
 
   errors: {
     auth: 'The key is invalid. Check that you copied all of it.',
+    browserBlocked: console =>
+      `The key is valid, but the organization settings block requests from a browser. Use a key from another organization or workspace in ${console}.`,
     payment: console => `Your account is out of credit. Top up the balance in ${console}.`,
+    limit: console => `The spend limit is reached. Raise or remove it in ${console}.`,
     permission: console => `This key has no access. Check the settings in ${console}.`,
     notFound: 'This model is not available for your key. Pick another one.',
     rateLimit: 'Too many requests. Try again in a minute.',

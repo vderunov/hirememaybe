@@ -5,6 +5,10 @@ import { PROVIDERS } from '../registry.ts'
 
 const { label, host, console } = PROVIDERS.openai
 
+// Reasoning tokens count against max_output_tokens; OpenAI's reasoning guide recommends reserving at least
+// 25k for reasoning and output. Spend is bounded by maxCost and effort, not by this cap.
+export const MAX_OUTPUT = 25_000
+
 // The user brings their own key, so calling the API straight from the browser is intended here.
 export const createClient = (apiKey: string) => new OpenAI({ apiKey, dangerouslyAllowBrowser: true })
 
@@ -18,11 +22,17 @@ export async function checkKey(apiKey: string, model: string) {
   }
 }
 
+const SPEND_LIMITS = ['organization_spend_limit_exceeded', 'project_spend_limit_exceeded', 'organization_usage_limit_exceeded']
+
 export function describeError(error: unknown) {
   if (error instanceof OpenAI.AuthenticationError) return t.errors.auth
-  // OpenAI reports an empty balance as 429 with this code, not as a payment error.
-  if (error instanceof OpenAI.RateLimitError)
-    return error.code === 'insufficient_quota' ? t.errors.payment(console) : t.errors.rateLimit
+  // Billing problems come as 429 too; retrying them does not help, so they get their own messages.
+  if (error instanceof OpenAI.RateLimitError) {
+    if (SPEND_LIMITS.includes(error.code ?? '')) return t.errors.limit(console)
+    if (error.code === 'credit_balance_exhausted' || error.code === 'insufficient_quota' || error.type === 'insufficient_quota')
+      return t.errors.payment(console)
+    return t.errors.rateLimit
+  }
   if (error instanceof OpenAI.PermissionDeniedError) return t.errors.permission(console)
   if (error instanceof OpenAI.NotFoundError) return t.errors.notFound
   if (error instanceof OpenAI.APIConnectionError) return t.errors.connection(host)
@@ -53,6 +63,10 @@ export const asInput = (output: OpenAI.Responses.ResponseOutputItem[]) =>
 // A safety refusal comes back as a refusal part inside a message, not as a stop reason.
 export const refused = (output: OpenAI.Responses.ResponseOutputItem[]) =>
   output.some(item => item.type === 'message' && item.content.some(c => c.type === 'refusal'))
+
+// Stopped by OpenAI's content filter: treated like a refusal, not like running out of tokens.
+export const filtered = (response: { status?: string; incomplete_details?: { reason?: string } | null }) =>
+  response.status === 'incomplete' && response.incomplete_details?.reason === 'content_filter'
 
 type ApiUsage = {
   input_tokens: number

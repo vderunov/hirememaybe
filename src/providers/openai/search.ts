@@ -1,6 +1,7 @@
 import OpenAI from 'openai'
 import { searchSystem, userMessage } from '../../agent/prompt.ts'
 import {
+  citedSources,
   finalSummary,
   newRun,
   overLimit,
@@ -15,7 +16,7 @@ import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
 import { allowedDomains, type Sources, searchTargets } from '../../sources.ts'
-import { addUsage, asInput, createClient, describeError, refused } from './client.ts'
+import { addUsage, asInput, createClient, describeError, MAX_OUTPUT, refused } from './client.ts'
 
 type Item = OpenAI.Responses.ResponseOutputItem
 
@@ -69,7 +70,7 @@ export async function runSearch({
           tools,
           store: false,
           reasoning: { effort: 'medium' },
-          max_output_tokens: 16_000,
+          max_output_tokens: MAX_OUTPUT,
           max_tool_calls: MAX_TOOL_CALLS,
         },
         { signal },
@@ -86,9 +87,10 @@ export async function runSearch({
         response = await stream.finalResponse()
         retries = 0
       } catch (error) {
-        // A dropped connection mid-stream, or strict tool arguments that do not parse (the SDK parses them),
-        // reject with a plain error: retry the turn. API errors are not retried here.
-        if (error instanceof OpenAI.APIError || retries++ >= 2) throw error
+        // A dropped connection mid-stream, strict tool arguments that do not parse (the SDK parses them), or a
+        // server error event inside the stream (an APIError without a status): retry the turn. The SDK already
+        // retried any error before the stream started, and a cancel must not be retried.
+        if ((error instanceof OpenAI.APIError && !midStream(error)) || retries++ >= 2) throw error
         onEvent({ type: 'log', text: t.agent.retrying, tone: 'warn' })
         turn--
         continue
@@ -103,17 +105,23 @@ export async function runSearch({
       if (refused(output)) return { ok: false as const, usage, message: t.agent.refused }
 
       const calls = output.filter(item => item.type === 'function_call')
+      const cut = response.status === 'incomplete'
+      if (cut && response.incomplete_details?.reason === 'content_filter')
+        return { ok: false as const, usage, message: t.agent.refused }
       if (calls.length === 0) {
         // Only the text after the last tool activity: earlier messages are the model's running notes.
         const lastTool = output.findLastIndex(item => item.type !== 'message' && item.type !== 'reasoning')
-        const summary = output
+        const parts = output
           .slice(lastTool + 1)
           .flatMap(item => (item.type === 'message' ? item.content : []))
-          .flatMap(c => (c.type === 'output_text' ? [c.text.trim()] : []))
-          .join('\n\n')
-        return { ok: true as const, usage, summary: finalSummary(summary) }
+          .flatMap(c => (c.type === 'output_text' ? [c] : []))
+        const summary = finalSummary(parts.map(c => c.text.trim()).join('\n\n'))
+        // Out of tokens while still reasoning: nothing to show, so it is a cut-off, not a finished search.
+        if (cut && !summary) return { ok: false as const, usage, message: t.agent.cutOff }
+        const sources = citedSources(parts.flatMap(c => c.annotations.filter(a => a.type === 'url_citation')))
+        return { ok: true as const, usage, summary, sources }
       }
-      if (response.status === 'incomplete') return { ok: false as const, usage, message: t.agent.cutOff }
+      if (cut) return { ok: false as const, usage, message: t.agent.cutOff }
 
       input.push(...asInput(output))
       for (const call of calls) {
@@ -137,6 +145,9 @@ export async function runSearch({
     recheck(run, onEvent)
   }
 }
+
+const midStream = (error: InstanceType<typeof OpenAI.APIError>) =>
+  error.status === undefined && !(error instanceof OpenAI.APIUserAbortError) && !(error instanceof OpenAI.APIConnectionError)
 
 function phaseOf(item: { type: string }): Phase | null {
   if (item.type === 'reasoning') return 'thinking'

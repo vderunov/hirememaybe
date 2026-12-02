@@ -32,9 +32,11 @@ export async function resolveCompanies(apiKey: string, model: string, names: str
         ...fallbackParams(model),
       })
 
+      // Stop reason first: a refusal or max_tokens can cut a tool call off mid-input.
+      if (response.stop_reason === 'refusal') return { ok: false as const, message: t.agent.resolveRefused }
+      if (response.stop_reason === 'max_tokens' || response.stop_reason === 'model_context_window_exceeded') break
       const call = response.content.find(b => b.type === 'tool_use' && b.name === REPORT_CAREERS.name)
       if (call?.type === 'tool_use') return { ok: true as const, resolved: toResolutions(names, call.input) }
-      if (response.stop_reason === 'refusal') return { ok: false as const, message: t.agent.resolveRefused }
       if (response.stop_reason !== 'pause_turn') break
       messages.push({ role: 'assistant', content: response.content })
     }

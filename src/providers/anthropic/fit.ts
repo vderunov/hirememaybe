@@ -68,6 +68,9 @@ export async function checkFit({
       fetched ||= message.content.some(b => b.type === 'web_fetch_tool_result' && b.content.type === 'web_fetch_result')
 
       if (message.stop_reason === 'refusal') return fail(t.fit.refused)
+      // Out of tokens: a report in this message may be cut off mid-input, so it is not used.
+      if (message.stop_reason === 'max_tokens' || message.stop_reason === 'model_context_window_exceeded')
+        return fail(t.fit.noAnswer)
       if (message.stop_reason === 'pause_turn') {
         messages.push({ role: 'assistant', content: message.content })
         continue

@@ -147,6 +147,9 @@ test('cancelling during the pause before a retry stops at once', async () => {
 test('refusal, no report, an empty report and endless pauses are reported', async () => {
   mockApi(json(message([text('no')], 'refusal')))
   expect(await check()).toEqual({ ok: false, message: uk.fit.refused })
+  // Out of tokens: the report may be cut off mid-input, so it is not used.
+  mockApi(reply([fetched(), report()], 'max_tokens'))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.noAnswer })
   mockApi(reply([fetched(), text('Готово.')], 'end_turn'))
   expect(await check()).toEqual({ ok: false, message: uk.fit.noAnswer })
   mockApi(reply([fetched(), report({ items: [] })]))

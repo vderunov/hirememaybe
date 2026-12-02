@@ -47,6 +47,14 @@ test('a 400 shows the API message; a body without one shows just the status', as
   expect(await checkKey('k', 'm')).toEqual({ ok: false, message: uk.errors.api(400) })
 })
 
+test('a 401 for an organization that blocks browser requests says so, not that the key is invalid', async () => {
+  mockApi(apiError(401, 'authentication_error', 'CORS requests are not allowed for this Organization because of its settings.'))
+  expect(await checkKey('sk-ant-x', 'claude-sonnet-5-5')).toEqual({
+    ok: false,
+    message: uk.errors.browserBlocked('Claude Console'),
+  })
+})
+
 test('describeError falls back for non-API errors', () => {
   expect(describeError(new Error('boom'))).toBe(uk.errors.unknown)
 })

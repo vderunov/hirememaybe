@@ -1,7 +1,7 @@
 import { PROFILE_SCHEMA, PROFILE_SYSTEM, type ProfileInput, profileAsk, profileFromText } from '../../agent/profile.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
-import { createClient, describeError, refused } from './client.ts'
+import { createClient, describeError, filtered, MAX_OUTPUT, refused } from './client.ts'
 
 export async function extractProfile(apiKey: string, model: string, input: ProfileInput, previous: Profile | null) {
   const document =
@@ -18,7 +18,7 @@ export async function extractProfile(apiKey: string, model: string, input: Profi
       model,
       store: false,
       reasoning: { effort: 'low' },
-      max_output_tokens: 8000,
+      max_output_tokens: MAX_OUTPUT,
       text: { format: { type: 'json_schema', name: 'profile', schema: PROFILE_SCHEMA, strict: true } },
       input: [
         { role: 'developer', content: PROFILE_SYSTEM },
@@ -26,7 +26,7 @@ export async function extractProfile(apiKey: string, model: string, input: Profi
       ],
     })
 
-    if (refused(response.output)) return { ok: false as const, message: t.profile.refused }
+    if (refused(response.output) || filtered(response)) return { ok: false as const, message: t.profile.refused }
     if (response.status === 'incomplete') return { ok: false as const, message: t.profile.tooLong }
     return profileFromText(response.output_text, input, previous)
   } catch (error) {

@@ -4,7 +4,7 @@ import type { Criteria } from '../../criteria.ts'
 import { uk } from '../../locales/uk.ts'
 import type { Sources } from '../../sources.ts'
 import { mockApi } from '../../test/api.ts'
-import { call, openaiError, openPage, reasoning, refusal, response, say, search, stream } from '../../test/openai.ts'
+import { call, openaiError, openPage, reasoning, refusal, response, say, search, stream, streamError } from '../../test/openai.ts'
 import { runSearch } from './search.ts'
 
 const criteria: Criteria = { modes: ['keywords'], keywords: ['React'], prompt: '', profile: null }
@@ -43,7 +43,7 @@ function run(model = 'gpt-6.2-sol', signal = new AbortController().signal) {
 describe('runSearch with OpenAI', () => {
   test('streams statelessly, with web search limited to the selected domains and a strict save_jobs', async () => {
     const { requests } = mockApi(done())
-    expect(await run().promise).toEqual({ ok: true, usage: expect.any(Object), summary: 'Готово.' })
+    expect(await run().promise).toEqual({ ok: true, usage: expect.any(Object), summary: 'Готово.', sources: [] })
 
     const body = requests[0].body as any
     expect(requests[0].url).toBe('https://api.openai.com/v1/responses')
@@ -52,7 +52,7 @@ describe('runSearch with OpenAI', () => {
       stream: true,
       store: false,
       reasoning: { effort: 'medium' },
-      max_output_tokens: 16_000,
+      max_output_tokens: 25_000,
       max_tool_calls: 14,
     })
     expect(body.tools[0]).toEqual({
@@ -194,6 +194,49 @@ describe('runSearch with OpenAI', () => {
     }
     mockApi(stream(response([say('Тепер DOU.'), search('react'), reasoning(), mixed])))
     expect(await run().promise).toMatchObject({ ok: true, summary: 'На DOU — 14 вакансій.' })
+  })
+
+  test('the summary keeps its url citations as sources', async () => {
+    const cited = {
+      ...say('Почни з NerdySoft.'),
+      content: [
+        {
+          type: 'output_text',
+          text: 'Почни з NerdySoft.',
+          annotations: [
+            { type: 'url_citation', url: 'https://djinni.co/jobs/1', title: 'Senior React', start_index: 0, end_index: 5 },
+            { type: 'file_citation', file_id: 'f', filename: 'x', index: 0 },
+          ],
+        },
+      ],
+    }
+    mockApi(stream(response([cited])))
+    expect(await run().promise).toMatchObject({
+      ok: true,
+      summary: 'Почни з NerdySoft.',
+      sources: [{ url: 'https://djinni.co/jobs/1', title: 'Senior React' }],
+    })
+  })
+
+  test('out of tokens: no text is a cut-off, partial text is the summary; the content filter is a refusal', async () => {
+    mockApi(stream(response([reasoning()], { status: 'incomplete' })))
+    expect(await run().promise).toMatchObject({ ok: false, message: uk.agent.cutOff })
+    mockApi(stream(response([say('Частковий підсумок')], { status: 'incomplete' })))
+    expect(await run().promise).toMatchObject({ ok: true, summary: 'Частковий підсумок' })
+    const filteredResponse = {
+      ...response([say('…')], { status: 'incomplete' }),
+      incomplete_details: { reason: 'content_filter' },
+    }
+    mockApi(stream(filteredResponse as never))
+    expect(await run().promise).toMatchObject({ ok: false, message: uk.agent.refused })
+  })
+
+  test('a server error event inside the stream retries the turn', async () => {
+    const { requests } = mockApi(streamError(), done())
+    const r = run()
+    expect(await r.promise).toMatchObject({ ok: true, summary: 'Готово.' })
+    expect(requests).toHaveLength(2)
+    expect(r.logs()).toEqual([uk.agent.retrying])
   })
 
   test('a refusal stops the search', async () => {

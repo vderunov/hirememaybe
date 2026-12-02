@@ -16,7 +16,12 @@ describe('checkKey', () => {
   test.each([
     [401, null, uk.errors.auth],
     [429, 'insufficient_quota', uk.errors.payment('OpenAI Platform')],
+    [429, 'credit_balance_exhausted', uk.errors.payment('OpenAI Platform')],
+    [429, 'organization_spend_limit_exceeded', uk.errors.limit('OpenAI Platform')],
+    [429, 'project_spend_limit_exceeded', uk.errors.limit('OpenAI Platform')],
+    [429, 'organization_usage_limit_exceeded', uk.errors.limit('OpenAI Platform')],
     [429, 'rate_limit_exceeded', uk.errors.rateLimit],
+    [429, null, uk.errors.rateLimit],
     [403, null, uk.errors.permission('OpenAI Platform')],
     [404, 'model_not_found', uk.errors.notFound],
     [500, null, uk.errors.overloaded('OpenAI')],
@@ -30,6 +35,11 @@ describe('checkKey', () => {
     mockApi(new TypeError('Failed to fetch'))
     expect(await checkKey('sk-x', 'gpt-6.2-sol')).toEqual({ ok: false, message: uk.errors.connection('api.openai.com') })
   }, 15_000)
+})
+
+test('a billing 429 is recognised by its type too', async () => {
+  mockApi(openaiError(429, 'some_new_code', 'error', 'insufficient_quota'))
+  expect(await checkKey('sk-x', 'gpt-6.2-sol')).toEqual({ ok: false, message: uk.errors.payment('OpenAI Platform') })
 })
 
 test('a 400 without a message shows just the status; non-API errors fall back', async () => {

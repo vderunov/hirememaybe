@@ -104,6 +104,29 @@ export const overLimit = (usage: Usage, saved: number, model: string) =>
   saved >= MAX_JOBS_PER_RUN ||
   estimateCost(usage, model) >= modelInfo(model).maxCost
 
+// A web page the agent's final words cite. The providers require showing these as links.
+export type Source = { url: string; title: string }
+
+const MAX_SOURCES = 8
+
+// Cited pages from the final text: http(s) only, no duplicates, a short title, at most a handful.
+export function citedSources(raw: { url?: unknown; title?: unknown }[]) {
+  const sources: Source[] = []
+  for (const { url, title } of raw) {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || sources.some(s => s.url === url)) continue
+    let host: string
+    try {
+      host = new URL(url).hostname
+    } catch {
+      continue
+    }
+    const name = typeof title === 'string' && title.trim() ? title.trim() : host
+    sources.push({ url, title: shorten(name, 90) })
+    if (sources.length === MAX_SOURCES) break
+  }
+  return sources
+}
+
 // The model's final words, shown as plain text under the results.
 export const finalSummary = (text: string) => shorten(plainText(text.trim()), MAX_SUMMARY)
 

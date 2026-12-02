@@ -50,6 +50,8 @@ test('refusal, a cut-off answer, unparsable output and API errors', async () => 
   expect(await extractProfile('k', 'm', input, null)).toEqual({ ok: false, message: uk.profile.refused })
   mockApi(reply(extracted, 'incomplete'))
   expect(await extractProfile('k', 'm', input, null)).toEqual({ ok: false, message: uk.profile.tooLong })
+  mockApi(json({ ...response([say('{')], { status: 'incomplete' }), incomplete_details: { reason: 'content_filter' } }))
+  expect(await extractProfile('k', 'm', input, null)).toEqual({ ok: false, message: uk.profile.refused })
   mockApi(json(response([say('not json')])))
   expect(await extractProfile('k', 'm', input, null)).toEqual({ ok: false, message: uk.profile.unparsable })
   mockApi(openaiError(401))

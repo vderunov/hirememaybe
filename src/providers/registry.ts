@@ -24,7 +24,7 @@ export const PROVIDERS = {
         short: 'Sonnet 5.5',
         note: 'recommended',
         input: 2,
-        cachedInput: 0.2,
+        cachedInput: 0.1, // 0.05x input on Sonnet/Opus 5.5
         output: 10,
         perSearch: '$0.05–0.40',
         perFit: '$0.02–0.08',
@@ -36,7 +36,7 @@ export const PROVIDERS = {
         short: 'Opus 5.5',
         note: 'precise',
         input: 4,
-        cachedInput: 0.4,
+        cachedInput: 0.2,
         output: 20,
         perSearch: '$0.10–0.80',
         perFit: '$0.05–0.20',

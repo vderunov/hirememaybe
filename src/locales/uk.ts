@@ -192,6 +192,7 @@ export const uk = {
     foundAfter: (n: number) => ` ${jobs(n)}`,
     tokens: 'токенів',
     agentSays: 'Агент: ',
+    sources: 'Джерела:',
     stop: 'Зупинити',
     working: 'агент працює…',
     announceDone: (n: number) => `Пошук завершено: знайдено ${n} ${jobs(n)}.`,
@@ -273,7 +274,10 @@ export const uk = {
 
   errors: {
     auth: 'Ключ недійсний. Перевір, чи скопійовано його повністю.',
+    browserBlocked: (console: string) =>
+      `Ключ правильний, але налаштування організації забороняють запити з браузера. Візьми ключ з іншої організації чи workspace у ${console}.`,
     payment: (console: string) => `На акаунті закінчились кошти. Поповни баланс у ${console}.`,
+    limit: (console: string) => `Досягнуто ліміт витрат. Підніми або зніми його у ${console}.`,
     permission: (console: string) => `Цей ключ не має доступу. Перевір налаштування у ${console}.`,
     notFound: 'Ця модель недоступна для твого ключа. Обери іншу.',
     rateLimit: 'Забагато запитів. Спробуй за хвилину.',

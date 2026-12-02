@@ -1,6 +1,17 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { searchSystem, userMessage } from '../../agent/prompt.ts'
-import { finalSummary, newRun, overLimit, type Page, recheck, SAVE_JOBS, type SearchEvent, saveJobs } from '../../agent/search.ts'
+import {
+  citedSources,
+  finalSummary,
+  newRun,
+  overLimit,
+  type Page,
+  PER_RUN,
+  recheck,
+  SAVE_JOBS,
+  type SearchEvent,
+  saveJobs,
+} from '../../agent/search.ts'
 import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
@@ -15,15 +26,18 @@ const saveJobsTool = {
   input_schema: SAVE_JOBS.schema,
 }
 
-// Claude's per-request tool limits are reset on every response; the agent should carry on, not stop.
-const SYSTEM = searchSystem([
+// max_uses counts per turn, and a request that sends back only tool results continues the turn. With the
+// _20260209 tools (Sonnet, Opus) Claude calls them from code execution, so the limit applies per request;
+// with Haiku's basic tools it would apply to the whole run. Only the former gets this note.
+const SYSTEM_SONNET = searchSystem([
   'Each of your responses can open only about 10 pages. If a fetch fails with max_uses_exceeded, call save_jobs with what you have so far (an empty list is fine): the limit resets on your next response, so you can go on with the remaining sources.',
 ])
+const SYSTEM_HAIKU = searchSystem()
 
 const MAX_TURNS = 20
 const TASK_BUDGET = 200_000
-// max_uses counts per API request, and every turn is a new request. So the per-run limits are enforced
-// in overLimit from usage.server_tool_use; tools stay identical across turns (editing them breaks the cache).
+// Per request with the _20260209 tools; per run with Haiku's. overLimit enforces the per-run limits from
+// usage.server_tool_use either way; tools stay identical across turns (editing them breaks the cache).
 const PER_REQUEST = { search: 4, fetch: 10 }
 
 export async function runSearch({
@@ -50,13 +64,13 @@ export async function runSearch({
     {
       type: haiku ? ('web_search_20250305' as const) : ('web_search_20260209' as const),
       name: 'web_search' as const,
-      max_uses: PER_REQUEST.search,
+      max_uses: haiku ? PER_RUN.search : PER_REQUEST.search,
       allowed_domains: domains,
     },
     {
       type: haiku ? ('web_fetch_20250910' as const) : ('web_fetch_20260209' as const),
       name: 'web_fetch' as const,
-      max_uses: PER_REQUEST.fetch,
+      max_uses: haiku ? PER_RUN.fetch : PER_REQUEST.fetch,
       allowed_domains: domains,
       max_content_tokens: 20_000,
     },
@@ -76,8 +90,9 @@ export async function runSearch({
       const stream = client.beta.messages.stream(
         {
           model,
-          max_tokens: 16_000,
-          system: SYSTEM,
+          // Thinking counts toward max_tokens; 64k is the documented start for long agentic streamed turns.
+          max_tokens: 64_000,
+          system: haiku ? SYSTEM_HAIKU : SYSTEM_SONNET,
           tools,
           messages,
           // Each turn resends the fetched pages; caching makes those re-reads cost a tenth.
@@ -102,8 +117,9 @@ export async function runSearch({
         message = await stream.finalMessage()
         retries = 0
       } catch (error) {
-        // With eager input streaming an unparseable tool input or a dropped connection rejects here; retry the turn.
-        if (error instanceof Anthropic.APIError || retries++ >= 2) throw error
+        // With eager input streaming an unparseable tool input or a dropped connection rejects here, and an
+        // overloaded or api error event inside the stream arrives as an APIError the SDK does not retry: retry the turn.
+        if ((error instanceof Anthropic.APIError && !midStream(error)) || retries++ >= 2) throw error
         onEvent({ type: 'log', text: t.agent.retrying, tone: 'warn' })
         turn--
         continue
@@ -120,18 +136,19 @@ export async function runSearch({
       }
 
       const calls = message.content.filter(b => b.type === 'tool_use')
+      const cut = message.stop_reason === 'max_tokens' || message.stop_reason === 'model_context_window_exceeded'
       if (calls.length === 0) {
         // Only the text after the last tool activity: earlier text blocks are the model's running notes
         // between tool calls ("Now SoftServe via search."), not the summary.
         const lastTool = message.content.findLastIndex(b => b.type !== 'text')
-        const summary = message.content
-          .slice(lastTool + 1)
-          .filter(b => b.type === 'text')
-          .map(b => b.text.trim())
-          .join('\n\n')
-        return { ok: true as const, usage, summary: finalSummary(summary) }
+        const blocks = message.content.slice(lastTool + 1).filter(b => b.type === 'text')
+        const summary = finalSummary(blocks.map(b => b.text.trim()).join('\n\n'))
+        // Out of tokens while still thinking: nothing to show, so it is a cut-off, not a finished search.
+        if (cut && !summary) return { ok: false as const, usage, message: t.agent.cutOff }
+        const sources = citedSources(blocks.flatMap(b => (b.citations ?? []) as { url?: unknown; title?: unknown }[]))
+        return { ok: true as const, usage, summary, sources }
       }
-      if (message.stop_reason === 'max_tokens') return { ok: false as const, usage, message: t.agent.cutOff }
+      if (cut) return { ok: false as const, usage, message: t.agent.cutOff }
 
       messages.push({ role: 'assistant', content: message.content })
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = calls.map(call => {
@@ -150,6 +167,10 @@ export async function runSearch({
     recheck(run, onEvent)
   }
 }
+
+// An error event inside a stream: its status is the stream's 200 or missing (Anthropic's "Handle an error in a stream").
+const midStream = (error: InstanceType<typeof Anthropic.APIError>) =>
+  (error.status === undefined || error.status === 200) && (error.type === 'overloaded_error' || error.type === 'api_error')
 
 export function phaseOf(block: { type: string; name?: string }) {
   if (block.type === 'thinking' || block.type === 'redacted_thinking') return 'thinking'
