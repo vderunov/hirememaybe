@@ -362,21 +362,16 @@
   flex-wrap: wrap;
 }
 
+/* Below the two-column layout the run panel would end up after the whole form: it becomes
+   a compact bar pinned to the bottom of the form instead, bleeding to the edges of .wrap. */
 @media (max-width: 920px) {
-  .panel {
-    position: static;
-  }
-}
-
-/* mobile: the run panel becomes a compact bar pinned to the bottom of the form */
-@media (max-width: 640px) {
   .panel {
     position: sticky;
     top: auto;
     bottom: 0;
     z-index: 5;
-    margin: 0 -16px;
-    padding: 12px 16px;
+    margin: 0 -24px;
+    padding: 12px 24px;
     border-radius: 18px 18px 0 0;
     border-bottom: 0;
     background: rgb(20 17 29 / 0.94);
@@ -388,12 +383,9 @@
     }
   }
 
-  .warn {
-    margin: 0 0 8px;
-  }
-
   /* Compact: the bar stays pinned over the form, so every pixel of it covers a field. */
   .warn {
+    margin: 0 0 8px;
     font-size: 12px;
   }
 
@@ -405,6 +397,13 @@
   .cost {
     margin-top: 4px;
     font-size: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .panel {
+    margin: 0 -16px;
+    padding: 12px 16px;
   }
 
   .results {
