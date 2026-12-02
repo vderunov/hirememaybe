@@ -381,6 +381,10 @@ export function App() {
           <span>{t.app.footer}</span> ·{' '}
           <a href={REPO} target="_blank" rel="noopener noreferrer">
             GitHub
+          </a>{' '}
+          ·{' '}
+          <a href={`${REPO}/commit/${__COMMIT__}`} target="_blank" rel="noopener noreferrer">
+            {__COMMIT__}
           </a>
         </div>
       </footer>

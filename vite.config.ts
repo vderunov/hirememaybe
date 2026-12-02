@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -26,8 +27,21 @@ const cspPlugin = (): Plugin => ({
   ],
 })
 
+// Short commit sha in the footer shows which build is live.
+const commit = (() => {
+  if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
+  } catch {
+    return 'dev'
+  }
+})()
+
 export default defineConfig({
   base: './',
+  define: { __COMMIT__: JSON.stringify(commit) },
   plugins: [react(), cspPlugin()],
   test: {
     environment: 'jsdom',
