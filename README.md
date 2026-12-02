@@ -1,4 +1,4 @@
-# scoutly
+# hire me, maybe
 
 An open-source AI agent that looks for IT jobs on Djinni, DOU and company career sites. Give it keywords, a resume, your LinkedIn profile or a plain request, and it collects matching jobs into a tracker.
 

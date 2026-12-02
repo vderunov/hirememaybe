@@ -63,7 +63,7 @@ export function TrackerView({
   const due = backupDue(tracker, backup)
   // Only a JSON file can be imported back, so only it counts as a backup; CSV is for spreadsheets.
   const backUp = () => {
-    download(`scoutly-${stamp}.json`, exportJson(tracker), 'application/json')
+    download(`hirememaybe-${stamp}.json`, exportJson(tracker), 'application/json')
     onBackup(markExported())
   }
 
@@ -154,7 +154,7 @@ export function TrackerView({
           type="button"
           className="ghost"
           disabled={!all.length}
-          onClick={() => download(`scoutly-${stamp}.csv`, exportCsv(tracker), 'text/csv;charset=utf-8')}
+          onClick={() => download(`hirememaybe-${stamp}.csv`, exportCsv(tracker), 'text/csv;charset=utf-8')}
         >
           {t.tracker.exportCsv}
         </button>

@@ -71,7 +71,7 @@ export function App() {
   const resultsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    document.title = view === 'tracker' ? `${t.app.tabTracker} · scoutly` : 'scoutly'
+    document.title = view === 'tracker' ? `${t.app.tabTracker} · hire me, maybe` : 'hire me, maybe'
   }, [view])
 
   const startSearch = useCallback(async () => {
@@ -253,7 +253,7 @@ export function App() {
       <header className={css.top}>
         <div className={`wrap ${css.bar}`}>
           <div className={css.logo}>
-            scout<b>ly</b>
+            hire me, <b>maybe</b>
           </div>
           <nav className={css.tabs}>
             <button type="button" aria-current={view === 'search' ? 'page' : undefined} onClick={() => setView('search')}>

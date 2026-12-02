@@ -77,7 +77,7 @@ export function remove(tracker: Tracker, url: string) {
 }
 
 export const exportJson = (tracker: Tracker) =>
-  JSON.stringify({ app: 'scoutly', version: 1, jobs: Object.values(tracker) }, null, 2)
+  JSON.stringify({ app: 'hire me, maybe', version: 1, jobs: Object.values(tracker) }, null, 2)
 
 const date = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null)
 
