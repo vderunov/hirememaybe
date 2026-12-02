@@ -199,7 +199,7 @@ export function App() {
         r =>
           r &&
           (result.ok
-            ? { ...r, status: 'done', stopped, summary: result.summary, sources: result.sources }
+            ? { ...r, status: 'done', stopped, early: result.early, summary: result.summary, sources: result.sources }
             : { ...r, status: 'error', message: result.message }),
       )
     } catch {

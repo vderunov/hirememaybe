@@ -264,8 +264,15 @@ export const en: Messages = {
     cutOff: 'The model’s answer was cut off. Try a narrower search.',
     saved: (n: number, unverified = 0) => `✓ Saved ${n} ${jobs(n)}${unverified ? ` (unverified: ${unverified})` : ''}`,
     rechecked: (n: number) => `✓ Verified ${n} more ${jobs(n)}`,
-    turnLimit: 'Step limit reached. Here is what the agent found.',
-    limitReached: 'Page or cost limit reached. Here is what the agent found.',
+    limits: {
+      pages: 'page limit reached',
+      searches: 'web search limit reached',
+      jobs: 'job limit for one search reached',
+      cost: 'cost ceiling reached',
+      turns: 'step limit reached',
+    },
+    stoppedEarly: (limit, n) =>
+      `The search stopped early: ${limit}. Saved ${n} ${jobs(n)}. Narrow your criteria or run the search again.`,
     stopped: 'Search stopped.',
     searching: q => `→ searching: ${q}`,
     opening: url => `→ opening ${url}`,

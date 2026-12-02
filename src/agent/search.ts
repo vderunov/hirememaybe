@@ -99,11 +99,17 @@ const MAX_SUMMARY = 600
 const FRESH_MS = 3 * 24 * 60 * 60 * 1000
 
 // A prompt-injected page can try to keep the agent busy: stop on pages, searches, jobs or money.
-export const overLimit = (usage: Usage, saved: number, model: string) =>
-  usage.webFetches >= PER_RUN.fetch ||
-  usage.webSearches >= PER_RUN.search ||
-  saved >= MAX_JOBS_PER_RUN ||
-  estimateCost(usage, model) >= modelInfo(model).maxCost
+// Returns the limit the run has reached, so the user is told why it stopped early.
+export const limitHit = (usage: Usage, saved: number, model: string) =>
+  usage.webFetches >= PER_RUN.fetch
+    ? 'pages'
+    : usage.webSearches >= PER_RUN.search
+      ? 'searches'
+      : saved >= MAX_JOBS_PER_RUN
+        ? 'jobs'
+        : estimateCost(usage, model) >= modelInfo(model).maxCost
+          ? 'cost'
+          : null
 
 // A web page the agent's final words cite. The providers require showing these as links.
 export type Source = { url: string; title: string }

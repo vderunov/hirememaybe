@@ -24,6 +24,8 @@ export type RunState = {
   progress?: { phase: Phase; step: number }
   // Ended by the user's stop, not by the agent.
   stopped?: boolean
+  // Ended by a per-run limit: the summary says which one and how many jobs were saved.
+  early?: boolean
   summary?: string
   sources?: Source[]
   message?: string
@@ -53,8 +55,8 @@ export const Results = memo(function Results({
   )
   const seen = useMemo(() => new Set(run.seen), [run.seen])
   const cost = estimateCost(run.usage, run.model)
-  // A search the user stopped did not finish looking, so it gets no "nothing found" advice.
-  const nothing = jobs.length === 0 && run.status === 'done' && !run.stopped
+  // A search the user stopped, or one a limit ended early, did not finish looking: no "nothing found" advice.
+  const nothing = jobs.length === 0 && run.status === 'done' && !run.stopped && !run.early
   // Skipped jobs are not in the list, so say they exist: "nothing found" alone would read as a failed search.
   const note = nothing
     ? run.skipped === undefined

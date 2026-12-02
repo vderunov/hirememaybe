@@ -273,8 +273,16 @@ export const uk = {
     cutOff: 'Відповідь моделі обірвалась. Спробуй вужчий пошук.',
     saved: (n: number, unverified = 0) => `✓ Збережено ${n} ${jobs(n)}${unverified ? ` (не перевірено: ${unverified})` : ''}`,
     rechecked: (n: number) => `✓ Перевірено ще ${n} ${jobs(n)}`,
-    turnLimit: 'Ліміт кроків. Ось що агент встиг знайти.',
-    limitReached: 'Ліміт сторінок чи вартості. Ось що агент встиг знайти.',
+    // Why a run ended before the agent finished: the per-run limit it reached.
+    limits: {
+      pages: 'вичерпано ліміт сторінок',
+      searches: 'вичерпано ліміт веб-пошуків',
+      jobs: 'досягнуто ліміту вакансій за один пошук',
+      cost: 'досягнуто межі вартості',
+      turns: 'вичерпано ліміт кроків',
+    },
+    stoppedEarly: (limit: string, n: number) =>
+      `Пошук зупинився раніше: ${limit}. Збережено ${n} ${jobs(n)}. Звузь критерії або запусти пошук ще раз.`,
     stopped: 'Пошук зупинено.',
     searching: (q: string) => `→ шукаю: ${q}`,
     opening: (url: string) => `→ відкриваю ${url}`,

@@ -20,7 +20,10 @@ export type Provider = {
     known: string[]
     signal: AbortSignal
     onEvent: (event: SearchEvent) => void
-  }): Promise<{ ok: true; usage: Usage; summary: string; sources?: Source[]; stopped?: boolean } | (Fail & { usage: Usage })>
+  }): Promise<
+    | { ok: true; usage: Usage; summary: string; sources?: Source[]; stopped?: boolean; early?: boolean }
+    | (Fail & { usage: Usage })
+  >
   extractProfile(
     apiKey: string,
     model: string,

@@ -359,7 +359,7 @@ describe('runSearch with OpenAI', () => {
 
   test('stops after 20 turns', async () => {
     const { requests } = mockApi(() => save([]))
-    expect(await run().promise).toMatchObject({ ok: true, summary: uk.agent.turnLimit })
+    expect(await run().promise).toMatchObject({ ok: true, early: true, summary: uk.agent.stoppedEarly(uk.agent.limits.turns, 0) })
     expect(requests).toHaveLength(20)
   })
 
@@ -376,7 +376,7 @@ describe('runSearch with OpenAI', () => {
   test('stops when the run has used up its searches', async () => {
     const searches = Array.from({ length: 10 }, (_, i) => search(`q${i}`))
     const { requests } = mockApi(save([], 'call_1', searches))
-    expect(await run().promise).toMatchObject({ ok: true, summary: uk.agent.limitReached })
+    expect(await run().promise).toMatchObject({ ok: true, summary: uk.agent.stoppedEarly(uk.agent.limits.searches, 0) })
     expect(requests).toHaveLength(1)
   })
 
@@ -401,8 +401,19 @@ describe('runSearch limits with OpenAI', () => {
   test('stops once the run has opened 30 pages', async () => {
     const pages = Array.from({ length: 30 }, (_, i) => openPage(`https://jobs.dou.ua/v/${i}`))
     const { requests } = mockApi(save([], 'call_1', pages), done())
-    expect(await run().promise).toMatchObject({ ok: true, summary: uk.agent.limitReached })
+    expect(await run().promise).toMatchObject({ ok: true, early: true, summary: uk.agent.stoppedEarly(uk.agent.limits.pages, 0) })
     expect(requests).toHaveLength(1)
+  })
+
+  test('near the limits a request may make only as many tool calls as the run has left', async () => {
+    const used = [
+      ...Array.from({ length: 8 }, (_, i) => search(`q${i}`)),
+      ...Array.from({ length: 25 }, (_, i) => openPage(`https://jobs.dou.ua/v/${i}`)),
+    ]
+    const { requests } = mockApi(save([], 'call_1', used), done())
+    await run().promise
+    // 2 searches and 5 pages are left.
+    expect(requests.map(r => (r.body as any).max_tool_calls)).toEqual([14, 7])
   })
 
   test('keeps going under the page limit', async () => {
@@ -417,7 +428,7 @@ describe('runSearch limits with OpenAI', () => {
     const costly = (output_tokens: number) =>
       stream(response([call('save_jobs', { jobs: [] })], { usage: { input_tokens: 0, output_tokens } }))
     const at = mockApi(costly(160_000), done())
-    expect(await run().promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(await run().promise).toMatchObject({ summary: uk.agent.stoppedEarly(uk.agent.limits.cost, 0) })
     expect(at.requests).toHaveLength(1)
 
     const under = mockApi(costly(159_999), done())
@@ -434,7 +445,7 @@ describe('runSearch limits with OpenAI', () => {
       ),
     )
     const r = run()
-    expect(await r.promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(await r.promise).toMatchObject({ summary: uk.agent.stoppedEarly(uk.agent.limits.jobs, 150) })
     expect(requests).toHaveLength(6)
     expect(r.events.flatMap(e => (e.type === 'jobs' ? e.jobs : []))).toHaveLength(150)
     expect(r.logs().at(-1)).toBe(uk.agent.saved(5, 5))

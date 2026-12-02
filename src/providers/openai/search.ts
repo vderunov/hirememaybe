@@ -3,9 +3,10 @@ import { searchSystem, userMessage } from '../../agent/prompt.ts'
 import {
   citedSources,
   finalSummary,
+  limitHit,
   newRun,
-  overLimit,
   type Page,
+  PER_RUN,
   type Phase,
   recheck,
   SAVE_JOBS,
@@ -62,7 +63,9 @@ export async function runSearch({
 
   try {
     for (let turn = 0; turn < MAX_TURNS; turn++) {
-      if (overLimit(usage, run.seen.size, model)) return { ok: true as const, usage, summary: t.agent.limitReached }
+      const limit = limitHit(usage, run.saved.length, model)
+      if (limit)
+        return { ok: true as const, usage, summary: t.agent.stoppedEarly(t.agent.limits[limit], run.saved.length), early: true }
       // Nothing is stored on OpenAI's side: each turn resends the whole conversation, reasoning included.
       const stream = client.responses.stream(
         {
@@ -72,10 +75,13 @@ export async function runSearch({
           store: false,
           reasoning: { effort: 'medium' },
           max_output_tokens: MAX_OUTPUT,
-          // Per request. The per-run limits are enforced in overLimit from the calls counted in each response,
-          // between requests: the last one can pass a limit by up to 13 calls. max_tool_calls covers searches and
-          // opened pages together, so it cannot hold either one to what is left of its own limit.
-          max_tool_calls: 14,
+          // Per request. It caps calls to built-in tools only, all of them together (OpenAI's API reference): here
+          // web_search, which both searches and opens pages. save_jobs is a function tool, so it is not counted;
+          // saveJobs holds its own limits. One number cannot hold searches or pages to what is left of their own
+          // limit, so it is cut to what is left of both: the last request can pass one limit by at most what is
+          // left of the other. The per-run limits themselves are enforced in limitHit, between requests, from the
+          // calls counted in each response.
+          max_tool_calls: Math.min(14, PER_RUN.search - usage.webSearches + PER_RUN.fetch - usage.webFetches),
         },
         { signal },
       )
@@ -160,7 +166,7 @@ export async function runSearch({
         })
       }
     }
-    return { ok: true as const, usage, summary: t.agent.turnLimit }
+    return { ok: true as const, usage, summary: t.agent.stoppedEarly(t.agent.limits.turns, run.saved.length), early: true }
   } catch (error) {
     if (error instanceof OpenAI.APIUserAbortError || signal.aborted)
       return { ok: true as const, usage, summary: t.agent.stopped, stopped: true }

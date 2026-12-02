@@ -126,6 +126,12 @@ test('plural-aware strings pick the right Ukrainian form', () => {
   expect(uk.agent.saved(2, 1)).toBe('✓ Збережено 2 вакансії (не перевірено: 1)')
   expect(en.agent.saved(2, 1)).toBe('✓ Saved 2 jobs (unverified: 1)')
   expect(en.agent.saved(1)).toBe('✓ Saved 1 job')
+  expect(uk.agent.stoppedEarly(uk.agent.limits.pages, 3)).toBe(
+    'Пошук зупинився раніше: вичерпано ліміт сторінок. Збережено 3 вакансії. Звузь критерії або запусти пошук ще раз.',
+  )
+  expect(en.agent.stoppedEarly(en.agent.limits.cost, 1)).toBe(
+    'The search stopped early: cost ceiling reached. Saved 1 job. Narrow your criteria or run the search again.',
+  )
   expect(uk.tracker.imported(1, 0, 0)).toBe('Імпортовано: нових 1, оновлено 0.')
   expect(uk.tracker.imported(1, 0, 2)).toBe('Імпортовано: нових 1, оновлено 0, пропущено некоректних 2.')
 })

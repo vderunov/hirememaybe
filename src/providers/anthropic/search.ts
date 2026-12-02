@@ -3,8 +3,8 @@ import { searchSystem, userMessage } from '../../agent/prompt.ts'
 import {
   citedSources,
   finalSummary,
+  limitHit,
   newRun,
-  overLimit,
   type Page,
   PER_RUN,
   recheck,
@@ -38,7 +38,7 @@ const SYSTEM_HAIKU = searchSystem()
 const MAX_TURNS = 20
 // max_uses counts per turn, and a request that sends back only tool results continues the turn: with the
 // _20260209 tools Claude calls them from code execution, so the limit applies per request; with Haiku's basic
-// tools, per run. max_uses is not cut to what is left of the run (editing tools breaks the cache): overLimit
+// tools, per run. max_uses is not cut to what is left of the run (editing tools breaks the cache): limitHit
 // checks between requests, so the last Sonnet/Opus request can pass the run's limit by up to 9 fetches and
 // 3 searches. The cost ceiling still holds.
 const PER_REQUEST = { search: 4, fetch: 10 }
@@ -96,7 +96,9 @@ export async function runSearch({
 
   try {
     for (let turn = 0; turn < MAX_TURNS; turn++) {
-      if (overLimit(usage, run.seen.size, model)) return { ok: true as const, usage, summary: t.agent.limitReached }
+      const limit = limitHit(usage, run.saved.length, model)
+      if (limit)
+        return { ok: true as const, usage, summary: t.agent.stoppedEarly(t.agent.limits[limit], run.saved.length), early: true }
       const stream = client.beta.messages.stream(
         {
           model,
@@ -176,7 +178,7 @@ export async function runSearch({
       })
       messages.push({ role: 'user', content: results })
     }
-    return { ok: true as const, usage, summary: t.agent.turnLimit }
+    return { ok: true as const, usage, summary: t.agent.stoppedEarly(t.agent.limits.turns, run.saved.length), early: true }
   } catch (error) {
     if (error instanceof Anthropic.APIUserAbortError || signal.aborted)
       return { ok: true as const, usage, summary: t.agent.stopped, stopped: true }

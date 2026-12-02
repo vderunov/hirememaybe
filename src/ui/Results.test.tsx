@@ -342,6 +342,14 @@ test('skipped tracked jobs: "no new jobs" with their count instead of "nothing f
   expect(screen.queryByText(uk.results.noNew(0))).toBeNull()
 })
 
+test('a search a limit ended early with no jobs gets no "nothing found" advice', () => {
+  const summary = uk.agent.stoppedEarly(uk.agent.limits.pages, 0)
+  setup(run({ early: true, summary, skipped: 0 }))
+  expect(screen.getByText(summary)).toBeTruthy()
+  expect(screen.queryByText(uk.results.empty)).toBeNull()
+  expect(screen.queryByText(uk.results.noNew(0))).toBeNull()
+})
+
 test('a stopped search with no jobs gets no "nothing found" advice', () => {
   setup(run({ stopped: true, summary: uk.agent.stopped }))
   expect(screen.getByText(uk.agent.stopped)).toBeTruthy()

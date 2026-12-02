@@ -344,7 +344,7 @@ describe('runSearch', () => {
 
   test('stops after 20 turns', async () => {
     const { requests } = mockApi(sse(message([serverToolUse('web_search', { query: 'q' })], 'pause_turn')))
-    expect(await run().promise).toMatchObject({ ok: true, summary: uk.agent.turnLimit })
+    expect(await run().promise).toMatchObject({ ok: true, early: true, summary: uk.agent.stoppedEarly(uk.agent.limits.turns, 0) })
     expect(requests).toHaveLength(20)
   })
 })
@@ -354,14 +354,14 @@ describe('runSearch limits', () => {
     sse(message([toolUse('save_jobs', { jobs: [] })], 'tool_use', usage))
 
   test.each([
-    ['page fetches', { server_tool_use: { web_search_requests: 0, web_fetch_requests: 30 } }],
-    ['web searches', { server_tool_use: { web_search_requests: 10, web_fetch_requests: 0 } }],
+    ['pages', { server_tool_use: { web_search_requests: 0, web_fetch_requests: 30 } }],
+    ['searches', { server_tool_use: { web_search_requests: 10, web_fetch_requests: 0 } }],
     ['cost', { output_tokens: 200_000 }], // ≈ $2 on Sonnet 5.5, above its $1.60 ceiling
-  ])('stops before the next turn once %s reach the per-run limit', async (_, usage) => {
+  ] as const)('stops before the next turn once %s reach the per-run limit, and names that limit', async (limit, usage) => {
     const { requests } = mockApi(savedTurn(usage), done())
     const r = await run().promise
     expect(requests).toHaveLength(1)
-    expect(r).toMatchObject({ ok: true, summary: uk.agent.limitReached })
+    expect(r).toMatchObject({ ok: true, early: true, summary: uk.agent.stoppedEarly(uk.agent.limits[limit], 0) })
   })
 
   test('keeps going while under every limit', async () => {
@@ -382,7 +382,7 @@ describe('runSearch limits', () => {
   test('stops at the cost ceiling exactly, not a cent under it', async () => {
     // Sonnet 5.5: $10 per 1M output tokens and a $1.60 ceiling.
     const at = mockApi(savedTurn({ input_tokens: 0, output_tokens: 160_000 }), done())
-    expect(await run().promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(await run().promise).toMatchObject({ summary: uk.agent.stoppedEarly(uk.agent.limits.cost, 0) })
     expect(at.requests).toHaveLength(1)
 
     const under = mockApi(savedTurn({ input_tokens: 0, output_tokens: 159_999 }), done())
@@ -394,7 +394,7 @@ describe('runSearch limits', () => {
     let n = 0
     const { requests } = mockApi(() => save(Array.from({ length: 29 }, () => vacancy(`https://jobs.dou.ua/v/${n++}`))))
     const r = run()
-    expect(await r.promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(await r.promise).toMatchObject({ summary: uk.agent.stoppedEarly(uk.agent.limits.jobs, 150) })
     expect(requests).toHaveLength(6)
     expect(r.events.flatMap(e => (e.type === 'jobs' ? e.jobs : []))).toHaveLength(150)
     expect(r.logs().at(-1)).toBe(uk.agent.saved(5, 5))
@@ -405,14 +405,14 @@ describe('runSearch limits', () => {
     const batch = () => save(Array.from({ length: 30 }, () => vacancy(`https://jobs.dou.ua/v/${n++}`)))
     const { requests } = mockApi(() => batch())
     const r = run()
-    expect(await r.promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(await r.promise).toMatchObject({ summary: uk.agent.stoppedEarly(uk.agent.limits.jobs, 150) })
     expect(requests).toHaveLength(5)
     expect(r.events.flatMap(e => (e.type === 'jobs' ? e.jobs : []))).toHaveLength(150)
   })
 
   test('an unknown model falls back to the default cost ceiling', async () => {
     const { requests } = mockApi(savedTurn({ output_tokens: 200_000 }), done())
-    expect(await run('mystery-model').promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(await run('mystery-model').promise).toMatchObject({ summary: uk.agent.stoppedEarly(uk.agent.limits.cost, 0) })
     expect(requests).toHaveLength(1)
   })
 
