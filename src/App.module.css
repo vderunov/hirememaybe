@@ -81,6 +81,8 @@
   }
 
   & h1 em {
+    display: block;
+    width: fit-content;
     font-style: italic;
     background: var(--sun);
     background-clip: text;

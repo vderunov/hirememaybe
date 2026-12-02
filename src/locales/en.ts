@@ -167,7 +167,7 @@ export const en: Messages = {
     needKey: 'Add an API key',
     needSource: 'Pick at least one source',
     needCriteria: 'Describe what to look for',
-    start: 'Find me a job →',
+    start: 'Run the agent →',
     stop: 'Stop search',
     cost: range => `Roughly ${range} from your key`,
   },

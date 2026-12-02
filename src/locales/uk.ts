@@ -170,7 +170,7 @@ export const uk = {
     needKey: 'Додай API-ключ',
     needSource: 'Обери хоча б одне джерело',
     needCriteria: 'Опиши, що шукаємо',
-    start: 'Знайти мені роботу →',
+    start: 'Запустити агента →',
     stop: 'Зупинити пошук',
     cost: (range: string) => `Орієнтовно ${range} з твого ключа`,
   },
