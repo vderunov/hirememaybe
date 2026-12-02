@@ -252,6 +252,7 @@ export const en: Messages = {
     checked: date => `Compared ${date}`,
     open: 'Open job ↗',
     unreachable: 'The job page didn’t open, it may be closed. Try again later.',
+    toolFailed: 'The agent made a mistake opening the job page. The job may still be open. Try again.',
     refused: 'The model wouldn’t compare this job.',
     noAnswer: 'The agent returned no comparison. Try again.',
     empty: 'The page has no requirements to compare.',

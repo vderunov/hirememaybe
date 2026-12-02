@@ -20,7 +20,7 @@ const profile: Profile = {
 
 const job = { url: 'https://jobs.dou.ua/companies/acme/vacancies/1', host: 'jobs.dou.ua', title: 'Senior React', company: 'Acme' }
 
-const fetched = (ok = true, url = job.url) => ({
+const fetched = (ok = true, url = job.url, error = 'url_not_accessible') => ({
   type: 'web_fetch_tool_result',
   tool_use_id: 'srvtoolu_web_fetch',
   content: ok
@@ -30,7 +30,7 @@ const fetched = (ok = true, url = job.url) => ({
         retrieved_at: '2026-12-01T10:00:00Z',
         content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'React, GraphQL' } },
       }
-    : { type: 'web_fetch_tool_error', error_code: 'url_not_accessible' },
+    : { type: 'web_fetch_tool_result_error', error_code: error },
 })
 
 const report = (input: Record<string, unknown> = {}) =>
@@ -61,7 +61,7 @@ test('reads the vacancy and returns a checked comparison stamped with the profil
 
   const { body, headers } = requests[0]
   const tools = body.tools as Record<string, unknown>[]
-  expect(tools[0]).toMatchObject({ type: 'web_fetch_20260209', allowed_domains: ['jobs.dou.ua'], max_uses: 2 })
+  expect(tools[0]).toMatchObject({ type: 'web_fetch_20250910', allowed_domains: ['jobs.dou.ua'], max_uses: 2 })
   expect(tools[1]).toMatchObject({ name: 'report_fit', strict: true })
   expect(body.output_config).toEqual({ effort: 'low' })
   expect(body.fallbacks).toBe('default')
@@ -94,11 +94,39 @@ test('continues after pause_turn', async () => {
   expect((requests[1].body.messages as { role: string }[]).map(m => m.role)).toEqual(['user', 'assistant'])
 })
 
-test('Haiku gets the older fetch tool and no server-side fallback', async () => {
-  const { requests } = mockApi(reply([fetched(), report()]))
-  await check('claude-haiku-5-5')
-  expect((requests[0].body.tools as { type: string }[])[0].type).toBe('web_fetch_20250910')
-  expect(requests[0].body.fallbacks).toBeUndefined()
+test('every model gets the same fetch tool; only Haiku goes without server-side fallback', async () => {
+  for (const model of ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']) {
+    const { requests } = mockApi(reply([fetched(), report()]))
+    expect((await check(model)).ok).toBe(true)
+    const tools = requests[0].body.tools as Record<string, unknown>[]
+    expect(tools[0]).toEqual({
+      type: 'web_fetch_20250910',
+      name: 'web_fetch',
+      max_uses: 2,
+      allowed_domains: ['jobs.dou.ua'],
+      max_content_tokens: 12_000,
+    })
+    expect(requests[0].body.fallbacks).toBe(model === 'claude-haiku-5-5' ? undefined : 'default')
+  }
+})
+
+test('a malformed fetch call is a tool error, not a closed vacancy', async () => {
+  const bad = () => reply([fetched(false, job.url, 'invalid_tool_input'), report({ found: false, items: [] })])
+  const { requests } = mockApi(bad(), bad())
+  expect(await check()).toEqual({ ok: false, message: uk.fit.toolFailed })
+  expect(requests).toHaveLength(2)
+
+  // Without a report it is still a tool error.
+  mockApi(reply([fetched(false, job.url, 'invalid_tool_input'), text('…')], 'end_turn'))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.toolFailed })
+
+  // A retry that loads the page wins over the earlier bad call.
+  mockApi(bad(), reply([fetched(), report()]))
+  expect((await check()).ok).toBe(true)
+
+  // Other fetch errors still mean the page did not open.
+  mockApi(reply([fetched(false, job.url, 'url_not_accessible'), report()]))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
 })
 
 test('a page that did not load is asked for once more; a second failure gives no comparison', async () => {

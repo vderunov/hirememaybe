@@ -4,7 +4,7 @@ import type { Job } from '../../agent/search.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage, estimateCost } from '../../lib/cost.ts'
-import { addUsage, createClient, describeError, fallbackParams, isHaiku, spend } from './client.ts'
+import { addUsage, createClient, describeError, fallbackParams, spend } from './client.ts'
 
 const reportTool = {
   name: REPORT_FIT.name,
@@ -33,10 +33,11 @@ export async function checkFit({
   retryDelay?: number // ms; tests pass 0
 }) {
   const client = createClient(apiKey)
-  const haiku = isHaiku(model)
+  // The same fetch tool on every model. The newer version filters pages in code execution, and there
+  // Sonnet and Opus wrap the URL in an extra object, so every fetch fails as invalid_tool_input.
   const tools = [
     {
-      type: haiku ? ('web_fetch_20250910' as const) : ('web_fetch_20260209' as const),
+      type: 'web_fetch_20250910' as const,
       name: 'web_fetch' as const,
       max_uses: 2,
       allowed_domains: [job.host],
@@ -47,6 +48,8 @@ export async function checkFit({
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: fitRequest(job, profile) }]
   let usage = emptyUsage()
   let fetched = false
+  // A malformed fetch call says nothing about the vacancy, so it must not read as "may be closed".
+  let badCall = false
   let retried = false
   const fail = (message: string) => ({ ok: false as const, message })
 
@@ -68,6 +71,9 @@ export async function checkFit({
       spend(model, message.usage)
       fetched ||= message.content.some(
         b => b.type === 'web_fetch_tool_result' && b.content.type === 'web_fetch_result' && isJobPage(b.content.url, job),
+      )
+      badCall ||= message.content.some(
+        b => b.type === 'web_fetch_tool_result' && 'error_code' in b.content && b.content.error_code === 'invalid_tool_input',
       )
 
       if (message.stop_reason === 'refusal') return fail(t.fit.refused)
@@ -93,6 +99,7 @@ export async function checkFit({
         await wait(retryDelay, signal)
         continue
       }
+      if (!fetched && badCall) return fail(t.fit.toolFailed)
       if (!call) return fail(t.fit.noAnswer)
       return fitFromReport(call.input, { fetched, profile, cost: estimateCost(usage, model) })
     }
