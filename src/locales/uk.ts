@@ -300,7 +300,7 @@ export const uk = {
   statuses: {
     new: 'Нова',
     saved: 'Збережена',
-    applied: 'Відгукнувся',
+    applied: 'Подано',
     interview: 'Співбесіда',
     offer: 'Офер',
     rejected: 'Відмова',
