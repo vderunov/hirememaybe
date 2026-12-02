@@ -220,6 +220,31 @@ test('a row that a status change moves out of the filter hands focus on', async 
   await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')))
 })
 
+test('export files are named and dated by the local day, not the UTC one', async () => {
+  const zone = process.env.TZ
+  process.env.TZ = 'Europe/Kyiv'
+  try {
+    // 01:30 on Dec 3 in Kyiv; the job was found and applied to on Dec 2 there, 22:30 UTC on Dec 1.
+    vi.useFakeTimers({ now: new Date('2026-12-01T22:30:00Z') })
+    const applied = update(addFound({}, [job('https://jobs.dou.ua/a')]), 'https://jobs.dou.ua/a', { status: 'applied' })
+    vi.setSystemTime(new Date('2026-12-02T23:30:00Z'))
+    const blobs: Blob[] = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(b => `blob:${blobs.push(b as Blob)}`)
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const clicked: HTMLAnchorElement[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this)
+    })
+    setup(applied)
+    fireEvent.click(screen.getByRole('button', { name: uk.tracker.exportCsv }))
+    expect(clicked[0].download).toBe('hirememaybe-2026-12-03.csv')
+    const row = (await blobs[0].text()).split('\r\n')[1]
+    expect(row).toContain(',2026-12-02,2026-12-02,')
+  } finally {
+    process.env.TZ = zone
+  }
+})
+
 test('exports JSON and CSV as downloads and revokes the blob URL later', async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-12-01T12:00:00Z'))

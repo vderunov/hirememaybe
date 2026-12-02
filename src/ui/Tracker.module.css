@@ -232,6 +232,13 @@
   color: var(--muted);
   margin-top: 6px;
   white-space: pre-wrap;
+  /* A note can be 2000 characters: four lines here, the whole text in the editor behind "Note".
+     Screen readers still read all of it. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
 }
 
 .note {

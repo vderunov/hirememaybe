@@ -169,8 +169,38 @@ test('import keeps the more recently updated copy', () => {
     jobs: [{ ...t['https://jobs.dou.ua/a'], status: 'rejected', updatedAt: '2020-01-01T00:00:00Z' }],
   })
   assert.equal(importJobs(t, older).tracker['https://jobs.dou.ua/a'].status, 'new')
-  const newer = JSON.stringify({ jobs: [{ ...t['https://jobs.dou.ua/a'], status: 'offer', updatedAt: '2999-01-01T00:00:00Z' }] })
+  const soon = new Date(Date.now() + 60_000).toISOString()
+  const newer = JSON.stringify({ jobs: [{ ...t['https://jobs.dou.ua/a'], status: 'offer', updatedAt: soon }] })
   assert.equal(importJobs(t, newer).tracker['https://jobs.dou.ua/a'].status, 'offer')
+})
+
+test('dates from the future count as missing: no merge win, no job found years ahead', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-01T09:00:00Z') })
+  const t = update(addFound({}, [job('https://jobs.dou.ua/a')]), 'https://jobs.dou.ua/a', { status: 'offer' })
+  const future = '2099-01-01T00:00:00Z'
+  const file = JSON.stringify({
+    jobs: [
+      { ...t['https://jobs.dou.ua/a'], status: 'rejected', updatedAt: future },
+      { ...job('https://jobs.dou.ua/b'), status: 'applied', foundAt: future, appliedAt: future, updatedAt: future },
+    ],
+  })
+  const { tracker, added, updated } = importJobs(t, file)
+  expect([added, updated]).toEqual([1, 0])
+  expect(tracker['https://jobs.dou.ua/a'].status).toBe('offer')
+  // The new job gets today instead; an applied job without a usable date takes its last update.
+  expect(tracker['https://jobs.dou.ua/b']).toMatchObject({
+    foundAt: '2026-12-01T09:00:00.000Z',
+    appliedAt: '2026-12-01T09:00:00.000Z',
+    updatedAt: '2026-12-01T09:00:00.000Z',
+  })
+  // The browser's own storage keeps its dates: a future one there means the clock was later set back.
+  localStorage.setItem('hmm:v1:tracker', file)
+  expect(loadTracker()['https://jobs.dou.ua/a'].updatedAt).toBe('2099-01-01T00:00:00.000Z')
+  // A clock a few minutes fast is not the future.
+  const fast = JSON.stringify({
+    jobs: [{ ...t['https://jobs.dou.ua/a'], status: 'rejected', updatedAt: '2026-12-01T09:05:00Z' }],
+  })
+  expect(importJobs(t, fast).updated).toBe(1)
 })
 
 test('import rejects a file without jobs', () => {
@@ -193,7 +223,7 @@ test('an imported copy without a valid date never replaces a local entry', () =>
 test('a newer imported copy without a comparison keeps the local one', () => {
   const t = setFit(addFound({}, [job('https://jobs.dou.ua/a')]), 'https://jobs.dou.ua/a', fit)
   const { fit: _, ...bare } = t['https://jobs.dou.ua/a']
-  const file = JSON.stringify({ jobs: [{ ...bare, status: 'offer', updatedAt: '2999-01-01T00:00:00Z' }] })
+  const file = JSON.stringify({ jobs: [{ ...bare, status: 'offer', updatedAt: new Date(Date.now() + 60_000).toISOString() }] })
   const { tracker, updated } = importJobs(t, file)
   expect(updated).toBe(1)
   expect(tracker['https://jobs.dou.ua/a']).toMatchObject({ status: 'offer', fit })

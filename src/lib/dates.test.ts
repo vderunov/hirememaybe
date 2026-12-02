@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { daysAgo, freshness, parsePosted, postedWhen } from './dates.ts'
+import { daysAgo, freshness, localDay, parsePosted, postedWhen } from './dates.ts'
 
 const now = new Date('2026-12-01T10:00:00')
 
@@ -52,4 +52,18 @@ test('freshness: a week is fresh, over a month is old', () => {
   expect(freshness('2026-11-25', now)).toBe('fresh')
   expect(freshness('2026-11-10', now)).toBe('normal')
   expect(freshness('2026-10-01', now)).toBe('old')
+})
+
+test('localDay is the calendar day where the user is, not in UTC', () => {
+  const zone = process.env.TZ
+  try {
+    // 23:30 UTC on Dec 2 is already 01:30 on Dec 3 in Kyiv.
+    process.env.TZ = 'Europe/Kyiv'
+    expect(localDay('2026-12-02T23:30:00Z')).toBe('2026-12-03')
+    expect(localDay(new Date('2026-01-05T10:00:00Z'))).toBe('2026-01-05')
+    process.env.TZ = 'UTC'
+    expect(localDay('2026-12-02T23:30:00Z')).toBe('2026-12-02')
+  } finally {
+    process.env.TZ = zone
+  }
 })

@@ -1,7 +1,7 @@
 import { memo, useCallback, useId, useMemo, useRef, useState } from 'react'
 import { type Backup, backupDue, FULL_WARN, markExported, snooze, storageShare, unsaved } from '../backup.ts'
 import { t } from '../i18n.ts'
-import { postedWhen, shortDate } from '../lib/dates.ts'
+import { localDay, postedWhen, shortDate } from '../lib/dates.ts'
 import { keepRange } from '../lib/text.ts'
 import {
   exportCsv,
@@ -72,7 +72,7 @@ export function TrackerView({
   // Newest finds first. Not by updatedAt: a row must stay where it is when its status or note changes.
   const all = Object.values(tracker).sort((a, b) => b.foundAt.localeCompare(a.foundAt))
   const jobs = filter === 'all' ? all : all.filter(j => j.status === filter)
-  const stamp = new Date().toISOString().slice(0, 10)
+  const stamp = localDay(new Date())
   const share = useMemo(() => storageShare(tracker), [tracker])
   const due = backupDue(tracker, backup)
   // Only a JSON file can be imported back, so only it counts as a backup; CSV is for spreadsheets.

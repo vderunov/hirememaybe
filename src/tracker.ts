@@ -1,6 +1,7 @@
 import type { Job } from './agent/search.ts'
 import { type Fit, sanitizeFit } from './fit.ts'
 import { t } from './i18n.ts'
+import { localDay } from './lib/dates.ts'
 import { sanitizeJob } from './lib/validate.ts'
 import { onTarget } from './sources.ts'
 
@@ -107,7 +108,11 @@ export function remove(tracker: Tracker, url: string) {
 export const exportJson = (tracker: Tracker) =>
   JSON.stringify({ app: 'hire me, maybe', version: 1, jobs: Object.values(tracker) }, null, 2)
 
-const date = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null)
+// latest: dates after it count as missing.
+const date = (v: unknown, latest: number) => {
+  const ms = typeof v === 'string' ? Date.parse(v) : Number.NaN
+  return Number.isNaN(ms) || ms > latest ? null : new Date(ms).toISOString()
+}
 
 // The file may come from anywhere: validate every field the same way we validate agent output.
 // On conflict the more recently updated copy wins; a copy without a valid date is the oldest.
@@ -115,6 +120,10 @@ const date = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(
 export function importJobs(tracker: Tracker, text: string, { stored = false } = {}) {
   const data = JSON.parse(text) as { jobs?: unknown } | null
   if (!data || !Array.isArray(data.jobs)) throw new Error(t.tracker.noJobsInFile)
+  // A file dated in the future (a wrong clock, a hand-made file) would win every later merge and show a job
+  // found years ahead, so such dates count as missing; ten minutes of slack for a clock that runs a little fast.
+  // This browser's own storage keeps its dates: a future one there only means the clock was later set back.
+  const latest = stored ? Infinity : Date.now() + 10 * 60 * 1000
   const next = { ...tracker }
   let added = 0
   let updated = 0
@@ -126,7 +135,7 @@ export function importJobs(tracker: Tracker, text: string, { stored = false } = 
       continue
     }
     const status = STATUSES.find(s => s.id === raw.status)?.id ?? 'new'
-    const stamped = date(raw.updatedAt)
+    const stamped = date(raw.updatedAt, latest)
     const updatedAt = stamped ?? now()
     const existing = next[found.url]
     // A comparison costs money: a copy that comes without one keeps the local one.
@@ -139,9 +148,9 @@ export function importJobs(tracker: Tracker, text: string, { stored = false } = 
       verified: raw.verified !== false,
       status,
       note: typeof raw.note === 'string' ? raw.note.trim().slice(0, 2000) : '',
-      foundAt: date(raw.foundAt) ?? now(),
+      foundAt: date(raw.foundAt, latest) ?? now(),
       // An applied job without a date (a hand-made file) takes its last update as the best guess.
-      appliedAt: date(raw.appliedAt) ?? (APPLIED.includes(status) ? updatedAt : null),
+      appliedAt: date(raw.appliedAt, latest) ?? (APPLIED.includes(status) ? updatedAt : null),
       updatedAt,
       ...(fit && { fit }),
       ...(fromFile && { fromFile: true as const }),
@@ -171,8 +180,8 @@ export function exportCsv(tracker: Tracker) {
     j.location,
     j.matchScore,
     j.postedAt,
-    j.foundAt.slice(0, 10),
-    j.appliedAt?.slice(0, 10),
+    localDay(j.foundAt),
+    j.appliedAt && localDay(j.appliedAt),
     j.note,
   ])
   // BOM so Excel opens UTF-8 Cyrillic correctly.

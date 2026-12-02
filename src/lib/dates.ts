@@ -19,6 +19,13 @@ const dayMonth = perLocale(locale => new Intl.DateTimeFormat(locale, { day: 'num
 
 export const shortDate = (iso: string, locale: string) => dayMonth(locale).format(new Date(iso))
 
+// YYYY-MM-DD of the user's own calendar day: toISOString() gives the UTC day, which after local midnight
+// east of Greenwich is still yesterday.
+export function localDay(date: string | Date) {
+  const d = new Date(date)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 // Whole days from a calendar date to today, by calendar day rather than by hours.
 export function daysAgo(date: string, now = new Date()) {
   const [y, m, d] = date.split('-').map(Number)
