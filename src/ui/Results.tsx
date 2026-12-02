@@ -9,6 +9,7 @@ import { STATUSES, type Status, type Tracked, type Tracker } from '../tracker.ts
 import { type FitCheck, FitPanel } from './FitPanel.tsx'
 import { Icon } from './Icon.tsx'
 import css from './Run.module.css'
+import { HOT_MATCH, Sparkler } from './Sparkler.tsx'
 
 export type RunState = {
   status: 'running' | 'done' | 'error'
@@ -168,6 +169,7 @@ const JobCard = memo(function JobCard({
           {/* 0 means the model gave no score, not a 0% match. */}
           <span aria-hidden="true">{job.matchScore || '—'}</span>
           <span className="sr-only">{job.matchScore ? t.results.match(job.matchScore) : t.results.noMatch}</span>
+          {job.matchScore >= HOT_MATCH && <Sparkler className={css.tip} />}
         </div>
         <div>
           <h3>{job.title}</h3>

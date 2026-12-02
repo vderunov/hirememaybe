@@ -16,6 +16,7 @@ import {
 } from '../tracker.ts'
 import { type FitCheck, FitPanel } from './FitPanel.tsx'
 import { Icon } from './Icon.tsx'
+import { HOT_MATCH, Sparkler } from './Sparkler.tsx'
 import css from './Tracker.module.css'
 
 function download(name: string, text: string, type: string) {
@@ -237,7 +238,15 @@ const Row = memo(function Row({
         <div className={css.sub}>
           {job.company || t.results.noCompany} · {job.host.replace(/^www\./, '')}
           {job.salary && <> · {keepRange(job.salary)}</>}
-          {job.matchScore > 0 && <> · {t.tracker.match(job.matchScore)}</>}
+          {job.matchScore > 0 && ' · '}
+          {job.matchScore >= HOT_MATCH ? (
+            <span className={css.hot}>
+              {t.tracker.match(job.matchScore)}
+              <Sparkler />
+            </span>
+          ) : (
+            job.matchScore > 0 && t.tracker.match(job.matchScore)
+          )}
           {job.verified === false && <span className={css.unverified}> · {t.results.unverified}</span>}
         </div>
         {job.note && !noteOpen && <p className={css.noteText}>{job.note}</p>}

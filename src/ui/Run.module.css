@@ -240,6 +240,15 @@
   background:
     radial-gradient(closest-side, var(--ink-2) 78%, transparent 80% 100%),
     conic-gradient(var(--sun-2) calc(var(--p) * 1%), var(--line) 0);
+  position: relative;
+
+  /* The sparkler burns where the arc ends: turned to the score's angle, pushed out to the middle of the track. */
+  & .tip {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: rotate(calc(var(--p) * 3.6deg)) translateY(-23.4px);
+  }
 }
 
 .company {

@@ -215,6 +215,18 @@
   margin-top: 2px;
 }
 
+/* A match of 85% and up: warm text and a small sparkler after it. */
+.hot {
+  color: var(--sun-3);
+  white-space: nowrap;
+
+  & > span {
+    margin: 0 10px 0 8px;
+    vertical-align: middle;
+    scale: 0.75;
+  }
+}
+
 .noteText {
   font: italic 13px / 1.5 var(--serif);
   color: var(--muted);

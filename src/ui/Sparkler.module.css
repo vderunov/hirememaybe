@@ -1,0 +1,136 @@
+/* A sparkler: a white-hot core and short streaks flying out of it.
+   Only transform and opacity move, so it all runs on the compositor: no layout, no paint. */
+.sparkler {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+
+  /* the burning tip */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff 0 16%, var(--sun-3) 34%, rgb(255 154 61 / 0.5) 58%, transparent);
+    animation: flicker 0.43s ease-in-out infinite alternate;
+  }
+
+  /* A streak fires twice per cycle, each time in its own direction: 8 elements give 16 rays.
+     Different cycle lengths keep the pattern from visibly repeating. */
+  & i {
+    position: absolute;
+    left: 0;
+    top: -0.75px;
+    width: 7px;
+    height: 1.5px;
+    border-radius: 1px;
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, transparent, var(--sun-2) 35%, var(--sun-3) 75%, #fff);
+    opacity: 0;
+    animation: spark var(--t) linear var(--wait) infinite;
+  }
+
+  & i:nth-child(1) {
+    --a: -80deg;
+    --b: 115deg;
+    --d: 11px;
+    --t: 0.83s;
+    --wait: -0.1s;
+  }
+  & i:nth-child(2) {
+    --a: 20deg;
+    --b: -150deg;
+    --d: 13px;
+    --t: 1.07s;
+    --wait: -0.5s;
+  }
+  & i:nth-child(3) {
+    --a: 160deg;
+    --b: -35deg;
+    --d: 9px;
+    --t: 0.71s;
+    --wait: -0.3s;
+  }
+  & i:nth-child(4) {
+    --a: -125deg;
+    --b: 65deg;
+    --d: 12px;
+    --t: 1.19s;
+    --wait: -0.9s;
+  }
+  & i:nth-child(5) {
+    --a: 90deg;
+    --b: -100deg;
+    --d: 10px;
+    --t: 0.93s;
+    --wait: -0.6s;
+  }
+  & i:nth-child(6) {
+    --a: -10deg;
+    --b: 140deg;
+    --d: 13px;
+    --t: 1.31s;
+    --wait: -0.2s;
+  }
+  & i:nth-child(7) {
+    --a: 45deg;
+    --b: -170deg;
+    --d: 8px;
+    --t: 0.67s;
+    --wait: -0.4s;
+  }
+  & i:nth-child(8) {
+    --a: -55deg;
+    --b: 180deg;
+    --d: 11px;
+    --t: 1.13s;
+    --wait: -0.8s;
+  }
+
+  &[data-paused]::before,
+  &[data-paused] i {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(2px) scaleX(0.3);
+  }
+  6%,
+  30% {
+    opacity: 1;
+  }
+  44% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(var(--d)) scaleX(1);
+  }
+  /* turns to the second direction while invisible */
+  50% {
+    opacity: 0;
+    transform: rotate(var(--b)) translateX(2px) scaleX(0.3);
+  }
+  56%,
+  80% {
+    opacity: 1;
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: rotate(var(--b)) translateX(var(--d)) scaleX(1);
+  }
+}
+
+@keyframes flicker {
+  from {
+    opacity: 0.75;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
