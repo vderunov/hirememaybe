@@ -89,9 +89,11 @@
     --wait: -0.8s;
   }
 
+  /* Off screen the sparks are removed, not just paused: a paused animation still keeps
+     its compositor layer, and hundreds of those made Safari scroll at 15 fps. */
   &[data-paused]::before,
   &[data-paused] i {
-    animation-play-state: paused;
+    display: none;
   }
 }
 

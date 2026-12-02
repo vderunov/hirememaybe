@@ -5,7 +5,7 @@ export const HOT_MATCH = 85
 
 const SPARKS = [1, 2, 3, 4, 5, 6, 7, 8]
 
-// One observer for every sparkler: off screen the sparks stop, so a long list costs nothing.
+// One observer for every sparkler: off screen the sparks are switched off, so a long list costs nothing.
 const watcher =
   typeof IntersectionObserver === 'undefined'
     ? undefined
