@@ -321,6 +321,13 @@
   }
 }
 
+/* At 320px the logo, language switch and GitHub link miss 2px of the default gap. */
+@media (max-width: 340px) {
+  .bar {
+    column-gap: 8px;
+  }
+}
+
 /* On a small phone the spend counter takes the GitHub link's column; the footer still links to GitHub. */
 @media (max-width: 400px) {
   .bar:has(.spend) {
