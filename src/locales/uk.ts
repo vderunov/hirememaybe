@@ -364,6 +364,14 @@ export const uk = {
     delete: (title: string) => `Видалити ${title}`,
     sure: 'Точно?',
     sureHint: (title: string) => `Натисни ще раз, щоб видалити ${title}`,
+    clearAll: 'Очистити все',
+    clearTitle: 'Видалити всі вакансії?',
+    clearText: (n: number) =>
+      `Назавжди видалю ${n} ${jobs(n)} разом зі статусами й нотатками. Скасувати це не можна. Потрібна копія? Спершу зроби «Експорт JSON».`,
+    clearType: 'Щоб підтвердити, введи',
+    clearConfirm: 'Видалити все',
+    clearCancel: 'Скасувати',
+    cleared: (n: number) => `Видалено вакансій: ${n}.`,
     csvHead: [
       'Вакансія',
       'Компанія',

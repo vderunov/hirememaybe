@@ -7,7 +7,7 @@ import { type Backup, loadBackup } from '../backup.ts'
 import { uk } from '../locales/uk.ts'
 import { addFound, type Tracker, update } from '../tracker.ts'
 import type { FitCheck } from './FitPanel.tsx'
-import { TrackerView } from './TrackerView.tsx'
+import { CLEAR_PHRASE, TrackerView } from './TrackerView.tsx'
 
 const noFit: FitCheck = { profile: null, ready: true, cost: '$0.02', run: vi.fn(), goTo: vi.fn(), confirm: vi.fn() }
 
@@ -166,6 +166,41 @@ test('delete asks to confirm, resets on blur, and hands focus to the next row or
 
   fireEvent.click(screen.getByRole('button', { name: uk.tracker.delete('Frontend Dev') }))
   fireEvent.click(screen.getByRole('button', { name: confirmName('Frontend Dev') }))
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')))
+})
+
+test('clear all deletes every job only after the phrase is typed', async () => {
+  const user = userEvent.setup()
+  const { changes } = setup()
+  await user.click(filter(uk.statuses.applied))
+  await user.click(screen.getByRole('button', { name: uk.tracker.clearAll }))
+  const dialog = within(screen.getByRole('dialog', { name: uk.tracker.clearTitle }))
+  expect(dialog.getByText(uk.tracker.clearText(2))).toBeTruthy()
+  const confirm = dialog.getByRole('button', { name: uk.tracker.clearConfirm }) as HTMLButtonElement
+  const phrase = dialog.getByRole('textbox', { name: `${uk.tracker.clearType} ${CLEAR_PHRASE}` })
+  expect(confirm.disabled).toBe(true)
+
+  // Enter with a wrong phrase does nothing.
+  await user.type(phrase, 'clear al{Enter}')
+  expect(confirm.disabled).toBe(true)
+  expect(changes).toHaveLength(0)
+
+  // Cancel closes the dialog and forgets what was typed.
+  await user.click(dialog.getByRole('button', { name: uk.tracker.clearCancel }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(changes).toHaveLength(0)
+  await user.click(screen.getByRole('button', { name: uk.tracker.clearAll }))
+  expect((phrase as HTMLInputElement).value).toBe('')
+
+  await user.type(phrase, ' Clear All ')
+  expect(confirm.disabled).toBe(false)
+  await user.click(confirm)
+  expect(changes.at(-1)).toEqual({})
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('status').textContent).toBe(uk.tracker.cleared(2))
+  expect(screen.getByText(uk.tracker.empty)).toBeTruthy()
+  expect(filter(uk.tracker.all).getAttribute('aria-pressed')).toBe('true')
+  expect((screen.getByRole('button', { name: uk.tracker.clearAll }) as HTMLButtonElement).disabled).toBe(true)
   await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')))
 })
 

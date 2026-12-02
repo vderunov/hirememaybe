@@ -28,6 +28,9 @@ function download(name: string, text: string, type: string) {
 
 const day = (iso: string) => shortDate(iso, t.locale)
 
+// Typed by hand to confirm "Clear all". English in every language: a Latin layout is on every keyboard.
+export const CLEAR_PHRASE = 'clear all'
+
 type Patch = Partial<Pick<Tracked, 'status' | 'note'>>
 
 // A row that is deleted or filtered out takes the focus with it: move it to the next row, or to main.
@@ -61,6 +64,10 @@ export function TrackerView({
   }
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const clearRef = useRef<HTMLDialogElement>(null)
+  const [typed, setTyped] = useState('')
+  // Forgiving about case and stray spaces: a phone capitalizes the first letter on its own.
+  const canClear = typed.trim().toLowerCase() === CLEAR_PHRASE
   const id = useId()
   // Newest finds first. Not by updatedAt: a row must stay where it is when its status or note changes.
   const all = Object.values(tracker).sort((a, b) => b.foundAt.localeCompare(a.foundAt))
@@ -90,6 +97,20 @@ export function TrackerView({
     },
     [onChange],
   )
+
+  const clearAll = () => {
+    if (!canClear) return
+    let count = 0
+    onChange(current => {
+      count = Object.keys(current).length
+      return {}
+    })
+    setFilter('all')
+    setMessage({ text: t.tracker.cleared(count) })
+    clearRef.current?.close()
+    // The dialog hands focus back to "Clear all", which is now disabled.
+    requestAnimationFrame(() => document.getElementById('main')?.focus())
+  }
 
   const onImport = async (file: File | undefined) => {
     if (!file) return
@@ -172,7 +193,42 @@ export function TrackerView({
         >
           {t.tracker.exportCsv}
         </button>
+        <button type="button" className="ghost" disabled={!all.length} onClick={() => clearRef.current?.showModal()}>
+          {t.tracker.clearAll}
+        </button>
       </div>
+
+      <dialog ref={clearRef} className={css.clear} aria-labelledby={`${id}-clear-title`} onClose={() => setTyped('')}>
+        <form
+          onSubmit={e => {
+            e.preventDefault()
+            clearAll()
+          }}
+        >
+          <h2 id={`${id}-clear-title`}>{t.tracker.clearTitle}</h2>
+          <p>{t.tracker.clearText(all.length)}</p>
+          <label htmlFor={`${id}-clear-phrase`}>
+            {t.tracker.clearType} <code>{CLEAR_PHRASE}</code>
+          </label>
+          <input
+            id={`${id}-clear-phrase`}
+            value={typed}
+            onChange={e => setTyped(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <div>
+            <button type="button" className="ghost" onClick={() => clearRef.current?.close()}>
+              {t.tracker.clearCancel}
+            </button>
+            <button type="submit" className={css.destroy} disabled={!canClear}>
+              {t.tracker.clearConfirm}
+            </button>
+          </div>
+        </form>
+      </dialog>
 
       {share >= FULL_WARN && (
         <p className={css.full} role="alert">

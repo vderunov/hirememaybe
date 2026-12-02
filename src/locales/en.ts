@@ -345,6 +345,14 @@ export const en: Messages = {
     delete: title => `Delete ${title}`,
     sure: 'Sure?',
     sureHint: title => `Press again to delete ${title}`,
+    clearAll: 'Clear all',
+    clearTitle: 'Delete all jobs?',
+    clearText: n =>
+      `This permanently deletes ${n} ${jobs(n)} with their statuses and notes. It can’t be undone. Need a copy? Export JSON first.`,
+    clearType: 'To confirm, type',
+    clearConfirm: 'Delete everything',
+    clearCancel: 'Cancel',
+    cleared: n => `Deleted ${n} ${jobs(n)}.`,
     csvHead: ['Job', 'Company', 'Link', 'Status', 'Salary', 'Location', 'Match', 'Posted', 'Found', 'Applied', 'Note'],
   },
 }

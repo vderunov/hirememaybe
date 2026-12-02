@@ -6,6 +6,15 @@ import { afterEach } from 'vitest'
 for (const name of Object.keys(process.env))
   if (name.startsWith('ANTHROPIC_') || name.startsWith('OPENAI_')) delete process.env[name]
 
+// jsdom does not implement modal dialogs: open and close them the plain way.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}
+
 afterEach(() => {
   cleanup()
   localStorage.clear()
