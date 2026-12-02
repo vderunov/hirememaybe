@@ -44,4 +44,7 @@ export function estimateCost(usage: Usage, modelId: string) {
 
 export const totalTokens = (u: Usage) => u.input + u.output + u.cacheWrite + u.cacheRead
 
+// "≈ $0.05", but "< $0.01" alone: "≈ < $0.01" reads as a typo.
+export const approx = (usd: string) => (usd.startsWith('<') ? usd : `≈ ${usd}`)
+
 export const formatUsd = (usd: number) => (usd < 0.01 ? '< $0.01' : `$${usd.toFixed(2)}`)

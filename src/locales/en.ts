@@ -41,7 +41,11 @@ export const en: Messages = {
     createKey: 'create a key with a spend limit ↗',
   },
 
-  models: { recommended: 'recommended', precise: 'more precise, pricier', cheapest: 'cheapest' },
+  models: {
+    recommended: 'recommended',
+    precise: 'more precise, pricier',
+    cheapest: 'cheapest, less precise for job comparisons',
+  },
 
   sources: {
     title: 'Where to search',
@@ -202,7 +206,7 @@ export const en: Messages = {
     toggle: 'My experience & this job',
     intro: 'The agent reads the job and shows what in your experience fits it, what is related and what would be new.',
     run: 'Compare',
-    cost: range => `≈ ${range} from your key`,
+    cost: range => `${range} from your key`,
     needKey: 'Add an API key to compare.',
     needProfile: 'To compare, add a resume or a LinkedIn profile in Search.',
     checking: 'The agent is reading the job and comparing it with your profile…',

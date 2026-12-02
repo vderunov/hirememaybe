@@ -306,3 +306,12 @@ test('a price range never breaks at its dash', async () => {
   await open()
   expect(runButton(uk.fit.run).textContent).toContain('$0.02⁠–⁠0.08')
 })
+
+test('on Haiku the prices read "< $0.01", not "≈ < $0.01"', async () => {
+  render(<FitPanel job={job} fit={saved({ cost: 0.002 })} check={checker({ cost: '< $0.01' })} />)
+  await open()
+  const foot = screen.getByRole('button', { name: new RegExp(uk.fit.again) }).parentElement as HTMLElement
+  expect(foot.textContent).toContain(`· < $0.01 ·`)
+  expect(foot.textContent).toContain(`(${uk.fit.cost('< $0.01')})`)
+  expect(foot.textContent).not.toContain('≈ <')
+})

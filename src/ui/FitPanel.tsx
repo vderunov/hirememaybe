@@ -3,7 +3,7 @@ import type { Job } from '../agent/search.ts'
 import { LIMITS, type Profile } from '../criteria.ts'
 import { FIT_STATUSES, type Fit, profileStamp } from '../fit.ts'
 import { lang, t } from '../i18n.ts'
-import { formatUsd } from '../lib/cost.ts'
+import { approx, formatUsd } from '../lib/cost.ts'
 import { shortDate } from '../lib/dates.ts'
 import { keepRange } from '../lib/text.ts'
 import css from './Fit.module.css'
@@ -98,7 +98,7 @@ export function FitPanel({
     ) : (
       <button type="button" className={quiet ? css.rerun : css.run} onClick={() => start(check.profile as Profile)}>
         {label}
-        <span className={css.cost}>{t.fit.cost(keepRange(check.cost))}</span>
+        <span className={css.cost}>{t.fit.cost(approx(keepRange(check.cost)))}</span>
       </button>
     )
 
@@ -178,7 +178,7 @@ export function FitPanel({
             <div className={css.foot}>
               <span>
                 {t.fit.checked(shortDate(fit.checkedAt, t.locale))}
-                {fit.cost > 0 && ` · ≈ ${formatUsd(fit.cost)}`}
+                {fit.cost > 0 && ` · ${approx(formatUsd(fit.cost))}`}
                 {/* A current comparison can be made again (a result that did not convince, a better prompt);
                     an outdated one already offers its update at the top. */}
                 {!outdated && profile && check.ready && (
@@ -188,7 +188,7 @@ export function FitPanel({
                       {t.fit.again}
                       <span className="sr-only">: {job.title}</span>
                     </button>{' '}
-                    ({t.fit.cost(keepRange(check.cost))})
+                    ({t.fit.cost(approx(keepRange(check.cost)))})
                   </>
                 )}
               </span>

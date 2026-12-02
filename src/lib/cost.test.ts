@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
-import { addUsage, emptyUsage, estimateCost, formatUsd } from './cost.ts'
+import { expect, test } from 'vitest'
+import { addUsage, approx, emptyUsage, estimateCost, formatUsd } from './cost.ts'
 
 test('sums usage across turns', () => {
   let u = emptyUsage()
@@ -43,4 +43,10 @@ test('addUsage tolerates missing optional fields', () => {
     webFetches: 0,
   })
   assert.equal(addUsage(emptyUsage(), { input_tokens: 0, output_tokens: 0, server_tool_use: {} }).webFetches, 0)
+})
+
+test('approx marks an estimate, but not a "< $0.01" that is already one', () => {
+  expect(approx('$0.05')).toBe('≈ $0.05')
+  expect(approx('$0.02–0.08')).toBe('≈ $0.02–0.08')
+  expect(approx('< $0.01')).toBe('< $0.01')
 })

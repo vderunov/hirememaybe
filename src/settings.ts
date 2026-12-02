@@ -22,7 +22,7 @@ export const MODELS = [
     input: 4,
     output: 20,
     perSearch: '$0.10–0.80',
-    perFit: '$0.04–0.15',
+    perFit: '$0.05–0.20',
     maxCost: 3.2,
   },
   {
