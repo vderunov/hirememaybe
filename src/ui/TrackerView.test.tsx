@@ -185,6 +185,11 @@ test('clear all deletes every job only after the phrase is typed', async () => {
   expect(confirm.disabled).toBe(true)
   expect(changes).toHaveLength(0)
 
+  // Neither does a submit that goes around the disabled button, as form.requestSubmit() would.
+  fireEvent.submit(phrase.closest('form') as HTMLFormElement)
+  expect(changes).toHaveLength(0)
+  expect(screen.getByRole('dialog', { name: uk.tracker.clearTitle })).toBeTruthy()
+
   // Cancel closes the dialog and forgets what was typed.
   await user.click(dialog.getByRole('button', { name: uk.tracker.clearCancel }))
   expect(screen.queryByRole('dialog')).toBeNull()
