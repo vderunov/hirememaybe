@@ -252,7 +252,7 @@ export const en: Messages = {
     refused: 'The model declined to continue the search.',
     cutOff: 'The model’s answer was cut off. Try a narrower search.',
     saved: (n: number, unverified = 0) => `✓ Saved ${n} ${jobs(n)}${unverified ? ` (unverified: ${unverified})` : ''}`,
-    rechecked: (n: number) => `✓ Verified ${n} more ${jobs(n)}: the agent opened their pages later`,
+    rechecked: (n: number) => `✓ Verified ${n} more ${jobs(n)}: the agent opened the page later`,
     turnLimit: 'Step limit reached. Showing everything the agent found.',
     limitReached: 'Search limit reached (pages or cost). Showing everything the agent found so far.',
     stopped: 'Search stopped.',
