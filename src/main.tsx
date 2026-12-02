@@ -11,7 +11,7 @@ document.documentElement.lang = lang
 // Clickjacking guard: frame-ancestors does not work in a meta CSP. vercel.json sends it as a header,
 // but other static hosts may not, so the app also refuses to render inside another site's frame.
 if (window.top !== window.self) {
-  document.body.textContent = 'hire me, maybe cannot run inside a frame. Open it directly.'
+  document.body.textContent = 'scoutly cannot run inside a frame. Open it directly.'
 } else {
   // Vercel Web Analytics: cookieless page-view counts, served from this site's own /_vercel/insights.
   inject()

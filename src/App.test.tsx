@@ -241,12 +241,12 @@ test('key check module load failure', async () => {
 test('tracker empty state leads back to search', async () => {
   const user = await renderApp()
   expect(tab(uk.app.tabTracker).textContent!.trim()).toBe(uk.app.tabTracker)
-  expect(document.title).toBe('hire me, maybe')
+  expect(document.title).toBe('scoutly')
   await user.click(tab(uk.app.tabTracker))
-  expect(document.title).toBe(`${uk.app.tabTracker} · hire me, maybe`)
+  expect(document.title).toBe(`${uk.app.tabTracker} · scoutly`)
   await user.click(screen.getByRole('button', { name: uk.tracker.toSearch }))
   expect(tab(uk.app.tabSearch).getAttribute('aria-current')).toBe('page')
-  expect(document.title).toBe('hire me, maybe')
+  expect(document.title).toBe('scoutly')
 })
 
 test('language toggle calls setLang', async () => {
