@@ -16,7 +16,7 @@ import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
 import { allowedDomains, type Sources, searchTargets } from '../../sources.ts'
-import { addUsage, createClient, describeError, fallbackParams, isHaiku } from './client.ts'
+import { addUsage, createClient, describeError, fallbackParams, isHaiku, spend } from './client.ts'
 
 const saveJobsTool = {
   name: SAVE_JOBS.name,
@@ -129,6 +129,7 @@ export async function runSearch({
       }
 
       usage = addUsage(usage, message.usage)
+      spend(model, message.usage)
       collectPages(message.content, run.pages)
       onEvent({ type: 'usage', usage })
 

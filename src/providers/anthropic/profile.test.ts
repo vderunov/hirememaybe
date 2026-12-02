@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { Profile } from '../../criteria.ts'
 import { uk } from '../../locales/uk.ts'
+import { getSpend } from '../../spend.ts'
 import { apiError, json, message, mockApi, text } from '../../test/api.ts'
 import { extractProfile } from './profile.ts'
 
@@ -166,4 +167,10 @@ describe('extractProfile', () => {
       message: uk.errors.auth,
     })
   })
+})
+
+test('counts the call in the spend counter, a refused one too', async () => {
+  mockApi(json(message([text('no')], 'refusal', { input_tokens: 1_000_000, output_tokens: 0 })))
+  await extractProfile('k', 'claude-sonnet-5-5', { source: 'resume', pdf: 'JVBERi0x' }, null)
+  expect(getSpend().usd).toBeCloseTo(2)
 })

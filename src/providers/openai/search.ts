@@ -16,7 +16,7 @@ import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
 import { allowedDomains, type Sources, searchTargets } from '../../sources.ts'
-import { addUsage, asInput, createClient, describeError, MAX_OUTPUT, refused } from './client.ts'
+import { actionOf, addUsage, asInput, countTools, createClient, describeError, MAX_OUTPUT, refused, spend } from './client.ts'
 
 type Item = OpenAI.Responses.ResponseOutputItem
 
@@ -98,6 +98,7 @@ export async function runSearch({
 
       const output = response.output
       usage = addUsage(usage, response.usage, countTools(output))
+      spend(model, response)
       collectPages(output, run.pages)
       onEvent({ type: 'usage', usage })
 
@@ -155,17 +156,6 @@ function phaseOf(item: { type: string }): Phase | null {
   if (item.type === 'function_call') return 'saving'
   if (item.type === 'message') return 'writing'
   return null
-}
-
-const actionOf = (item: Item) => (item.type === 'web_search_call' ? item.action : undefined)
-
-// Billed searches and opened pages, for the per-run limits and the cost estimate.
-function countTools(output: Item[]) {
-  const actions = output.map(actionOf)
-  return {
-    searches: actions.filter(a => a?.type === 'search').length,
-    fetches: actions.filter(a => a?.type === 'open_page').length,
-  }
 }
 
 // A page the web search tool opened in this run was fetched live, so a job at exactly that URL counts as seen.

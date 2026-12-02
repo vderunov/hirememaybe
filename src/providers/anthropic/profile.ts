@@ -1,7 +1,7 @@
 import { PROFILE_SCHEMA, PROFILE_SYSTEM, type ProfileInput, profileAsk, profileFromText } from '../../agent/profile.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
-import { createClient, describeError, fallbackParams } from './client.ts'
+import { createClient, describeError, fallbackParams, spend } from './client.ts'
 
 export async function extractProfile(apiKey: string, model: string, input: ProfileInput, previous: Profile | null) {
   const document =
@@ -21,6 +21,7 @@ export async function extractProfile(apiKey: string, model: string, input: Profi
       messages: [{ role: 'user', content: [document, { type: 'text', text: profileAsk(input, previous) }] }],
       ...fallbackParams(model),
     })
+    spend(model, response.usage)
 
     if (response.stop_reason === 'refusal') return { ok: false as const, message: t.profile.refused }
     if (response.stop_reason === 'max_tokens') return { ok: false as const, message: t.profile.tooLong }

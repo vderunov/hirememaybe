@@ -249,6 +249,19 @@
 
   .source {
     grid-area: source;
+    justify-self: end;
+  }
+
+  /* No room for the spend counter in the top row: it sits after the tabs. */
+  .bar:has(.spend) {
+    grid-template-areas:
+      "logo lang source"
+      "tabs tabs spend";
+  }
+
+  .spend {
+    grid-area: spend;
+    justify-self: end;
   }
 
   .tabs {

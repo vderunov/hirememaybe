@@ -16,6 +16,7 @@ import type { FitCheck } from './ui/FitPanel.tsx'
 import { Results, type RunState } from './ui/Results.tsx'
 import { goTo, RunPanel } from './ui/RunPanel.tsx'
 import { SourcesCard } from './ui/SourcesCard.tsx'
+import { SpendPill } from './ui/SpendPill.tsx'
 import { TrackerView } from './ui/TrackerView.tsx'
 
 const initial = loadSettings()
@@ -315,6 +316,7 @@ export function App() {
                   ? t.app.keyPill.error
                   : t.app.keyPill.unchecked}
           </span>
+          <SpendPill className={css.spend} />
           <fieldset className={css.lang} aria-label={t.app.langLabel}>
             {(['uk', 'en'] as const).map(l => (
               <button key={l} type="button" aria-pressed={lang === l} lang={l} onClick={() => setLang(l)}>

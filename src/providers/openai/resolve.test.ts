@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { uk } from '../../locales/uk.ts'
+import { getSpend } from '../../spend.ts'
 import { json, mockApi } from '../../test/api.ts'
 import { call, openaiError, refusal, response, say, search } from '../../test/openai.ts'
 import { resolveCompanies } from './resolve.ts'
@@ -61,4 +62,10 @@ test('refusal, no report, another tool call and API errors', async () => {
   expect(await resolveCompanies('k', 'm', ['A'])).toEqual({ ok: false, message: uk.agent.resolveRefused })
   mockApi(openaiError(429, 'insufficient_quota'))
   expect(await resolveCompanies('k', 'm', ['A'])).toEqual({ ok: false, message: uk.errors.payment('OpenAI Platform') })
+})
+
+test('counts tokens and web searches in the spend counter', async () => {
+  mockApi(json(response([search('a'), search('b'), say('nothing')], { usage: { input_tokens: 1_000_000, output_tokens: 0 } })))
+  await resolveCompanies('k', 'gpt-6.2-sol', ['SoftServe'])
+  expect(getSpend().usd).toBeCloseTo(2.02)
 })

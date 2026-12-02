@@ -4,7 +4,7 @@ import type { Job } from '../../agent/search.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage, estimateCost } from '../../lib/cost.ts'
-import { addUsage, asInput, createClient, describeError, filtered, MAX_OUTPUT, refused } from './client.ts'
+import { addUsage, asInput, createClient, describeError, filtered, MAX_OUTPUT, refused, spend } from './client.ts'
 
 const reportTool = {
   type: 'function' as const,
@@ -54,6 +54,7 @@ export async function checkFit({
         item => item.type === 'web_search_call' && item.status === 'completed' && item.action?.type === 'open_page',
       ).length
       usage = addUsage(usage, response.usage, { searches: actions.filter(a => a?.type === 'search').length, fetches: opened })
+      spend(model, response)
       // The tool returns no page text: a page opened on the vacancy's host in this run is the proof it was read.
       fetched ||= opened > 0
 

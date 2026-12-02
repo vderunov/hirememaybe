@@ -1,0 +1,61 @@
+.pill {
+  anchor-name: --spend;
+  font: 500 13px var(--mono);
+  color: var(--muted);
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+.pop {
+  margin: 0;
+  inset: 72px 16px auto auto;
+  width: 240px;
+  padding: 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: rgb(18 15 26 / 0.96);
+  color: var(--text);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+
+  @supports (position-anchor: --spend) {
+    position-anchor: --spend;
+    inset: auto;
+    top: calc(anchor(bottom) + 8px);
+    right: anchor(right);
+  }
+
+  & :global(.note) {
+    margin: 8px 0 14px;
+  }
+}
+
+.since {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.total {
+  font: 500 24px var(--mono);
+  margin: 4px 0 0;
+}
+
+@media (max-width: 560px) {
+  .pill {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+
+  .pop {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+}

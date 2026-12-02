@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { t } from '../../i18n.ts'
-import type { Usage } from '../../lib/cost.ts'
+import { emptyUsage, type Usage } from '../../lib/cost.ts'
+import { track } from '../../spend.ts'
 import { PROVIDERS } from '../registry.ts'
 
 const { label, host, console } = PROVIDERS.anthropic
@@ -63,3 +64,6 @@ export const addUsage = (sum: Usage, u: ApiUsage) => ({
   webSearches: sum.webSearches + (u.server_tool_use?.web_search_requests ?? 0),
   webFetches: sum.webFetches + (u.server_tool_use?.web_fetch_requests ?? 0),
 })
+
+// Adds one response's cost to the spend counter.
+export const spend = (model: string, u: ApiUsage) => track(addUsage(emptyUsage(), u), model)

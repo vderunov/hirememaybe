@@ -1,6 +1,7 @@
 import OpenAI from 'openai'
 import { t } from '../../i18n.ts'
-import type { Usage } from '../../lib/cost.ts'
+import { emptyUsage, type Usage } from '../../lib/cost.ts'
+import { track } from '../../spend.ts'
 import { PROVIDERS } from '../registry.ts'
 
 const { label, host, console } = PROVIDERS.openai
@@ -88,3 +89,20 @@ export function addUsage(sum: Usage, u: ApiUsage | null | undefined, tools = { s
     webFetches: sum.webFetches + tools.fetches,
   }
 }
+
+type Item = OpenAI.Responses.ResponseOutputItem
+
+export const actionOf = (item: Item) => (item.type === 'web_search_call' ? item.action : undefined)
+
+// Billed searches and opened pages, for the per-run limits and the cost estimate.
+export function countTools(output: Item[]) {
+  const actions = output.map(actionOf)
+  return {
+    searches: actions.filter(a => a?.type === 'search').length,
+    fetches: actions.filter(a => a?.type === 'open_page').length,
+  }
+}
+
+// Adds one response's cost to the spend counter.
+export const spend = (model: string, response: { usage?: ApiUsage | null; output: Item[] }) =>
+  track(addUsage(emptyUsage(), response.usage, countTools(response.output)), model)

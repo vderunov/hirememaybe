@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { REPORT_CAREERS, RESOLVE_SYSTEM, resolveRequest, toResolutions } from '../../agent/resolve.ts'
 import { t } from '../../i18n.ts'
-import { createClient, describeError, fallbackParams, isHaiku } from './client.ts'
+import { createClient, describeError, fallbackParams, isHaiku, spend } from './client.ts'
 
 const reportTool = {
   name: REPORT_CAREERS.name,
@@ -31,6 +31,7 @@ export async function resolveCompanies(apiKey: string, model: string, names: str
         messages,
         ...fallbackParams(model),
       })
+      spend(model, response.usage)
 
       // Stop reason first: a refusal or max_tokens can cut a tool call off mid-input.
       if (response.stop_reason === 'refusal') return { ok: false as const, message: t.agent.resolveRefused }

@@ -4,7 +4,7 @@ import type { Job } from '../../agent/search.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage, estimateCost } from '../../lib/cost.ts'
-import { addUsage, createClient, describeError, fallbackParams, isHaiku } from './client.ts'
+import { addUsage, createClient, describeError, fallbackParams, isHaiku, spend } from './client.ts'
 
 const reportTool = {
   name: REPORT_FIT.name,
@@ -65,6 +65,7 @@ export async function checkFit({
         { signal },
       )
       usage = addUsage(usage, message.usage)
+      spend(model, message.usage)
       fetched ||= message.content.some(b => b.type === 'web_fetch_tool_result' && b.content.type === 'web_fetch_result')
 
       if (message.stop_reason === 'refusal') return fail(t.fit.refused)

@@ -1,6 +1,6 @@
 import { REPORT_CAREERS, RESOLVE_SYSTEM, resolveRequest, toResolutions } from '../../agent/resolve.ts'
 import { t } from '../../i18n.ts'
-import { createClient, describeError, filtered, MAX_OUTPUT, refused } from './client.ts'
+import { createClient, describeError, filtered, MAX_OUTPUT, refused, spend } from './client.ts'
 
 const reportTool = {
   type: 'function' as const,
@@ -26,6 +26,7 @@ export async function resolveCompanies(apiKey: string, model: string, names: str
         { role: 'user', content: resolveRequest(names) },
       ],
     })
+    spend(model, response)
 
     // Status first: a refused or cut-off response may hold a partial report.
     if (refused(response.output) || filtered(response)) return { ok: false as const, message: t.agent.resolveRefused }

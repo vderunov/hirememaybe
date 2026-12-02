@@ -25,6 +25,13 @@ export const en: Messages = {
     skip: 'Skip to content',
   },
 
+  spend: {
+    label: 'Spent from your key',
+    since: date => `Spent since ${date}`,
+    note: 'An estimate. The exact amount is in your provider’s console.',
+    reset: 'Reset',
+  },
+
   key: {
     title: 'Your API key',
     stored: 'The key stays in your browser.',
