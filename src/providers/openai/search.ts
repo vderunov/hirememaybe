@@ -26,10 +26,6 @@ const SYSTEM = searchSystem([
 ])
 
 const MAX_TURNS = 20
-// Tool calls per request. The per-run limits are enforced in overLimit from the calls counted in each response,
-// between requests: the last one can pass a limit by up to 13 calls. max_tool_calls covers searches and
-// opened pages together, so it cannot hold either one to what is left of its own limit.
-const MAX_TOOL_CALLS = 14
 
 export async function runSearch({
   apiKey,
@@ -74,7 +70,10 @@ export async function runSearch({
           store: false,
           reasoning: { effort: 'medium' },
           max_output_tokens: MAX_OUTPUT,
-          max_tool_calls: MAX_TOOL_CALLS,
+          // Per request. The per-run limits are enforced in overLimit from the calls counted in each response,
+          // between requests: the last one can pass a limit by up to 13 calls. max_tool_calls covers searches and
+          // opened pages together, so it cannot hold either one to what is left of its own limit.
+          max_tool_calls: 14,
         },
         { signal },
       )

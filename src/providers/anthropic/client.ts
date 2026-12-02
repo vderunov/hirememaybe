@@ -65,5 +65,4 @@ export const addUsage = (sum: Usage, u: ApiUsage) => ({
   webFetches: sum.webFetches + (u.server_tool_use?.web_fetch_requests ?? 0),
 })
 
-// Adds one response's cost to the spend counter.
 export const spend = (model: string, u: ApiUsage) => track(addUsage(emptyUsage(), u), model)

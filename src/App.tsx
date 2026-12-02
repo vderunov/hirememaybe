@@ -222,7 +222,6 @@ export function App() {
     setStatus({ kind: 'checking' })
     let next: KeyStatus
     try {
-      // SDK is heavy; load it only when the user actually talks to the API.
       const { checkKey } = await providerFor(model)
       const result = await checkKey(usableKey, model)
       next = result.ok ? { kind: 'ok' } : { kind: 'error', message: result.message }

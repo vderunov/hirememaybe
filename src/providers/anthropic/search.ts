@@ -26,11 +26,9 @@ const saveJobsTool = {
   input_schema: SAVE_JOBS.schema,
 }
 
-// max_uses counts per turn, and a request that sends back only tool results continues the turn. With the
-// _20260209 tools (Sonnet, Opus) Claude calls them from code execution, so the limit applies per request;
-// with Haiku's basic tools it would apply to the whole run. Only the former gets the reset note.
-// The _20260209 tools are meant to be called from code; seen on production, Sonnet sometimes called web_fetch
-// directly with its input wrapped in "params", which the API rejects as invalid_tool_input.
+// Only the _20260209 tools (Sonnet, Opus) reset max_uses per request, so only they get the reset note.
+// Seen on production: Sonnet sometimes called web_fetch directly with its input wrapped in "params",
+// which the API rejects as invalid_tool_input.
 const SYSTEM_SONNET = searchSystem([
   'Call web_search and web_fetch only from code execution, for example `r = await web_fetch({"url": "https://jobs.dou.ua/vacancies/feeds/?search=React"})`. Never call them directly as tools.',
   'Each of your responses can open only about 10 pages. If a fetch fails with max_uses_exceeded, call save_jobs with what you have so far (an empty list is fine): the limit resets on your next response, so you can go on with the remaining sources.',
@@ -38,11 +36,11 @@ const SYSTEM_SONNET = searchSystem([
 const SYSTEM_HAIKU = searchSystem()
 
 const MAX_TURNS = 20
-const TASK_BUDGET = 200_000
-// Per request with the _20260209 tools; per run with Haiku's. overLimit enforces the per-run limits from
-// usage.server_tool_use either way; tools stay identical across turns (editing them breaks the cache).
-// So max_uses is not cut to what is left of the run: overLimit checks between requests, and the last request
-// of a Sonnet/Opus run can go past the run's limit by up to 9 fetches and 3 searches. The cost ceiling still holds.
+// max_uses counts per turn, and a request that sends back only tool results continues the turn: with the
+// _20260209 tools Claude calls them from code execution, so the limit applies per request; with Haiku's basic
+// tools, per run. max_uses is not cut to what is left of the run (editing tools breaks the cache): overLimit
+// checks between requests, so the last Sonnet/Opus request can pass the run's limit by up to 9 fetches and
+// 3 searches. The cost ceiling still holds.
 const PER_REQUEST = { search: 4, fetch: 10 }
 
 export async function runSearch({
@@ -102,7 +100,7 @@ export async function runSearch({
           messages,
           // Each turn resends the fetched pages; caching makes those re-reads cost a tenth.
           cache_control: { type: 'ephemeral' },
-          output_config: { effort: 'medium', task_budget: { type: 'tokens', total: TASK_BUDGET } },
+          output_config: { effort: 'medium', task_budget: { type: 'tokens', total: 200_000 } },
           ...fallback,
           betas: ['task-budgets-2026-03-13', ...(fallback.betas ?? [])],
         },

@@ -150,7 +150,6 @@ const cell = (v: unknown) => {
 }
 
 export function exportCsv(tracker: Tracker) {
-  const head = t.tracker.csvHead
   const rows = Object.values(tracker).map(j => [
     j.title,
     j.company,
@@ -165,5 +164,5 @@ export function exportCsv(tracker: Tracker) {
     j.note,
   ])
   // BOM so Excel opens UTF-8 Cyrillic correctly.
-  return `﻿${[head, ...rows].map(r => r.map(cell).join(',')).join('\r\n')}`
+  return `﻿${[t.tracker.csvHead, ...rows].map(r => r.map(cell).join(',')).join('\r\n')}`
 }

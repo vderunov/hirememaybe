@@ -1,8 +1,7 @@
 import { parseUrl } from '../lib/validate.ts'
 import type { Resolution } from '../sources.ts'
 
-// Finding careers pages for company names, whichever provider searches: the prompt, the report tool
-// and the checks on what it reports.
+// Finding careers pages for company names, whichever provider searches.
 
 const NAME = 'report_careers_pages'
 

@@ -18,8 +18,6 @@ export type Fit = {
   items: { requirement: string; nice: boolean; status: (typeof FIT_STATUSES)[number]; note: string; mine: boolean }[]
 }
 
-const MAX_ITEMS = 30
-
 // A short hash of what the comparison depends on. Sources are left out: they say where a fact came from.
 // So are highlights while there are none: profiles saved before highlights existed keep their stamp,
 // and their comparisons are not marked as outdated by an upgrade.
@@ -36,7 +34,7 @@ export function sanitizeFit(raw: unknown): Fit | null {
   const r = (raw ?? {}) as Record<string, unknown>
   if (!Array.isArray(r.items)) return null
   const seen = new Set<string>()
-  const items = r.items.slice(0, MAX_ITEMS).flatMap(entry => {
+  const items = r.items.slice(0, 30).flatMap(entry => {
     const i = (entry ?? {}) as Record<string, unknown>
     const requirement = text(i.requirement, 120)
     const status = FIT_STATUSES.find(s => s === i.status)

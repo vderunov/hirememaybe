@@ -103,6 +103,5 @@ export function countTools(output: Item[]) {
   }
 }
 
-// Adds one response's cost to the spend counter.
 export const spend = (model: string, response: { usage?: ApiUsage | null; output: Item[] }) =>
   track(addUsage(emptyUsage(), response.usage, countTools(response.output)), model)

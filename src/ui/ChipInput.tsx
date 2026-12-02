@@ -38,7 +38,6 @@ export function ChipInput({
   const box = useRef<HTMLDivElement>(null)
   // The chip being dragged and where it started, so a plain click is not announced as a move.
   const [drag, setDrag] = useState<{ value: string; from: number } | null>(null)
-  const dragged = drag?.value
 
   const move = (value: string, to: number) => {
     const from = values.indexOf(value)
@@ -112,7 +111,7 @@ export function ChipInput({
               data-tone={d?.tone}
               data-rest={rest || undefined}
               data-reorder={reorder || undefined}
-              data-dragged={dragged === value || undefined}
+              data-dragged={drag?.value === value || undefined}
               title={d?.title ?? (rest ? restTitle : reorder ? t.chip.drag : undefined)}
               onPointerDown={e => {
                 if (!reorder || e.button !== 0 || (e.target as Element).closest('button')) return

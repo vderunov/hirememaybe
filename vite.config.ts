@@ -2,7 +2,7 @@
 
 import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig } from 'vite'
 import { PROVIDER_IDS, PROVIDERS } from './src/providers/registry.ts'
 
 // The only external origins the app may talk to are the AI providers' APIs.
@@ -21,14 +21,6 @@ const csp = [
   "form-action 'none'",
 ].join('; ')
 
-const cspPlugin = (): Plugin => ({
-  name: 'csp',
-  apply: 'build',
-  transformIndexHtml: () => [
-    { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' },
-  ],
-})
-
 // Short commit sha in the footer shows which build is live.
 const commit = (() => {
   if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)
@@ -44,7 +36,16 @@ const commit = (() => {
 export default defineConfig({
   base: './',
   define: { __COMMIT__: JSON.stringify(commit) },
-  plugins: [react(), cspPlugin()],
+  plugins: [
+    react(),
+    {
+      name: 'csp',
+      apply: 'build',
+      transformIndexHtml: () => [
+        { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' },
+      ],
+    },
+  ],
   test: {
     environment: 'jsdom',
     setupFiles: ['src/test/setup.ts'],

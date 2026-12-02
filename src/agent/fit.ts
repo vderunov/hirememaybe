@@ -4,8 +4,7 @@ import { lang, t } from '../i18n.ts'
 import { parseUrl } from '../lib/validate.ts'
 import type { Job } from './search.ts'
 
-// Comparing one vacancy with the profile, whichever provider reads the page: the prompt, the report tool
-// and the checks on what it reports.
+// Comparing one vacancy with the profile, whichever provider reads the page.
 
 // Job sites sometimes refuse a fetch (rate limits, a slow answer). One retry after a short pause usually gets the page.
 export const RETRY_NOTE = 'The vacancy page could not be fetched. Fetch it once more, then report.'

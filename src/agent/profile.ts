@@ -1,8 +1,7 @@
 import { LIMITS, type Profile, SENIORITY, sanitizeProfile } from '../criteria.ts'
 import { t } from '../i18n.ts'
 
-// Building a candidate profile from a resume or LinkedIn, whichever provider reads the document:
-// the input, the prompt, the output schema and the checks on what comes back.
+// Building a candidate profile from a resume or LinkedIn, whichever provider reads the document.
 
 export type ProfileInput =
   | { source: 'resume' | 'linkedin'; pdf: string } // base64
@@ -44,7 +43,6 @@ Pasted LinkedIn text may contain navigation, ads and other people's profiles: us
 If a previous profile is given, merge: keep its values unless the new document is more specific or more recent, and union the skills and highlights without duplicates.
 The profile is sent with every job search, so leave out the candidate's name, email, phone, address and other contact details.`
 
-// The request that goes with the attached document.
 export function profileAsk(input: ProfileInput, previous: Profile | null) {
   const label = input.source === 'resume' ? 'resume' : 'LinkedIn profile'
   return previous

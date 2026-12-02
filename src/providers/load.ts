@@ -8,5 +8,4 @@ const loaders: Record<ProviderId, () => Promise<{ default: Provider }>> = {
   openai: () => import('./openai/index.ts'),
 }
 
-// The model picks the provider.
 export const providerFor = async (model: string) => (await loaders[modelInfo(model).provider]()).default

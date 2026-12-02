@@ -5,8 +5,7 @@ import { parseUrl, sanitizeJob } from '../lib/validate.ts'
 import { modelInfo } from '../settings.ts'
 import { onTarget } from '../sources.ts'
 
-// The search agent as the app sees it, whichever provider runs it: the job shape, the events a run reports,
-// the save_jobs tool, the per-run limits and every check on what the model returns.
+// The search agent, whichever provider runs it.
 
 export type Job = {
   url: string
@@ -107,8 +106,6 @@ export const overLimit = (usage: Usage, saved: number, model: string) =>
 // A web page the agent's final words cite. The providers require showing these as links.
 export type Source = { url: string; title: string }
 
-const MAX_SOURCES = 8
-
 // Cited pages from the final text. A cited URL becomes a link, so it passes the same checks as a saved job's URL
 // and must be on a domain the run was allowed to search (or a subdomain of one, as the providers' allowed_domains
 // match). No duplicates, a short title, at most a handful.
@@ -120,12 +117,11 @@ export function citedSources(raw: { url?: unknown; title?: unknown }[], domains:
     if (!domains.some(d => parsed.host === d || parsed.host.endsWith(`.${d}`))) continue
     const name = typeof title === 'string' && title.trim() ? title.trim() : parsed.host
     sources.push({ url: parsed.url, title: shorten(name, 90) })
-    if (sources.length === MAX_SOURCES) break
+    if (sources.length === 8) break
   }
   return sources
 }
 
-// The model's final words, shown as plain text under the results.
 export const finalSummary = (text: string) => shorten(plainText(text.trim()), MAX_SUMMARY)
 
 export function shorten(text: string, max: number) {
@@ -138,7 +134,6 @@ export function shorten(text: string, max: number) {
 // A page the provider fetched in this run: its text, lower-cased with collapsed spaces, and when it was retrieved.
 export type Page = { url: string; text: string; retrievedAt: number }
 
-// What one run has seen so far: the allowed sources, saved URLs, fetched pages and the jobs saved.
 export const newRun = (targets: { host: string; url: string }[]) => ({
   targets,
   seen: new Set<string>(),
