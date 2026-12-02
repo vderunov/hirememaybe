@@ -194,6 +194,7 @@ export const en: Messages = {
     posted: when => `posted ${when}`,
     unverifiedHint: 'The agent did not see this vacancy on a fresh page — it may already be closed. Check before you apply.',
     open: 'Open job ↗',
+    noCompany: 'company not named',
     status: title => `Status: ${title}`,
   },
 

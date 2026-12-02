@@ -65,19 +65,35 @@ function salary(v: unknown) {
   return value && /\d/.test(value) ? value : null
 }
 
+// Words the model writes when a page does not name the employer. Matched as the whole name.
+const NO_COMPANY = /^(n\/?a|none|null|unknown|anonymous|hidden|not (specified|shown|named|listed)|company|employer|[-—–?]+)$/i
+
+// The employer as named, or '' when the page does not name one: a real vacancy without a company name is
+// kept, but a placeholder is not shown as if it were a company. "Djinni (listing)" on djinni.co is the
+// board standing in for the employer; a plain "Djinni" there is Djinni's own vacancy and stays.
+function company(v: unknown, host: string) {
+  const value = text(v, 80)
+  if (!value || NO_COMPANY.test(value)) return ''
+  const site = host.replace(/^(www|jobs)\./, '').split('.')[0]
+  const bare = value
+    .replace(/\s*\(.*\)\s*$/, '')
+    .trim()
+    .toLowerCase()
+  return bare !== value.toLowerCase() && (bare === site || NO_COMPANY.test(bare)) ? '' : value
+}
+
 // One vacancy from the model or from an imported file: both are untrusted, so both go through the same caps.
-// Null when the URL is refused or the title or company is missing.
+// Null when the URL is refused or the title is missing.
 export function sanitizeJob(raw: unknown) {
   const r = (raw ?? {}) as Record<string, unknown>
   const parsed = typeof r.url === 'string' ? parseUrl(r.url, { keepQuery: true }) : 'no url'
   const title = text(r.title, 140)
-  const company = text(r.company, 80)
-  if (typeof parsed === 'string' || !title || !company) return null
+  if (typeof parsed === 'string' || !title) return null
   return {
     url: parsed.url,
     host: parsed.host,
     title,
-    company,
+    company: company(r.company, parsed.host),
     location: text(r.location, 80),
     remote: typeof r.remote === 'boolean' ? r.remote : null,
     seniority: text(r.seniority, 30),

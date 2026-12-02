@@ -59,9 +59,19 @@ test('dedupes across calls and clamps fields', () => {
   assert.equal(jobs[0].remote, null)
 })
 
-test('drops jobs without title or company', () => {
-  const { jobs } = acceptJobs([{ url: 'https://jobs.dou.ua/a', title: ' ', company: 'A' }], on('jobs.dou.ua'), new Set())
-  assert.equal(jobs.length, 0)
+test('drops jobs without a title; keeps a job whose page does not name the employer', () => {
+  const { jobs } = acceptJobs(
+    [
+      { url: 'https://jobs.dou.ua/a', title: ' ', company: 'A' },
+      { url: 'https://jobs.dou.ua/b', title: 'React Dev' },
+    ],
+    on('jobs.dou.ua'),
+    new Set(),
+  )
+  assert.deepEqual(
+    jobs.map(j => [j.url, j.company]),
+    [['https://jobs.dou.ua/b', '']],
+  )
 })
 
 test('tolerates malformed tool input', () => {

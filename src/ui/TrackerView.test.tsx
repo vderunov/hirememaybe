@@ -377,3 +377,9 @@ test('importing into a tracker that already has jobs leaves the reminder to the 
   fireEvent.change(screen.getByLabelText(uk.tracker.importJson, { selector: 'input' }), { target: { files: [file] } })
   expect(await screen.findByRole('region', { name: uk.tracker.backupTitle })).toBeTruthy()
 })
+
+test('a tracked job without a named employer says so', () => {
+  setup(addFound({}, [job('https://jobs.dou.ua/9', { company: '' })]))
+  const sub = document.querySelector('li[data-url="https://jobs.dou.ua/9"] [class*=sub]') as HTMLElement
+  expect(sub.textContent?.startsWith(`${uk.results.noCompany} · jobs.dou.ua`)).toBe(true)
+})

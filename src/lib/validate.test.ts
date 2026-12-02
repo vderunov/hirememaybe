@@ -110,3 +110,19 @@ test('a salary needs a number: placeholders the model writes instead become null
   expect(job('competitive')).toBeNull()
   expect(job(null)).toBeNull()
 })
+
+test('a placeholder instead of the employer becomes an empty company; real names stay', () => {
+  const company = (name: unknown, url = 'https://djinni.co/jobs/1') => sanitizeJob({ url, title: 'Dev', company: name })?.company
+  expect(company('Djinni (listing)')).toBe('')
+  expect(company('DOU (listing)', 'https://jobs.dou.ua/vacancies/1')).toBe('')
+  expect(company('Unknown')).toBe('')
+  expect(company('N/A')).toBe('')
+  expect(company('Not specified')).toBe('')
+  expect(company('Company (hidden)')).toBe('')
+  expect(company(undefined)).toBe('')
+  // The board's own vacancies, and names with a note in brackets, are real.
+  expect(company('Djinni')).toBe('Djinni')
+  expect(company('DOU', 'https://jobs.dou.ua/vacancies/1')).toBe('DOU')
+  expect(company('SoftServe (Kyiv)')).toBe('SoftServe (Kyiv)')
+  expect(company('Unknown Worlds')).toBe('Unknown Worlds')
+})

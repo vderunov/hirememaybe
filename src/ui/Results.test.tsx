@@ -277,3 +277,8 @@ test('completion is announced to screen readers; errors as alerts', () => {
   )
   expect(screen.getByRole('alert').textContent).toBe('Boom')
 })
+
+test('a job whose page does not name the employer says so', () => {
+  setup(run({ jobs: [job('https://jobs.dou.ua/1', { company: '' })] }))
+  expect(screen.getByText(uk.results.noCompany)).toBeTruthy()
+})

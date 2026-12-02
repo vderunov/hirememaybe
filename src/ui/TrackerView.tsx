@@ -222,7 +222,7 @@ const Row = memo(function Row({
           {job.title} ↗
         </a>
         <div className={css.sub}>
-          {job.company} · {job.host.replace(/^www\./, '')}
+          {job.company || t.results.noCompany} · {job.host.replace(/^www\./, '')}
           {job.salary && <> · {keepRange(job.salary)}</>}
           {job.matchScore > 0 && <> · {t.tracker.match(job.matchScore)}</>}
           {job.verified === false && <span className={css.unverified}> · {t.results.unverified}</span>}

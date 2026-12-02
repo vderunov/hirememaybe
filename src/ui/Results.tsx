@@ -158,7 +158,7 @@ const JobCard = memo(function JobCard({
         </div>
         <div>
           <h3>{job.title}</h3>
-          <div className={css.company}>{job.company}</div>
+          <div className={css.company}>{job.company || t.results.noCompany}</div>
         </div>
         {seen && <span className={css.seen}>{t.results.seen}</span>}
       </div>

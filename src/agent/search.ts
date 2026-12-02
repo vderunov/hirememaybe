@@ -66,7 +66,11 @@ const saveJobs = {
           properties: {
             url: { type: 'string', description: 'Direct URL of the vacancy page' },
             title: { type: 'string' },
-            company: { type: 'string' },
+            company: {
+              type: 'string',
+              description:
+                'Employer as named on the page. Empty if the page does not name it: never the job board or a placeholder',
+            },
             location: { ...nullableString, description: 'City or country, as written in the vacancy' },
             remote: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
             seniority: { ...nullableString, description: 'junior, middle, senior, lead, ...' },
