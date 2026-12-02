@@ -288,6 +288,8 @@ a[aria-disabled="true"] {
     border: 1px solid var(--line-2);
     background: rgb(0 0 0 / 0.3);
     color: var(--text);
+    white-space: nowrap;
+    line-height: 1.9;
   }
 }
 

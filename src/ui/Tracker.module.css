@@ -22,8 +22,13 @@
   gap: 10px;
   margin: 28px 0 16px;
 
+  /* Four columns: "All" spans two, so the seven tiles fill two full rows. */
   @media (max-width: 900px) {
     grid-template-columns: repeat(4, 1fr);
+
+    & button:first-child {
+      grid-column: span 2;
+    }
   }
 
   /* Two columns: "All" takes a full row, so the six statuses fill three rows with no orphan. */
@@ -169,9 +174,11 @@
     color: var(--muted);
   }
 
+  /* Stacked rows are about twice as tall: a 92px guess made the page grow by half while scrolling. */
   @media (max-width: 760px) {
     grid-template-columns: 1fr;
     gap: 8px;
+    contain-intrinsic-size: auto 200px;
   }
 }
 

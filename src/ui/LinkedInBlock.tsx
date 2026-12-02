@@ -61,15 +61,18 @@ export function LinkedInBlock({
           </a>
         </li>
         <li>
-          {tab === 'pdf' ? (
-            <>
-              {t.linkedin.press} <kbd lang="en">{t.linkedin.resources}</kbd> → <kbd lang="en">{t.linkedin.savePdf}</kbd>
-            </>
-          ) : (
-            <>
-              <kbd>Ctrl/⌘ A</kbd> → <kbd>Ctrl/⌘ C</kbd> → {t.linkedin.pasteHere}
-            </>
-          )}
+          {/* One flex item, so the words and keys wrap as text instead of squeezing into columns. */}
+          <span>
+            {tab === 'pdf' ? (
+              <>
+                {t.linkedin.press} <kbd lang="en">{t.linkedin.resources}</kbd> → <kbd lang="en">{t.linkedin.savePdf}</kbd>
+              </>
+            ) : (
+              <>
+                <kbd>Ctrl/⌘ A</kbd> → <kbd>Ctrl/⌘ C</kbd> → {t.linkedin.pasteHere}
+              </>
+            )}
+          </span>
         </li>
       </ol>
 
