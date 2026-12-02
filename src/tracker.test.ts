@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import { expect, test } from 'vitest'
-import { addFound, exportCsv, exportJson, importJobs, loadTracker, remove, saveTracker, setFit, update } from './tracker.ts'
+import {
+  addFound,
+  exportCsv,
+  exportJson,
+  importJobs,
+  loadTracker,
+  markVerified,
+  remove,
+  saveTracker,
+  setFit,
+  update,
+} from './tracker.ts'
 
 const job = (url: string) => ({
   url,
@@ -24,6 +35,17 @@ test('addFound keeps status and notes of known jobs', () => {
   assert.equal(t['https://jobs.dou.ua/a'].status, 'applied')
   assert.equal(t['https://jobs.dou.ua/a'].note, 'HR Олена')
   assert.equal(t['https://jobs.dou.ua/b'].status, 'new')
+})
+
+test('markVerified clears "may be closed" on known jobs and ignores unknown URLs', () => {
+  const t = addFound({}, [
+    { ...job('https://jobs.dou.ua/a'), verified: false },
+    { ...job('https://jobs.dou.ua/b'), verified: false },
+  ])
+  const next = markVerified(t, ['https://jobs.dou.ua/a', 'https://jobs.dou.ua/gone'])
+  expect(next['https://jobs.dou.ua/a'].verified).toBe(true)
+  expect(next['https://jobs.dou.ua/b'].verified).toBe(false)
+  expect(next['https://jobs.dou.ua/gone']).toBeUndefined()
 })
 
 test('appliedAt is set once, on the first "applied"', () => {

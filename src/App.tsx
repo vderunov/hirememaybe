@@ -9,7 +9,7 @@ import { providerFor } from './providers/load.ts'
 import { PROVIDERS, type ProviderId } from './providers/registry.ts'
 import { loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
 import { loadSources, markSearched, type Sources, saveSources, searchTargets } from './sources.ts'
-import { addFound, loadTracker, type Status, saveTracker, setFit, type Tracker, update } from './tracker.ts'
+import { addFound, loadTracker, markVerified, type Status, saveTracker, setFit, type Tracker, update } from './tracker.ts'
 import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
 import { CriteriaCard } from './ui/CriteriaCard.tsx'
 import type { FitCheck } from './ui/FitPanel.tsx'
@@ -113,6 +113,10 @@ export function App() {
             setRun(r => r && { ...r, progress: { phase: event.phase, step: event.step } })
           } else if (event.type === 'log') {
             setRun(r => r && { ...r, log: [...r.log, { text: event.text, tone: event.tone }] })
+          } else if (event.type === 'verified') {
+            const urls = event.urls
+            updateTracker(t => markVerified(t, urls))
+            setRun(r => r && { ...r, jobs: r.jobs.map(j => (urls.includes(j.url) ? { ...j, verified: true } : j)) })
           } else {
             setRun(r => r && { ...r, usage: event.usage })
           }

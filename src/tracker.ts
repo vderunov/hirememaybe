@@ -58,6 +58,13 @@ export function addFound(tracker: Tracker, jobs: Job[]) {
   return next
 }
 
+// Jobs the agent saved first and opened later in the same run: no longer "may be closed".
+export function markVerified(tracker: Tracker, urls: string[]) {
+  const next = { ...tracker }
+  for (const url of urls) if (next[url]) next[url] = { ...next[url], verified: true }
+  return next
+}
+
 export function update(tracker: Tracker, url: string, patch: Partial<Pick<Tracked, 'status' | 'note'>>) {
   const job = tracker[url]
   if (!job) return tracker

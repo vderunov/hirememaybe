@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { searchSystem, userMessage } from '../../agent/prompt.ts'
-import { finalSummary, overLimit, type Page, SAVE_JOBS, type SearchEvent, saveJobs } from '../../agent/search.ts'
+import { finalSummary, newRun, overLimit, type Page, recheck, SAVE_JOBS, type SearchEvent, saveJobs } from '../../agent/search.ts'
 import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
@@ -66,14 +66,13 @@ export async function runSearch({
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10)) },
   ]
-  const seen = new Set<string>()
-  const pages: Page[] = []
+  const run = newRun(targets)
   let usage = emptyUsage()
   let retries = 0
 
   try {
     for (let turn = 0; turn < MAX_TURNS; turn++) {
-      if (overLimit(usage, seen.size, model)) return { ok: true as const, usage, summary: t.agent.limitReached }
+      if (overLimit(usage, run.seen.size, model)) return { ok: true as const, usage, summary: t.agent.limitReached }
       const stream = client.beta.messages.stream(
         {
           model,
@@ -111,7 +110,7 @@ export async function runSearch({
       }
 
       usage = addUsage(usage, message.usage)
-      collectPages(message.content, pages)
+      collectPages(message.content, run.pages)
       onEvent({ type: 'usage', usage })
 
       if (message.stop_reason === 'refusal') return { ok: false as const, usage, message: t.agent.refused }
@@ -138,7 +137,7 @@ export async function runSearch({
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = calls.map(call => {
         if (call.name !== SAVE_JOBS.name)
           return { type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'Unknown tool' }
-        return { type: 'tool_result', tool_use_id: call.id, content: saveJobs(call.input, { targets, seen, pages }, onEvent) }
+        return { type: 'tool_result', tool_use_id: call.id, content: saveJobs(call.input, run, onEvent) }
       })
       messages.push({ role: 'user', content: results })
     }
@@ -147,6 +146,8 @@ export async function runSearch({
     if (error instanceof Anthropic.APIUserAbortError || signal.aborted)
       return { ok: true as const, usage, summary: t.agent.stopped, stopped: true }
     return { ok: false as const, usage, message: describeError(error) }
+  } finally {
+    recheck(run, onEvent)
   }
 }
 

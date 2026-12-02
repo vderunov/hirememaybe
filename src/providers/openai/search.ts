@@ -1,6 +1,16 @@
 import OpenAI from 'openai'
 import { searchSystem, userMessage } from '../../agent/prompt.ts'
-import { finalSummary, overLimit, type Page, type Phase, SAVE_JOBS, type SearchEvent, saveJobs } from '../../agent/search.ts'
+import {
+  finalSummary,
+  newRun,
+  overLimit,
+  type Page,
+  type Phase,
+  recheck,
+  SAVE_JOBS,
+  type SearchEvent,
+  saveJobs,
+} from '../../agent/search.ts'
 import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
@@ -44,14 +54,13 @@ export async function runSearch({
     { role: 'developer', content: SYSTEM },
     { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10)) },
   ]
-  const seen = new Set<string>()
-  const pages: Page[] = []
+  const run = newRun(targets)
   let usage = emptyUsage()
   let retries = 0
 
   try {
     for (let turn = 0; turn < MAX_TURNS; turn++) {
-      if (overLimit(usage, seen.size, model)) return { ok: true as const, usage, summary: t.agent.limitReached }
+      if (overLimit(usage, run.seen.size, model)) return { ok: true as const, usage, summary: t.agent.limitReached }
       // Nothing is stored on OpenAI's side: each turn resends the whole conversation, reasoning included.
       const stream = client.responses.stream(
         {
@@ -87,7 +96,7 @@ export async function runSearch({
 
       const output = response.output
       usage = addUsage(usage, response.usage, countTools(output))
-      collectPages(output, pages)
+      collectPages(output, run.pages)
       onEvent({ type: 'usage', usage })
 
       if (response.status === 'failed') return { ok: false as const, usage, message: describeFailure(response) }
@@ -115,7 +124,7 @@ export async function runSearch({
         input.push({
           type: 'function_call_output',
           call_id: call.call_id,
-          output: saveJobs(call.parsed_arguments, { targets, seen, pages }, onEvent),
+          output: saveJobs(call.parsed_arguments, run, onEvent),
         })
       }
     }
@@ -124,6 +133,8 @@ export async function runSearch({
     if (error instanceof OpenAI.APIUserAbortError || signal.aborted)
       return { ok: true as const, usage, summary: t.agent.stopped, stopped: true }
     return { ok: false as const, usage, message: describeError(error) }
+  } finally {
+    recheck(run, onEvent)
   }
 }
 

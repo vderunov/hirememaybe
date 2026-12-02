@@ -190,6 +190,43 @@ test('search end to end: cards, tracker, seen jobs, status from a card', async (
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(uk.app.heroStart + uk.app.heroAccent)
 })
 
+test('a job whose page the agent opens after saving it loses "may be closed" in the card and the tracker; others keep it', async () => {
+  const saved = job(1, 'Senior React', 91)
+  const fetched = {
+    type: 'web_fetch_tool_result',
+    tool_use_id: 'srvtoolu_1',
+    content: {
+      type: 'web_fetch_result',
+      url: saved.url,
+      retrieved_at: new Date().toISOString(),
+      content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'Senior React' } },
+    },
+  }
+  mockApi(body =>
+    (body.messages as unknown[]).length === 1
+      ? sse(message([toolUse('save_jobs', { jobs: [saved, job(2, 'Frontend Dev', 64)] })], 'tool_use'))
+      : sse(
+          message([
+            { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_fetch', input: { url: saved.url } },
+            fetched,
+            text('Готово.'),
+          ]),
+        ),
+  )
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
+  await user.click(runButton())
+  expect(await screen.findByText(uk.agent.rechecked(1))).toBeTruthy()
+  // Only the opened one is verified; the other still may be closed.
+  expect(screen.getAllByText(uk.results.unverified)).toHaveLength(1)
+  const cards = screen.getAllByRole('article')
+  expect(within(cards[0]).queryByText(uk.results.unverified)).toBeNull()
+  expect(within(cards[1]).getByText(uk.results.unverified)).toBeTruthy()
+  const stored = JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs
+  expect(stored.map((j: { verified: boolean }) => j.verified)).toEqual([true, false])
+})
+
 test('search error is shown in results', async () => {
   mockApi(apiError(401, 'authentication_error'))
   const user = await renderApp()

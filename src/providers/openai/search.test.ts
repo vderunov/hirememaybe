@@ -121,6 +121,18 @@ describe('runSearch with OpenAI', () => {
     })
   })
 
+  test('a job saved before the agent opened its page is verified at the end of the run', async () => {
+    // Found on production: the agent saved vacancies, then opened their pages in a later turn.
+    mockApi(
+      save([vacancy('https://jobs.dou.ua/v/1'), vacancy('https://jobs.dou.ua/v/2')], 'call_1'),
+      stream(response([openPage('https://jobs.dou.ua/v/2'), say('Готово.')])),
+    )
+    const r = run()
+    await r.promise
+    expect(r.events.filter(e => e.type === 'verified')).toEqual([{ type: 'verified', urls: ['https://jobs.dou.ua/v/2'] }])
+    expect(r.logs().at(-1)).toBe(uk.agent.rechecked(1))
+  })
+
   test('an unknown tool gets an error result', async () => {
     const { requests } = mockApi(stream(response([call('delete_everything', {}, 'call_x')])), done())
     await run().promise

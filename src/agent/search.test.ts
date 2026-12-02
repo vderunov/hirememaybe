@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, expect, test } from 'vitest'
-import { acceptJobs, isVerified, shorten } from './search.ts'
+import { uk } from '../locales/uk.ts'
+import { acceptJobs, isVerified, newRun, recheck, type SearchEvent, saveJobs, shorten } from './search.ts'
 
 // Sources as acceptJobs sees them: host plus the source URL.
 const on = (...hosts: string[]) => hosts.map(host => ({ host, url: `https://${host}` }))
@@ -176,4 +177,30 @@ test('with only the Top-50 source, DOU jobs of other companies are rejected', ()
   )
   expect(jobs.map(j => j.url)).toEqual(['https://jobs.dou.ua/companies/softserve/vacancies/1'])
   expect(rejected).toBe(1)
+})
+
+describe('recheck at the end of a run', () => {
+  const vacancy = (url: string) => ({ ...job(url), location: null, remote: null, seniority: null, salary: null, postedAt: null })
+  const page = (url: string) => ({ url, text: '', retrievedAt: Date.now() })
+
+  test('a job saved before its page was opened is verified at the end', () => {
+    const run = newRun(on('jobs.dou.ua'))
+    const events: SearchEvent[] = []
+    saveJobs({ jobs: [vacancy('https://jobs.dou.ua/v/1'), vacancy('https://jobs.dou.ua/v/2')] }, run, e => events.push(e))
+    expect(run.saved.map(j => j.verified)).toEqual([false, false])
+
+    run.pages.push(page('https://jobs.dou.ua/v/2'))
+    events.length = 0
+    recheck(run, e => events.push(e))
+    expect(events).toEqual([
+      { type: 'verified', urls: ['https://jobs.dou.ua/v/2'] },
+      { type: 'log', text: uk.agent.rechecked(1), tone: 'ok' },
+    ])
+    expect(run.saved.map(j => j.verified)).toEqual([false, true])
+
+    // Nothing new to verify: no events, and a job verified once is not reported again.
+    events.length = 0
+    recheck(run, e => events.push(e))
+    expect(events).toEqual([])
+  })
 })

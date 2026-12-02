@@ -31,6 +31,8 @@ export type SearchEvent =
   | { type: 'jobs'; jobs: Job[] }
   | { type: 'usage'; usage: Usage }
   | { type: 'progress'; phase: Phase; step: number }
+  // Jobs saved earlier in the run whose page the agent opened later: they are verified after all.
+  | { type: 'verified'; urls: string[] }
 
 const nullableString = { anyOf: [{ type: 'string' }, { type: 'null' }] }
 
@@ -115,21 +117,41 @@ export function shorten(text: string, max: number) {
 // A page the provider fetched in this run: its text, lower-cased with collapsed spaces, and when it was retrieved.
 export type Page = { url: string; text: string; retrievedAt: number }
 
+// What one run has seen so far: the allowed sources, saved URLs, fetched pages and the jobs saved.
+export const newRun = (targets: { host: string; url: string }[]) => ({
+  targets,
+  seen: new Set<string>(),
+  pages: [] as Page[],
+  saved: [] as Job[],
+})
+
+export type Run = ReturnType<typeof newRun>
+
 // One save_jobs call: validate the jobs, mark the verified ones, report them, and return the tool result text.
-export function saveJobs(
-  input: unknown,
-  { targets, seen, pages }: { targets: { host: string; url: string }[]; seen: Set<string>; pages: Page[] },
-  onEvent: (event: SearchEvent) => void,
-) {
+export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent) => void) {
   const raw = (input as { jobs?: unknown }).jobs
-  const { jobs: accepted, rejected } = acceptJobs(Array.isArray(raw) ? raw.slice(0, MAX_JOBS_PER_CALL) : [], targets, seen)
-  const checked = accepted.map(job => ({ ...job, verified: isVerified(job, pages) }))
+  const { jobs: accepted, rejected } = acceptJobs(
+    Array.isArray(raw) ? raw.slice(0, MAX_JOBS_PER_CALL) : [],
+    run.targets,
+    run.seen,
+  )
+  const checked = accepted.map(job => ({ ...job, verified: isVerified(job, run.pages) }))
+  run.saved.push(...checked)
   if (checked.length) onEvent({ type: 'jobs', jobs: checked })
   const unverified = checked.filter(job => !job.verified).length
   onEvent({ type: 'log', text: t.agent.saved(checked.length, unverified), tone: unverified ? 'warn' : 'ok' })
   // Counts only: echoing model-chosen URLs back would give them the authority of a tool result.
   const note = rejected ? ` Rejected ${rejected} (invalid or not on an allowed source).` : ''
   return `Saved ${accepted.length}.${note}`
+}
+
+// At the end of a run, however it ended: the agent often opens a vacancy page after saving it.
+export function recheck(run: Run, onEvent: (event: SearchEvent) => void) {
+  const urls = run.saved.filter(job => !job.verified && isVerified(job, run.pages)).map(job => job.url)
+  if (urls.length === 0) return
+  run.saved = run.saved.map(job => (urls.includes(job.url) ? { ...job, verified: true } : job))
+  onEvent({ type: 'verified', urls })
+  onEvent({ type: 'log', text: t.agent.rechecked(urls.length), tone: 'ok' })
 }
 
 // Checked on our side, not trusted from the model: a fresh page from this run must be the vacancy itself,
