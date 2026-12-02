@@ -59,6 +59,8 @@ describe('runSearch', () => {
     expect(body.messages[0].content).toContain('Keywords: React')
     // Claude's per-response tool limit resets, so the agent is told to carry on after max_uses_exceeded.
     expect(body.system).toContain('If a fetch fails with max_uses_exceeded, call save_jobs with what you have so far')
+    // The _20260209 tools are called from code; a direct call once came back as invalid_tool_input.
+    expect(body.system).toContain('Call web_search and web_fetch only from code execution')
   })
 
   test('Haiku uses the basic web tools and no fallback', async () => {
@@ -74,6 +76,7 @@ describe('runSearch', () => {
     expect(body.tools[0].max_uses).toBe(10)
     expect(body.tools[1].max_uses).toBe(30)
     expect(body.system).not.toContain('max_uses_exceeded')
+    expect(body.system).not.toContain('only from code execution')
   })
 
   test('the summary keeps the web search citations of its text as sources', async () => {

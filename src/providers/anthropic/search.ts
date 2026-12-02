@@ -28,8 +28,11 @@ const saveJobsTool = {
 
 // max_uses counts per turn, and a request that sends back only tool results continues the turn. With the
 // _20260209 tools (Sonnet, Opus) Claude calls them from code execution, so the limit applies per request;
-// with Haiku's basic tools it would apply to the whole run. Only the former gets this note.
+// with Haiku's basic tools it would apply to the whole run. Only the former gets the reset note.
+// The _20260209 tools are meant to be called from code; seen on production, Sonnet sometimes called web_fetch
+// directly with its input wrapped in "params", which the API rejects as invalid_tool_input.
 const SYSTEM_SONNET = searchSystem([
+  'Call web_search and web_fetch only from code execution, for example `r = await web_fetch({"url": "https://jobs.dou.ua/vacancies/feeds/?search=React"})`. Never call them directly as tools.',
   'Each of your responses can open only about 10 pages. If a fetch fails with max_uses_exceeded, call save_jobs with what you have so far (an empty list is fine): the limit resets on your next response, so you can go on with the remaining sources.',
 ])
 const SYSTEM_HAIKU = searchSystem()
