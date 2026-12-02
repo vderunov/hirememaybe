@@ -71,7 +71,11 @@ export const SAVE_JOBS = {
                 'Employer as named on the page. Empty if the page does not name it: never the job board or a placeholder',
             },
             location: { ...nullableString, description: 'City or country, as written in the vacancy' },
-            remote: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
+            remote: {
+              anyOf: [{ type: 'boolean' }, { type: 'null' }],
+              description:
+                'true only if the whole job can be done remotely; false for office or hybrid work with office days; null if the page does not say',
+            },
             seniority: { ...nullableString, description: 'junior, middle, senior, lead, ...' },
             salary: {
               ...nullableString,

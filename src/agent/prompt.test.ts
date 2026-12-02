@@ -148,3 +148,9 @@ test('provider notes join the how-to-work list, before the closing summary rule'
 test('keywords are preferences, not a strict filter', () => {
   expect(SYSTEM).toContain('not a strict filter: a vacancy does not need every keyword')
 })
+
+test('scoring counts salary and years', () => {
+  expect(SYSTEM).toContain('language, years of experience, salary)')
+  expect(SYSTEM).toContain('range ends below it, matchScore is at most 60 and matchReason states both numbers')
+  expect(SYSTEM).toContain('A vacancy that shows no salary is not marked down for it.')
+})

@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, expect, test } from 'vitest'
 import { uk } from '../locales/uk.ts'
-import { acceptJobs, citedSources, isVerified, newRun, recheck, type SearchEvent, saveJobs, shorten } from './search.ts'
+import {
+  acceptJobs,
+  citedSources,
+  isVerified,
+  newRun,
+  recheck,
+  SAVE_JOBS,
+  type SearchEvent,
+  saveJobs,
+  shorten,
+} from './search.ts'
 
 // Sources as acceptJobs sees them: host plus the source URL.
 const on = (...hosts: string[]) => hosts.map(host => ({ host, url: `https://${host}` }))
@@ -313,4 +323,9 @@ test('citedSources links only valid pages on the allowed domains, normalized', (
       ['djinni.co'],
     ),
   ).toEqual([{ url: 'https://www.djinni.co/jobs/2', title: 'subdomain' }])
+})
+
+test('hybrid work is not remote', () => {
+  const remote = SAVE_JOBS.schema.properties.jobs.items.properties.remote
+  expect(remote.description).toContain('false for office or hybrid work with office days')
 })
