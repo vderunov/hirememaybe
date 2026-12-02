@@ -36,6 +36,9 @@ const commit = (() => {
 export default defineConfig({
   base: './',
   define: { __COMMIT__: JSON.stringify(commit) },
+  // Each provider's SDK is imported lazily, so the dev server finds it only on first use, re-bundles and
+  // reloads the page, dropping whatever was in progress (a resume being read). Bundling both up front avoids it.
+  optimizeDeps: { include: ['@anthropic-ai/sdk', 'openai'] },
   plugins: [
     react(),
     {
