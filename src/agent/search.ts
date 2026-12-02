@@ -169,7 +169,8 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
 export function recheck(run: Run, onEvent: (event: SearchEvent) => void) {
   const urls = run.saved.filter(job => !job.verified && isVerified(job, run.pages)).map(job => job.url)
   if (urls.length === 0) return
-  run.saved = run.saved.map(job => (urls.includes(job.url) ? { ...job, verified: true } : job))
+  const verified = new Set(urls)
+  run.saved = run.saved.map(job => (verified.has(job.url) ? { ...job, verified: true } : job))
   onEvent({ type: 'verified', urls })
   onEvent({ type: 'log', text: t.agent.rechecked(urls.length), tone: 'ok' })
 }

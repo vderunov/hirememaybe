@@ -46,7 +46,8 @@ function setup(initial: Criteria = base(), apiKey = 'sk-ant-x') {
         onKeyWorks={onKeyWorks}
         onChange={patch => {
           changes.push(patch)
-          setCriteria(c => (state = { ...c, ...patch }))
+          state = { ...state, ...patch }
+          setCriteria(state)
         }}
       />
     )

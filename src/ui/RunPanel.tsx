@@ -3,17 +3,8 @@ import { type Criteria, hasCriteria } from '../criteria.ts'
 import { t } from '../i18n.ts'
 import { modelInfo } from '../settings.ts'
 import { customTargets, RUN_CUSTOM, type Sources, searchTargets, unresolvedNames } from '../sources.ts'
+import { goTo } from './goTo.ts'
 import css from './Run.module.css'
-
-// A blocked run button takes the user to the card that unblocks it: scroll there and focus the control
-// that fixes it. For sources that is the first board switch: turning a board back on is the usual fix.
-export function goTo(step: string) {
-  const card = document.querySelector(`[data-step="${step}"]`)
-  const selector = step === 'sources' ? '[role="switch"]' : 'input:not([type="checkbox"], [type="file"]), textarea'
-  const field = card?.querySelector<HTMLElement>(selector)
-  card?.scrollIntoView({ block: 'center' })
-  field?.focus({ preventScroll: true })
-}
 
 export const RunPanel = memo(function RunPanel({
   apiKey,

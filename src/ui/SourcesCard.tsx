@@ -88,7 +88,8 @@ export const SourcesCard = memo(function SourcesCard({
         flushSync(() =>
           onChange(s => {
             const resolved = { ...s.resolved }
-            for (const [name, r] of Object.entries(result.resolved)) if (s.custom.includes(name)) resolved[name] = r
+            const listed = new Set(s.custom)
+            for (const [name, r] of Object.entries(result.resolved)) if (listed.has(name)) resolved[name] = r
             return { ...s, resolved }
           }),
         )
@@ -202,8 +203,9 @@ export const SourcesCard = memo(function SourcesCard({
         values={sources.custom}
         onChange={custom => {
           // Forget what we resolved for names the user removed.
+          const listed = new Set(custom)
           const keep = <T,>(record: Record<string, T>) =>
-            Object.fromEntries(Object.entries(record).filter(([name]) => custom.includes(name)))
+            Object.fromEntries(Object.entries(record).filter(([name]) => listed.has(name)))
           onChange(s => ({ ...s, custom, resolved: keep(s.resolved), lastSearched: keep(s.lastSearched) }))
         }}
         max={MAX_CUSTOM}

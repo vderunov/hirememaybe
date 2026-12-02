@@ -13,8 +13,9 @@ import { addFound, loadTracker, markVerified, type Status, saveTracker, setFit, 
 import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
 import { CriteriaCard } from './ui/CriteriaCard.tsx'
 import type { FitCheck } from './ui/FitPanel.tsx'
+import { goTo } from './ui/goTo.ts'
 import { Results, type RunState } from './ui/Results.tsx'
-import { goTo, RunPanel } from './ui/RunPanel.tsx'
+import { RunPanel } from './ui/RunPanel.tsx'
 import { SourcesCard } from './ui/SourcesCard.tsx'
 import { SpendPill } from './ui/SpendPill.tsx'
 import { TrackerView } from './ui/TrackerView.tsx'
@@ -83,7 +84,8 @@ export function App() {
     if (Object.keys(prev).length === 0 && Object.keys(next).length > 0) keepStorage()
     trackerRef.current = next
     setTracker(next)
-    setStorageFull(f => ({ ...f, tracker: !saveTracker(next) }))
+    const saved = saveTracker(next)
+    setStorageFull(f => ({ ...f, tracker: !saved }))
   }, [])
 
   // Saved here, not inside a state updater: React may run an updater twice, and a save is a side effect.
@@ -91,14 +93,16 @@ export function App() {
     const next = fn(sourcesRef.current)
     sourcesRef.current = next
     setSources(next)
-    setStorageFull(f => ({ ...f, sources: !saveSources(next) }))
+    const saved = saveSources(next)
+    setStorageFull(f => ({ ...f, sources: !saved }))
   }, [])
 
   const updateCriteria = useCallback((patch: Partial<Criteria>) => {
     const next = { ...criteriaRef.current, ...patch }
     criteriaRef.current = next
     setCriteria(next)
-    setStorageFull(f => ({ ...f, criteria: !saveCriteria(next) }))
+    const saved = saveCriteria(next)
+    setStorageFull(f => ({ ...f, criteria: !saved }))
   }, [])
   const abort = useRef<AbortController | null>(null)
   // The start button becomes Stop in the same place, so a quick second Enter would cancel the search
@@ -155,8 +159,9 @@ export function App() {
             setRun(r => r && { ...r, log: [...r.log, { text: event.text, tone: event.tone }] })
           } else if (event.type === 'verified') {
             const urls = event.urls
+            const verified = new Set(urls)
             updateTracker(t => markVerified(t, urls))
-            setRun(r => r && { ...r, jobs: r.jobs.map(j => (urls.includes(j.url) ? { ...j, verified: true } : j)) })
+            setRun(r => r && { ...r, jobs: r.jobs.map(j => (verified.has(j.url) ? { ...j, verified: true } : j)) })
           } else {
             setRun(r => r && { ...r, usage: event.usage })
           }
