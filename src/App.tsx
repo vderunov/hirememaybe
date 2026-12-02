@@ -383,7 +383,7 @@ export function App() {
             GitHub
           </a>{' '}
           ·{' '}
-          <a href={`${REPO}/commit/${__COMMIT__}`} target="_blank" rel="noopener noreferrer">
+          <a className={css.build} href={`${REPO}/commit/${__COMMIT__}`} target="_blank" rel="noopener noreferrer">
             {__COMMIT__}
           </a>
         </div>

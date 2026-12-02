@@ -207,6 +207,13 @@
   & a {
     color: var(--muted);
   }
+
+  & .build {
+    color: inherit;
+    opacity: 0.6;
+    font-size: 11px;
+    text-decoration: none;
+  }
 }
 
 @media (max-width: 560px) {
