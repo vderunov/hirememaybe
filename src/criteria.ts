@@ -40,7 +40,7 @@ export const LIMITS = {
   skills: 100, // a safety cap, not a product limit: stops a crafted document from stuffing the search prompt
   skillLength: 40,
   languages: 6,
-  languageLength: 30,
+  languageLength: 50,
   location: 80,
   salary: 60,
   summary: 600,

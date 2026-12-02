@@ -42,7 +42,7 @@ test('addFound keeps status and notes of known jobs', () => {
   assert.equal(t['https://jobs.dou.ua/b'].status, 'new')
 })
 
-test('a tracked job found again verified is no longer "may be closed"; status and note stay', () => {
+test('a tracked job found again verified is no longer "not confirmed"; status and note stay', () => {
   let t = addFound({}, [{ ...job('https://jobs.dou.ua/a'), verified: false }])
   t = update(t, 'https://jobs.dou.ua/a', { status: 'saved', note: 'later' })
   const before = t['https://jobs.dou.ua/a']
@@ -69,7 +69,7 @@ test('a tracked job found again takes the new match; status, note, dates and the
   expect(t['https://jobs.dou.ua/a']).toEqual({ ...before, matchScore: 45, matchReason: 'Node тут лише частково.' })
 })
 
-test('a new match does not change how "may be closed" and "from a file" are cleared', () => {
+test('a new match does not change how "not confirmed" and "from a file" are cleared', () => {
   const file = JSON.stringify({ jobs: [{ ...job('https://jobs.dou.ua/a'), verified: false, updatedAt: '2026-11-01T10:00:00Z' }] })
   let t = importJobs({}, file).tracker
   expect(t['https://jobs.dou.ua/a']).toMatchObject({ fromFile: true, verified: false, matchScore: 80 })
@@ -83,7 +83,7 @@ test('a new match does not change how "may be closed" and "from a file" are clea
   expect(Object.keys(addFound(t, [job('https://jobs.dou.ua/a'), job('https://jobs.dou.ua/a')]))).toHaveLength(1)
 })
 
-test('markVerified clears "may be closed" on known jobs and ignores unknown URLs', () => {
+test('markVerified clears "not confirmed" on known jobs and ignores unknown URLs', () => {
   const t = addFound({}, [
     { ...job('https://jobs.dou.ua/a'), verified: false },
     { ...job('https://jobs.dou.ua/b'), verified: false },

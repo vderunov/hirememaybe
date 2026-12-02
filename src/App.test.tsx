@@ -280,7 +280,7 @@ test('a search still running keeps its results when the tracker is emptied', asy
   expect(runButton().textContent).toBe(uk.run.stop)
 })
 
-test('a job whose page the agent opens after saving it loses "may be closed" in the card and the tracker; others keep it', async () => {
+test('a job whose page the agent opens after saving it loses "not confirmed" in the card and the tracker; others keep it', async () => {
   const saved = job(1, 'Senior React', 91)
   const fetched = {
     type: 'web_fetch_tool_result',

@@ -54,7 +54,7 @@ export function saveTracker(tracker: Tracker) {
 }
 
 // New jobs start as "new"; jobs already tracked keep the user's status and notes.
-// A tracked job the agent opened again is no longer "may be closed", and one from a file that a search here
+// A tracked job the agent opened again is no longer "not confirmed", and one from a file that a search here
 // found too is on a chosen source. Its match is the latest search's: the request may have changed since.
 export function addFound(tracker: Tracker, jobs: Job[]) {
   const next = { ...tracker }
@@ -80,7 +80,7 @@ export const knownUrls = (tracker: Tracker, targets: Parameters<typeof onTarget>
     .slice(0, 100)
     .map(job => job.url)
 
-// Jobs the agent saved first and opened later in the same run: no longer "may be closed".
+// Jobs the agent saved first and opened later in the same run: no longer "not confirmed".
 export function markVerified(tracker: Tracker, urls: string[]) {
   const next = { ...tracker }
   for (const url of urls) if (next[url]) next[url] = { ...next[url], verified: true }

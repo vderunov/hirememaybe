@@ -97,6 +97,9 @@ test('sanitizeProfile caps every field to the edit form limits', async () => {
   expect(p.skills).toHaveLength(42)
   expect(p.skills.slice(0, 2)).toEqual(['React', 'S'.repeat(40)])
   expect(p.languages).toHaveLength(6)
+  // Long enough for a level in words, as LinkedIn writes it: no cut mid-word.
+  const linkedin = 'Ukrainian — Native or bilingual proficiency'
+  expect(sanitizeProfile({ languages: [linkedin, 'L'.repeat(80)] }).languages).toEqual([linkedin, 'L'.repeat(50)])
   expect(p.location).toBeNull()
   expect(p.summary).toHaveLength(600)
   expect(p.sources).toEqual(['resume', 'linkedin'])

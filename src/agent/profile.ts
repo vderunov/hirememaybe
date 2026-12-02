@@ -22,7 +22,12 @@ export const PROFILE_SCHEMA = {
       items: { type: 'string' },
       description: 'All technologies and tools from the documents, canonical names, most relevant first',
     },
-    languages: { type: 'array', items: { type: 'string' }, description: 'Spoken languages with level, e.g. "English B2"' },
+    languages: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'Spoken languages, each as the language and its CEFR level or "native", e.g. "English B2", "Ukrainian native". LinkedIn levels map to Elementary A2, Limited working B1, Professional working B2, Full professional C1, Native or bilingual native',
+    },
     location: nullable('string'),
     salary: {
       ...nullable('string'),
