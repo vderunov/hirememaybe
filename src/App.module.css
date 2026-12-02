@@ -94,6 +94,9 @@
     background-clip: text;
     color: transparent;
     padding-right: 0.06em;
+    /* Gradient paints only inside the box; line-height 0.98 cuts descenders (g). Extend down, keep spacing. */
+    padding-bottom: 0.2em;
+    margin-bottom: -0.2em;
   }
 }
 
