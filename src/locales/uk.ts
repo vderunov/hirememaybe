@@ -66,7 +66,7 @@ export const uk = {
     title: 'Де шукаємо',
     boardSub: 'вакансії',
     custom: 'Свої джерела',
-    placeholder: 'career.sigma.software або SoftServe',
+    placeholder: 'sigma.software або SoftServe',
     tagName: 'назва',
     tagBad: 'помилка',
     bad: (n: number): string => (n === 1 ? 'Це джерело з помилкою, пропущу його:' : 'Ці джерела з помилкою, пропущу їх:'),

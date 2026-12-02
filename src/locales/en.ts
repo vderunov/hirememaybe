@@ -65,7 +65,7 @@ export const en: Messages = {
     title: 'Where to search',
     boardSub: 'jobs',
     custom: 'Your sources',
-    placeholder: 'career.sigma.software or SoftServe',
+    placeholder: 'sigma.software or SoftServe',
     tagName: 'name',
     tagBad: 'error',
     bad: n => (n === 1 ? 'This source has an error, I’ll skip it:' : 'These sources have errors, I’ll skip them:'),

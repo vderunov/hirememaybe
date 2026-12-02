@@ -312,8 +312,16 @@ a[aria-disabled="true"] {
 
 @media (max-width: 640px) {
   .seg button,
-  .minitabs button {
-    min-height: 40px;
+  /* Full width, each label on one line: inline, both wrapped onto two lines at 320px. */
+  .minitabs {
+    display: flex;
+
+    & button {
+      flex: 1 1 auto;
+      min-height: 40px;
+      padding: 6px 4px;
+      white-space: nowrap;
+    }
   }
 
   .preset {

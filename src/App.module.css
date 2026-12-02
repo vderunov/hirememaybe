@@ -247,6 +247,12 @@
 /* Two header rows: below this width the top row has no room for the tabs, the spend counter
    (up to "≈ $12345.67"), a 3-digit badge and the language switch. */
 @media (max-width: 840px) {
+  /* Only the tabs row stays pinned: the logo row (10px padding + 42px + 8px gap) scrolls away,
+     so on a small phone the header and the run bar no longer take a third of the screen. */
+  .top {
+    top: -54px;
+  }
+
   .bar {
     display: grid;
     grid-template-columns: 1fr auto auto;
