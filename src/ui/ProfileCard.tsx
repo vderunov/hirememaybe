@@ -49,6 +49,7 @@ export const ProfileCard = memo(function ProfileCard({
       profile.title,
       profile.years != null && t.profile.years(profile.years),
       profile.location,
+      profile.salary,
       ...profile.languages,
     ].filter(Boolean)
 
@@ -114,7 +115,13 @@ export const ProfileCard = memo(function ProfileCard({
         const highlights = [...new Set(facts.split('\n').map(f => f.trim().slice(0, LIMITS.highlightLength)))]
           .filter(Boolean)
           .slice(0, LIMITS.highlights)
-        onChange({ ...draft, title: draft.title.trim(), location: draft.location?.trim() || null, highlights })
+        onChange({
+          ...draft,
+          title: draft.title.trim(),
+          location: draft.location?.trim() || null,
+          salary: draft.salary?.trim() || null,
+          highlights,
+        })
         close()
       }}
     >
@@ -192,6 +199,18 @@ export const ProfileCard = memo(function ProfileCard({
         max={LIMITS.languages}
         maxLength={LIMITS.languageLength}
         placeholder="English B2"
+      />
+
+      <label className="lbl" htmlFor={`${id}-salary`} style={{ marginTop: 12 }}>
+        {t.profile.salary}
+      </label>
+      <input
+        id={`${id}-salary`}
+        className={css.input}
+        value={draft.salary ?? ''}
+        maxLength={LIMITS.salary}
+        placeholder={t.profile.salaryPlaceholder}
+        onChange={e => set('salary', e.target.value)}
       />
 
       <label className="lbl" htmlFor={`${id}-summary`} style={{ marginTop: 12 }}>

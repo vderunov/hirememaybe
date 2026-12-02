@@ -16,6 +16,7 @@ const profile: Profile = {
   skills: ['React'],
   languages: [],
   location: null,
+  salary: null,
   summary: '',
   highlights: [],
   sources: ['resume'],
@@ -81,9 +82,15 @@ test('sanitizeProfile caps every field to the edit form limits', async () => {
     skills: ['React', 'React', ' ', 42, 'S'.repeat(100), ...Array.from({ length: 40 }, (_, i) => `s${i}`)],
     languages: Array.from({ length: 10 }, (_, i) => `L${i}`),
     location: '   ',
+    salary: `  from $${'9'.repeat(100)}  `,
     summary: 'x'.repeat(5000),
     sources: ['resume', 'evil', 'linkedin', 'resume'],
   })
+  expect(p.salary).toBe(`from $${'9'.repeat(54)}`)
+  // Blank or not text: no salary, as in profiles saved before the field.
+  expect(sanitizeProfile({ salary: '  ' }).salary).toBeNull()
+  expect(sanitizeProfile({ salary: 3500 }).salary).toBeNull()
+  expect(sanitizeProfile({}).salary).toBeNull()
   expect(p.title).toHaveLength(80)
   expect(p.seniority).toBeNull()
   expect(p.years).toBeNull()

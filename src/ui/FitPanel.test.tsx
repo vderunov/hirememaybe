@@ -30,6 +30,7 @@ const profile: Profile = {
   skills: ['React'],
   languages: [],
   location: null,
+  salary: null,
   summary: '',
   highlights: [],
   sources: ['resume'],

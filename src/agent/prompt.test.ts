@@ -12,6 +12,7 @@ const profile: Profile = {
   skills: ['React', 'TypeScript'],
   languages: ['English B2'],
   location: 'Kyiv',
+  salary: null,
   summary: 'Summary',
   highlights: ['Fintech, 3 years'],
   sources: ['resume'],
@@ -92,6 +93,13 @@ describe('userMessage', () => {
     expect(msg).not.toContain('"sources"')
     // Highlights are for comparing with one job, not for the search.
     expect(msg).not.toContain('Fintech')
+    // The salary is: a vacancy paying less is scored lower.
+    const paid = userMessage(
+      criteria({ modes: ['resume'], profile: { ...profile, salary: 'від $3500' } }),
+      sources(),
+      '2026-12-01',
+    )
+    expect(paid).toContain('"salary":"від $3500"')
   })
 
   test('skips empty prompt and disabled boards; adds custom URLs and confirmed companies only', () => {

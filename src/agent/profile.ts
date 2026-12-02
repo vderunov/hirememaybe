@@ -12,7 +12,7 @@ const nullable = (type: string) => ({ anyOf: [{ type }, { type: 'null' }] })
 export const PROFILE_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['title', 'seniority', 'years', 'skills', 'languages', 'location', 'summary', 'highlights'],
+  required: ['title', 'seniority', 'years', 'skills', 'languages', 'location', 'salary', 'summary', 'highlights'],
   properties: {
     title: { type: 'string', description: 'Role the candidate would search for, e.g. "Frontend Developer"' },
     seniority: { anyOf: [{ type: 'string', enum: [...SENIORITY] }, { type: 'null' }] },
@@ -24,6 +24,11 @@ export const PROFILE_SCHEMA = {
     },
     languages: { type: 'array', items: { type: 'string' }, description: 'Spoken languages with level, e.g. "English B2"' },
     location: nullable('string'),
+    salary: {
+      ...nullable('string'),
+      description:
+        'Salary the candidate expects, as written, e.g. "from $3500" or "$3000–4000". null if the documents do not say',
+    },
     highlights: {
       type: 'array',
       items: { type: 'string' },

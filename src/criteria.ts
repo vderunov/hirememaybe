@@ -9,6 +9,8 @@ export type Profile = {
   skills: string[]
   languages: string[]
   location: string | null
+  // Expectation as the candidate wrote it ("from $3500"). Sent with the search, so a vacancy paying less scores lower.
+  salary: string | null
   summary: string
   // Facts a job may ask about that the skills do not show: education, domains, leadership, projects.
   // Used to compare the profile with a job, not sent with the search.
@@ -40,6 +42,7 @@ export const LIMITS = {
   languages: 6,
   languageLength: 30,
   location: 80,
+  salary: 60,
   summary: 600,
   highlights: 20,
   highlightLength: 120,
@@ -75,6 +78,7 @@ export function sanitizeProfile(p: Record<string, unknown>): Profile {
     skills: list(p.skills, LIMITS.skills, LIMITS.skillLength),
     languages: list(p.languages, LIMITS.languages, LIMITS.languageLength),
     location: clean(p.location, LIMITS.location) || null,
+    salary: clean(p.salary, LIMITS.salary) || null,
     summary: clean(p.summary, LIMITS.summary),
     highlights: list(p.highlights, LIMITS.highlights, LIMITS.highlightLength),
     sources: (['resume', 'linkedin'] as const).filter(s => Array.isArray(p.sources) && p.sources.includes(s)),

@@ -19,10 +19,10 @@ export type Fit = {
 }
 
 // A short hash of what the comparison depends on. Sources are left out: they say where a fact came from.
-// So are highlights while there are none: profiles saved before highlights existed keep their stamp,
+// So are highlights and the salary while empty: profiles saved before those fields existed keep their stamp,
 // and their comparisons are not marked as outdated by an upgrade.
-export function profileStamp({ sources: _, highlights, ...rest }: Profile) {
-  const profile = highlights.length ? { ...rest, highlights } : rest
+export function profileStamp({ sources: _, highlights, salary, ...rest }: Profile) {
+  const profile = { ...rest, ...(salary ? { salary } : {}), ...(highlights.length ? { highlights } : {}) }
   let hash = 5381
   for (const char of JSON.stringify(profile)) hash = Math.imul(hash, 33) ^ (char.codePointAt(0) as number)
   return (hash >>> 0).toString(36)

@@ -9,6 +9,7 @@ const profile: Profile = {
   skills: ['React', 'TypeScript'],
   languages: ['English B2'],
   location: 'Kyiv',
+  salary: null,
   summary: 'Senior frontend.',
   highlights: [],
   sources: ['resume'],
@@ -19,6 +20,12 @@ test('profileStamp changes with the facts, not with where they came from', () =>
   expect(stamp).toMatch(/^[0-9a-z]+$/)
   expect(profileStamp({ ...profile, sources: ['resume', 'linkedin'] })).toBe(stamp)
   expect(profileStamp({ ...profile, skills: ['React', 'TypeScript', 'GraphQL'] })).not.toBe(stamp)
+})
+
+test('a salary changes the stamp; without one the stamp is what it was before the field existed', () => {
+  // Computed by the code before salary was added: comparisons saved then must not turn outdated.
+  expect(profileStamp(profile)).toBe('1lpt1zb')
+  expect(profileStamp({ ...profile, salary: 'від $3500' })).not.toBe('1lpt1zb')
 })
 
 test('sanitizeFit keeps valid items, drops broken and repeated ones, and caps text', () => {

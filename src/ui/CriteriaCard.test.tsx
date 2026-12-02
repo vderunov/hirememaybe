@@ -26,6 +26,7 @@ const profile: Profile = {
   skills: ['React', 'TypeScript'],
   languages: ['English B2'],
   location: 'Київ',
+  salary: null,
   summary: 'Досвідчений розробник.',
   highlights: [],
   sources: ['resume'],

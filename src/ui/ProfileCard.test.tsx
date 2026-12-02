@@ -12,6 +12,7 @@ const profile: Profile = {
   skills: ['React', 'TypeScript'],
   languages: ['English B2'],
   location: 'Київ',
+  salary: null,
   summary: 'Досвідчений розробник.',
   highlights: [],
   sources: ['resume', 'linkedin'],
@@ -30,6 +31,16 @@ test('view: facts, sources, skills and summary', () => {
   expect(screen.getByText(`${uk.profile.from} ${uk.profile.sources.resume} + ${uk.profile.sources.linkedin}`)).toBeTruthy()
   expect(screen.getByText('React, TypeScript')).toBeTruthy()
   expect(screen.getByText(profile.summary)).toBeTruthy()
+})
+
+test('view: the salary follows the location; a blank one is saved as none', async () => {
+  const { onChange } = setup({ ...profile, salary: 'від $3500' })
+  expect(screen.getByText(`Senior · Frontend Developer · ${uk.profile.years(6)} · Київ · від $3500 · English B2`)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
+  await userEvent.clear(screen.getByLabelText(uk.profile.salary))
+  await userEvent.type(screen.getByLabelText(uk.profile.salary), '   ')
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.save }))
+  expect(onChange).toHaveBeenCalledWith({ ...profile, salary: null })
 })
 
 test('view: unknown values are left out; zero years is shown', () => {
@@ -94,6 +105,7 @@ test('edit and save: trims, clears empty location and years, edits chips and sum
   await userEvent.type(screen.getByLabelText(uk.profile.languages), 'English C1{Enter}')
   await userEvent.clear(screen.getByLabelText(uk.profile.summary))
   await userEvent.type(screen.getByLabelText(uk.profile.summary), 'Новий опис')
+  await userEvent.type(screen.getByLabelText(uk.profile.salary), '  від $4000  ')
   await userEvent.click(screen.getByRole('button', { name: uk.profile.save }))
 
   expect(onChange).toHaveBeenCalledWith({
@@ -102,6 +114,7 @@ test('edit and save: trims, clears empty location and years, edits chips and sum
     seniority: 'lead',
     years: null,
     location: null,
+    salary: 'від $4000',
     skills: ['React', 'TypeScript', 'Next.js'],
     languages: ['English C1'],
     summary: 'Новий опис',

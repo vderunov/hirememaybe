@@ -14,6 +14,7 @@ const profile: Profile = {
   skills: ['React', 'TypeScript'],
   languages: ['English B2'],
   location: null,
+  salary: null,
   summary: '',
   highlights: [],
   sources: ['resume'],

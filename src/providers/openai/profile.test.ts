@@ -12,6 +12,7 @@ const extracted = {
   skills: ['React', 'TypeScript'],
   languages: ['English B2'],
   location: 'Kyiv',
+  salary: 'від $3500',
   summary: 'Досвідчений розробник.',
   highlights: ['Fintech, 3 роки'],
 }
