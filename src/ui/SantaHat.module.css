@@ -1,0 +1,38 @@
+/* Sits on the top-left corner of the heading, which is where its first letter is.
+   Sized in em, so it scales with the heading. Only transform and opacity move: compositor only.
+   Reduced motion is handled globally: the hat then just sits still. */
+.hat {
+  --tilt: -16deg;
+  position: absolute;
+  left: -0.17em;
+  top: -0.3em;
+  width: 0.62em;
+  pointer-events: none;
+  transform-origin: 40% 85%;
+  transform: rotate(var(--tilt));
+  /* Lands once, then nods every few seconds. */
+  animation:
+    land 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards,
+    nod 7s ease-in-out 1s infinite;
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5em) rotate(-40deg);
+  }
+}
+
+@keyframes nod {
+  0%,
+  80%,
+  100% {
+    transform: rotate(var(--tilt));
+  }
+  86% {
+    transform: rotate(calc(var(--tilt) - 6deg));
+  }
+  93% {
+    transform: rotate(calc(var(--tilt) + 3deg));
+  }
+}

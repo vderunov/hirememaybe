@@ -26,6 +26,7 @@ import type { FitCheck } from './ui/FitPanel.tsx'
 import { goTo } from './ui/goTo.ts'
 import { Results, type RunState } from './ui/Results.tsx'
 import { RunPanel } from './ui/RunPanel.tsx'
+import { SantaHat } from './ui/SantaHat.tsx'
 import { SourcesCard } from './ui/SourcesCard.tsx'
 import { SpendPill } from './ui/SpendPill.tsx'
 import { TrackerView } from './ui/TrackerView.tsx'
@@ -403,6 +404,7 @@ export function App() {
           <>
             <section className={css.hero}>
               <h1>
+                <SantaHat />
                 {t.app.heroStart}
                 <em>{t.app.heroAccent}</em>
               </h1>
