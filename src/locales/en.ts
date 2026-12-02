@@ -102,6 +102,8 @@ export const en: Messages = {
     resumeDrop: 'Drop a PDF',
     fromSource: { resume: 'your resume', linkedin: 'LinkedIn' },
     profileCreated: from => `✓ Profile from ${from} is ready. Check it above.`,
+    profileReplaced: from =>
+      `✓ New profile from ${from}. It replaced the old one, so your edits to the old one are gone. Check it above.`,
     profileUpdated: (from, added) => `✓ Profile updated from ${from}${added ? `, new skills: ${added}` : ', no new skills'}.`,
     resumeNote: 'we don’t keep the file · ≈ $0.02',
     prompt: 'Request',

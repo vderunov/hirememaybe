@@ -61,6 +61,8 @@ const mode = (label: string) => modes().getByRole('button', { name: label })
 const pdf = (name = 'cv.pdf') => new File(['%PDF-1.4 resume'], name, { type: 'application/pdf' })
 const profileReply = (p: Omit<Profile, 'sources'>) => json(message([text(JSON.stringify(p))]))
 const { sources: _, ...profileData } = profile
+// Facts from a resume and LinkedIn are mixed in one profile, so a new document merges into it.
+const mixed: Profile = { ...profile, sources: ['resume', 'linkedin'] }
 
 test('mode toggles add and remove modes but keep at least one', async () => {
   const { state } = setup(base({ modes: ['keywords'] }))
@@ -115,13 +117,14 @@ test('no key hint when only keywords are used', () => {
   expect(screen.queryByText(uk.pdf.needKey)).toBeNull()
 })
 
-test('resume upload builds the profile; next upload merges into it', async () => {
+test('resume upload builds the profile; the next resume replaces a profile built only from a resume', async () => {
   let release!: () => void
   const gate = new Promise<void>(r => (release = r))
+  const devops = { ...profileData, title: 'DevOps Engineer', years: 4, skills: ['Terraform', 'Kubernetes'], highlights: ['CKA'] }
   const { requests } = mockApi(async () => {
     await gate
     return profileReply(profileData)
-  })
+  }, profileReply(devops))
   const { state } = setup()
   expect(screen.getByText(uk.criteria.resumeDrop)).toBeTruthy()
   expect(screen.getByText(uk.criteria.resumeNote)).toBeTruthy()
@@ -137,10 +140,21 @@ test('resume upload builds the profile; next upload merges into it', async () =>
   expect(doc.type).toBe('document')
   expect(atob(doc.source.data)).toBe('%PDF-1.4 resume')
 
+  // Nothing of the old profile is sent, so none of it can be merged back.
   await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf('cv2.pdf'))
-  await vi.waitFor(() => expect(requests).toHaveLength(2))
+  expect(await screen.findByText(uk.criteria.profileReplaced(uk.criteria.fromSource.resume))).toBeTruthy()
   const ask = (requests[1].body.messages as { content: { text: string }[] }[])[0].content[1].text
-  expect(ask.startsWith('Previous profile')).toBe(true)
+  expect(ask).not.toContain('Previous profile')
+  expect(ask).not.toContain('Frontend Developer')
+  expect(state().profile).toEqual({ ...devops, sources: ['resume'] })
+})
+
+test('a resume merges into a profile that has LinkedIn in it', async () => {
+  const { requests } = mockApi(profileReply(profileData))
+  setup(base({ modes: ['resume'], profile: mixed }))
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
+  expect(await screen.findByText(uk.criteria.profileUpdated(uk.criteria.fromSource.resume, 0))).toBeTruthy()
+  expect((requests[0].body.messages as { content: { text: string }[] }[])[0].content[1].text).toMatch(/^Previous profile/)
 })
 
 test('while a document is read, the profile cannot be edited or removed; while it is edited, no read starts', async () => {
@@ -150,7 +164,7 @@ test('while a document is read, the profile cannot be edited or removed; while i
     await gate
     return profileReply({ ...profileData, skills: ['React', 'TypeScript', 'Go'] })
   })
-  const { state } = setup(base({ profile }))
+  const { state } = setup(base({ profile: mixed }))
   const edit = () => screen.getByRole('button', { name: uk.profile.edit }) as HTMLButtonElement
   const drop = () => screen.getByLabelText(uk.criteria.resumeNew, { exact: false }) as HTMLInputElement
 
@@ -291,7 +305,7 @@ test('LinkedIn: pasted text is kept when LinkedIn mode is turned off and on', as
 
 test('updating with nothing new says so', async () => {
   mockApi(profileReply(profileData))
-  setup(base({ modes: ['resume'], profile }))
+  setup(base({ modes: ['resume'], profile: mixed }))
   await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
   expect(await screen.findByText(uk.criteria.profileUpdated(uk.criteria.fromSource.resume, 0))).toBeTruthy()
 })

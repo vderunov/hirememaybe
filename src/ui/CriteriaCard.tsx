@@ -48,7 +48,7 @@ export const CriteriaCard = memo(function CriteriaCard({
   // The profile form is open: a read now would be merged into the profile the form is about to overwrite.
   const [editing, setEditing] = useState(false)
   // What the last successful read did, shown under the drop zone and as a flash on the profile card.
-  const [done, setDone] = useState<{ source: ProfileInput['source']; created: boolean; added: number; at: number } | null>(null)
+  const [done, setDone] = useState<{ source: ProfileInput['source']; kind: DoneKind; added: number; at: number } | null>(null)
   const id = useId()
   const on = (mode: Mode) => criteria.modes.includes(mode)
   // Stable, so typing elsewhere in the card does not re-render the profile.
@@ -63,12 +63,17 @@ export const CriteriaCard = memo(function CriteriaCard({
     setError('')
     setDone(null)
     try {
+      const previous = criteria.profile
+      // A profile built only from a resume has nothing but that resume in it, so a new resume replaces it:
+      // a merge would keep skills and facts from the old file. With LinkedIn in it, the facts are mixed, so merge.
+      const replace = input.source === 'resume' && previous?.sources.join() === 'resume'
       const { extractProfile } = await providerFor(model)
-      const result = await extractProfile(getKey(), model, input, criteria.profile)
+      const result = await extractProfile(getKey(), model, input, replace ? null : previous)
       if (result.ok) {
-        const before = new Set((criteria.profile?.skills ?? []).map(s => s.toLowerCase()))
+        const before = new Set((previous?.skills ?? []).map(s => s.toLowerCase()))
         const added = result.profile.skills.filter(s => !before.has(s.toLowerCase())).length
-        setDone({ source: input.source, created: !criteria.profile, added, at: Date.now() })
+        const kind = !previous ? 'created' : replace ? 'replaced' : 'updated'
+        setDone({ source: input.source, kind, added, at: Date.now() })
         onChange({ profile: result.profile })
         onKeyWorks()
       } else setError(result.message)
@@ -222,13 +227,17 @@ export const CriteriaCard = memo(function CriteriaCard({
 })
 
 // Always mounted: a status region that appears together with its text is often not announced.
-function Done({ done }: { done: { source: ProfileInput['source']; created: boolean; added: number } | null }) {
+type DoneKind = 'created' | 'replaced' | 'updated'
+
+function Done({ done }: { done: { source: ProfileInput['source']; kind: DoneKind; added: number } | null }) {
   return (
     <p className={done ? css.done : undefined} role="status">
       {done &&
-        (done.created
+        (done.kind === 'created'
           ? t.criteria.profileCreated(t.criteria.fromSource[done.source])
-          : t.criteria.profileUpdated(t.criteria.fromSource[done.source], done.added))}
+          : done.kind === 'replaced'
+            ? t.criteria.profileReplaced(t.criteria.fromSource[done.source])
+            : t.criteria.profileUpdated(t.criteria.fromSource[done.source], done.added))}
     </p>
   )
 }

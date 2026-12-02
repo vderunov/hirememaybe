@@ -104,6 +104,8 @@ export const uk = {
     resumeDrop: 'Перетягни PDF',
     fromSource: { resume: 'резюме', linkedin: 'LinkedIn' },
     profileCreated: (from: string) => `✓ Профіль з ${from} готовий. Перевір його вище.`,
+    profileReplaced: (from: string) =>
+      `✓ Новий профіль з ${from}. Він замінив старий, тож твої правки в старому не збереглися. Перевір його вище.`,
     profileUpdated: (from: string, added: number) =>
       `✓ Профіль оновлено з ${from}${added ? `, нових навичок — ${added}` : ', нових навичок немає'}.`,
     resumeNote: 'файл не зберігаємо · ≈ $0.02',
