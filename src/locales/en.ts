@@ -223,6 +223,7 @@ export const en: Messages = {
     reassure: 'Job requirements are mostly a wish list. Items without a match do not mean you should not apply.',
     stale: 'Your profile has changed since this comparison.',
     refresh: 'Update the comparison',
+    again: 'Compare again',
     checked: date => `Compared ${date}`,
     open: 'Open job ↗',
     unreachable: 'Could not read the job page: the site did not answer or the job is already closed. Try again later.',

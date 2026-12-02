@@ -311,3 +311,18 @@
     min-height: 44px;
   }
 }
+
+/* Quiet: making a current comparison again is rarely needed. */
+.again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:hover {
+    color: var(--text);
+  }
+}

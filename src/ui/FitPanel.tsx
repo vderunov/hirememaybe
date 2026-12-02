@@ -175,6 +175,18 @@ export function FitPanel({
               <span>
                 {t.fit.checked(shortDate(fit.checkedAt, t.locale))}
                 {fit.cost > 0 && ` · ≈ ${formatUsd(fit.cost)}`}
+                {/* A current comparison can be made again (a result that did not convince, a better prompt);
+                    an outdated one already offers its update at the top. */}
+                {!outdated && profile && check.ready && (
+                  <>
+                    {' · '}
+                    <button type="button" className={css.again} onClick={() => start(profile)}>
+                      {t.fit.again}
+                      <span className="sr-only">: {job.title}</span>
+                    </button>{' '}
+                    ({t.fit.cost(check.cost)})
+                  </>
+                )}
               </span>
               <a className={css.open} href={job.url} target="_blank" rel="noopener noreferrer">
                 {t.fit.open}

@@ -147,7 +147,8 @@ test('shows strengths first, related next, new last, with no count of what is ne
 
 test('without strengths there is no headline; an empty summary and a zero cost are not shown', async () => {
   const items = saved().items.filter(i => i.status !== 'have')
-  render(<FitPanel job={job} fit={saved({ items, summary: '', cost: 0 })} check={checker()} />)
+  // Without a key there is no "compare again" with its price estimate, so any "≈" would be the saved cost.
+  render(<FitPanel job={job} fit={saved({ items, summary: '', cost: 0 })} check={checker({ ready: false })} />)
   await open()
   expect(screen.queryByText(uk.fit.headlineBefore, { exact: false })).toBeNull()
   expect(screen.queryByText(uk.fit.groups.have)).toBeNull()
@@ -250,4 +251,21 @@ test('a profile without facts gets a tip to upload the resume again', async () =
   expect(screen.queryByText(uk.fit.tip)).toBeNull()
   rerender(<FitPanel job={job} fit={undefined} check={checker({ profile: null })} />)
   expect(screen.queryByText(uk.fit.tip)).toBeNull()
+})
+
+test('a current comparison can be made again; an outdated one offers only its update', async () => {
+  const run = vi.fn(async () => ({ ok: true as const }))
+  const { rerender } = render(<FitPanel job={job} fit={saved()} check={checker({ run })} />)
+  await open()
+  const again = screen.getByRole('button', { name: `${uk.fit.again}: ${job.title}` })
+  expect(again.parentElement?.textContent).toContain(uk.fit.cost('$0.02–0.08'))
+  await userEvent.click(again)
+  expect(run).toHaveBeenCalledWith(job, profile, expect.any(AbortSignal))
+
+  rerender(<FitPanel job={job} fit={saved({ stamp: 'old' })} check={checker({ run })} />)
+  expect(screen.queryByRole('button', { name: new RegExp(uk.fit.again) })).toBeNull()
+  rerender(<FitPanel job={job} fit={saved()} check={checker({ ready: false })} />)
+  expect(screen.queryByRole('button', { name: new RegExp(uk.fit.again) })).toBeNull()
+  rerender(<FitPanel job={job} fit={saved()} check={checker({ profile: null })} />)
+  expect(screen.queryByRole('button', { name: new RegExp(uk.fit.again) })).toBeNull()
 })

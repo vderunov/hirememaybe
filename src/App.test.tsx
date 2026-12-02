@@ -490,7 +490,8 @@ test('a comparison from the tracker is saved with the job', async () => {
   // An answer proves the key works; a second one leaves it so.
   expect(pill(uk.app.keyPill.ok)).toBeTruthy()
   await user.click(second)
-  await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
+  const panel = document.getElementById(second.getAttribute('aria-controls')!) as HTMLElement
+  await user.click(within(panel).getByRole('button', { name: new RegExp(uk.fit.run) }))
   await vi.waitFor(() => expect(screen.getAllByText(uk.fit.groups.have)).toHaveLength(2))
   expect(pill(uk.app.keyPill.ok)).toBeTruthy()
 })
