@@ -153,3 +153,14 @@ test('sameAsLastSearch: true only for the request the last finished search had',
   expect(sameAsLastSearch({ ...react, keywords: ['Node'] })).toBe(false)
   expect(sameAsLastSearch({ ...react, modes: ['keywords', 'prompt'] })).toBe(false)
 })
+
+test('blocked storage: the last search is not remembered, so nothing is skipped', () => {
+  const react: Criteria = { modes: ['keywords'], keywords: ['React'], prompt: '', profile: null }
+  const blocked = () => {
+    throw new DOMException('blocked', 'SecurityError')
+  }
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+  expect(() => rememberSearch(react)).not.toThrow()
+  expect(sameAsLastSearch(react)).toBe(false)
+})
