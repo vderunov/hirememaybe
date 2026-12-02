@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { loadKey, loadSettings, MODELS, providerOf, providerOfKey, saveKey, saveModel } from './settings.ts'
+import { keyFor, loadKey, loadSettings, MODELS, providerOf, providerOfKey, saveKey, saveModel } from './settings.ts'
 
 const CLAUDE = 'hmm:v1:key:anthropic'
 const OPENAI = 'hmm:v1:key:openai'
@@ -73,6 +73,15 @@ test('providerOf and providerOfKey', () => {
   expect(providerOfKey('sk-proj-x')).toBe('openai')
   expect(providerOfKey('sk-x')).toBe('openai')
   expect(providerOfKey('AIza-x')).toBeNull()
+})
+
+test('keyFor withholds a key that belongs to the other provider', () => {
+  expect(keyFor('sk-ant-x', 'anthropic')).toBe('sk-ant-x')
+  expect(keyFor('sk-ant-x', 'openai')).toBe('')
+  expect(keyFor('sk-proj-x', 'anthropic')).toBe('')
+  expect(keyFor('sk-proj-x', 'openai')).toBe('sk-proj-x')
+  // Unknown prefixes may still be tried.
+  expect(keyFor('AIza-x', 'anthropic')).toBe('AIza-x')
 })
 
 test('blocked storage (SecurityError on every call): defaults load, saves do nothing, nothing throws', () => {

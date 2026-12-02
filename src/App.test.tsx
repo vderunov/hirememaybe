@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { uk } from './locales/uk.ts'
@@ -166,6 +166,18 @@ test('a key pasted under the wrong provider moves with the switch', async () => 
   expect(keyInput().value).toBe('sk-proj-y')
   expect(sessionStorage.getItem('hmm:v1:key:anthropic')).toBeNull()
   expect(sessionStorage.getItem('hmm:v1:key:openai')).toBe('sk-proj-y')
+})
+
+test('a key of the other provider is never sent: no check, no search', async () => {
+  const api = mockApi(json({ id: 'claude-sonnet-5-5', type: 'model' }))
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-proj-y')
+  expect((screen.getByRole('button', { name: uk.key.check }) as HTMLButtonElement).disabled).toBe(true)
+  // A submit that gets past the disabled button (Enter, assistive tech) is refused by the check itself.
+  fireEvent.submit(keyInput().closest('form') as HTMLFormElement)
+  expect(runButton().textContent).toBe(uk.run.needKey)
+  expect(api.requests).toHaveLength(0)
+  expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
 })
 
 test('search end to end: cards, tracker, seen jobs, status from a card', async () => {

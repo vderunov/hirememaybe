@@ -109,19 +109,17 @@ export type Source = { url: string; title: string }
 
 const MAX_SOURCES = 8
 
-// Cited pages from the final text: http(s) only, no duplicates, a short title, at most a handful.
-export function citedSources(raw: { url?: unknown; title?: unknown }[]) {
+// Cited pages from the final text. A cited URL becomes a link, so it passes the same checks as a saved job's URL
+// and must be on a domain the run was allowed to search (or a subdomain of one, as the providers' allowed_domains
+// match). No duplicates, a short title, at most a handful.
+export function citedSources(raw: { url?: unknown; title?: unknown }[], domains: string[]) {
   const sources: Source[] = []
   for (const { url, title } of raw) {
-    if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || sources.some(s => s.url === url)) continue
-    let host: string
-    try {
-      host = new URL(url).hostname
-    } catch {
-      continue
-    }
-    const name = typeof title === 'string' && title.trim() ? title.trim() : host
-    sources.push({ url, title: shorten(name, 90) })
+    const parsed = typeof url === 'string' ? parseUrl(url, { keepQuery: true }) : 'no url'
+    if (typeof parsed === 'string' || sources.some(s => s.url === parsed.url)) continue
+    if (!domains.some(d => parsed.host === d || parsed.host.endsWith(`.${d}`))) continue
+    const name = typeof title === 'string' && title.trim() ? title.trim() : parsed.host
+    sources.push({ url: parsed.url, title: shorten(name, 90) })
     if (sources.length === MAX_SOURCES) break
   }
   return sources

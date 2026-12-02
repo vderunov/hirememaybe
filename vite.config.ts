@@ -14,7 +14,8 @@ const csp = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src ${PROVIDER_IDS.map(id => `https://${PROVIDERS[id].host}`).join(' ')}`,
+  // 'self': Vercel Web Analytics posts page views to this site's own /_vercel/insights.
+  `connect-src 'self' ${PROVIDER_IDS.map(id => `https://${PROVIDERS[id].host}`).join(' ')}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

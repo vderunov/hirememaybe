@@ -153,7 +153,10 @@ export async function runSearch({
         const summary = finalSummary(blocks.map(b => b.text.trim()).join('\n\n'))
         // Out of tokens while still thinking: nothing to show, so it is a cut-off, not a finished search.
         if (cut && !summary) return { ok: false as const, usage, message: t.agent.cutOff }
-        const sources = citedSources(blocks.flatMap(b => (b.citations ?? []) as { url?: unknown; title?: unknown }[]))
+        const sources = citedSources(
+          blocks.flatMap(b => (b.citations ?? []) as { url?: unknown; title?: unknown }[]),
+          domains,
+        )
         return { ok: true as const, usage, summary, sources }
       }
       if (cut) return { ok: false as const, usage, message: t.agent.cutOff }

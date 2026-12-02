@@ -7,7 +7,7 @@ import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
 import { providerFor } from './providers/load.ts'
 import { PROVIDERS, type ProviderId } from './providers/registry.ts'
-import { loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
+import { keyFor, loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
 import { loadSources, markSearched, type Sources, saveSources, searchTargets } from './sources.ts'
 import { addFound, loadTracker, markVerified, type Status, saveTracker, setFit, type Tracker, update } from './tracker.ts'
 import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
@@ -43,6 +43,8 @@ export function App() {
   const [remember, setRemember] = useState(initial.remember)
   const [model, setModel] = useState(initial.model)
   const [status, setStatus] = useState<KeyStatus>({ kind: initial.apiKey ? 'unchecked' : 'empty' })
+  // The key the API calls get: empty while the field holds another provider's key.
+  const usableKey = keyFor(apiKey, providerOf(model))
   const current = useRef<object | null>(null)
   const [criteria, setCriteria] = useState(loadCriteria)
   const criteriaRef = useRef(criteria)
@@ -120,7 +122,7 @@ export function App() {
     try {
       const { runSearch } = await providerFor(model)
       const result = await runSearch({
-        apiKey,
+        apiKey: usableKey,
         model,
         criteria,
         sources,
@@ -156,7 +158,7 @@ export function App() {
     } catch {
       setRun(r => r && { ...r, status: 'error', message: t.moduleFailed })
     }
-  }, [apiKey, model, criteria, sources, updateTracker, updateSources])
+  }, [usableKey, model, criteria, sources, updateTracker, updateSources])
 
   const stopSearch = useCallback(() => {
     if (Date.now() - startedAt.current >= STOP_DELAY) abort.current?.abort()
@@ -214,6 +216,7 @@ export function App() {
   )
 
   const check = useCallback(async () => {
+    if (!usableKey) return
     const checked = { apiKey, model }
     current.current = checked
     setStatus({ kind: 'checking' })
@@ -221,14 +224,14 @@ export function App() {
     try {
       // SDK is heavy; load it only when the user actually talks to the API.
       const { checkKey } = await providerFor(model)
-      const result = await checkKey(apiKey, model)
+      const result = await checkKey(usableKey, model)
       next = result.ok ? { kind: 'ok' } : { kind: 'error', message: result.message }
     } catch {
       next = { kind: 'error', message: t.moduleFailed }
     }
     // Ignore a stale answer if the key or model changed while we waited.
     if (current.current === checked) setStatus(next)
-  }, [apiKey, model])
+  }, [apiKey, usableKey, model])
 
   // Any answer from the API proves the key works, even if it was never checked in this tab.
   const keyWorks = useCallback(() => setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s)), [])
@@ -237,12 +240,12 @@ export function App() {
   const fitCheck = useMemo<FitCheck>(
     () => ({
       profile: criteria.profile,
-      ready: apiKey !== '',
+      ready: usableKey !== '',
       cost: modelInfo(model).perFit,
       run: async (job, profile, signal) => {
         try {
           const { checkFit } = await providerFor(model)
-          const result = await checkFit({ apiKey, model, job, profile, signal })
+          const result = await checkFit({ apiKey: usableKey, model, job, profile, signal })
           if (result.ok) {
             updateTracker(current => setFit(current, job.url, result.fit))
             keyWorks()
@@ -262,7 +265,7 @@ export function App() {
         updateTracker(current => setFit(current, job.url, next.fit))
       },
     }),
-    [apiKey, model, criteria.profile, updateTracker, setView, updateCriteria, keyWorks],
+    [usableKey, model, criteria.profile, updateTracker, setView, updateCriteria, keyWorks],
   )
 
   const fresh = Object.values(tracker).filter(j => j.status === 'new').length
@@ -367,11 +370,17 @@ export function App() {
                   onCheck={check}
                   onForget={forgetKey}
                 />
-                <SourcesCard sources={sources} onChange={updateSources} apiKey={apiKey} model={model} />
-                <CriteriaCard criteria={criteria} onChange={updateCriteria} apiKey={apiKey} model={model} onKeyWorks={keyWorks} />
+                <SourcesCard sources={sources} onChange={updateSources} apiKey={usableKey} model={model} />
+                <CriteriaCard
+                  criteria={criteria}
+                  onChange={updateCriteria}
+                  apiKey={usableKey}
+                  model={model}
+                  onKeyWorks={keyWorks}
+                />
               </div>
               <RunPanel
-                apiKey={apiKey}
+                apiKey={usableKey}
                 model={model}
                 criteria={criteria}
                 sources={sources}

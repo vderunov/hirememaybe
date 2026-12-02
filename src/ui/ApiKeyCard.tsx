@@ -85,7 +85,12 @@ export const ApiKeyCard = memo(function ApiKeyCard({
           {visible ? t.key.hide : t.key.show}
         </button>
         {/* aria-disabled while checking: a disabled button would drop the keyboard focus it holds. */}
-        <button type="submit" className="ghost" disabled={!apiKey} aria-disabled={status.kind === 'checking' || undefined}>
+        <button
+          type="submit"
+          className="ghost"
+          disabled={!apiKey || other !== null}
+          aria-disabled={status.kind === 'checking' || undefined}
+        >
           {status.kind === 'checking' ? t.key.checking : t.key.check}
         </button>
       </form>

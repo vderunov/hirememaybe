@@ -48,8 +48,9 @@ export async function runSearch({
 }) {
   const client = createClient(apiKey)
   const targets = searchTargets(sources)
+  const domains = allowedDomains(sources)
   const tools: OpenAI.Responses.Tool[] = [
-    { type: 'web_search', filters: { allowed_domains: allowedDomains(sources) } },
+    { type: 'web_search', filters: { allowed_domains: domains } },
     { type: 'function', name: SAVE_JOBS.name, description: SAVE_JOBS.description, parameters: SAVE_JOBS.schema, strict: true },
   ]
   // Stable instructions go first as a developer message: the cached prefix of every turn.
@@ -127,7 +128,10 @@ export async function runSearch({
         const summary = finalSummary(parts.map(c => c.text.trim()).join('\n\n'))
         // Out of tokens while still reasoning: nothing to show, so it is a cut-off, not a finished search.
         if (cut && !summary) return { ok: false as const, usage, message: t.agent.cutOff }
-        const sources = citedSources(parts.flatMap(c => c.annotations.filter(a => a.type === 'url_citation')))
+        const sources = citedSources(
+          parts.flatMap(c => c.annotations.filter(a => a.type === 'url_citation')),
+          domains,
+        )
         return { ok: true as const, usage, summary, sources }
       }
       if (cut) return { ok: false as const, usage, message: t.agent.cutOff }

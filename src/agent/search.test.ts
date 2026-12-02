@@ -240,18 +240,36 @@ describe('recheck at the end of a run', () => {
 
 test('citedSources keeps http(s) pages once each, names untitled ones by host and stops at 8', () => {
   expect(
-    citedSources([
-      { url: 'https://jobs.dou.ua/a', title: ' DOU: React ' },
-      { url: 'https://jobs.dou.ua/a', title: 'again' },
-      { url: 'javascript:alert(1)', title: 'x' },
-      { url: 'http://', title: 'broken' },
-      { url: 42, title: 'not a string' },
-      { url: 'https://djinni.co/jobs/1' },
-    ]),
+    citedSources(
+      [
+        { url: 'https://jobs.dou.ua/a', title: ' DOU: React ' },
+        { url: 'https://jobs.dou.ua/a', title: 'again' },
+        { url: 'javascript:alert(1)', title: 'x' },
+        { url: 'http://', title: 'broken' },
+        { url: 42, title: 'not a string' },
+        { url: 'https://djinni.co/jobs/1' },
+      ],
+      ['jobs.dou.ua', 'djinni.co'],
+    ),
   ).toEqual([
     { url: 'https://jobs.dou.ua/a', title: 'DOU: React' },
     { url: 'https://djinni.co/jobs/1', title: 'djinni.co' },
   ])
   const many = Array.from({ length: 12 }, (_, i) => ({ url: `https://jobs.dou.ua/${i}`, title: `t${i}` }))
-  expect(citedSources(many)).toHaveLength(8)
+  expect(citedSources(many, ['jobs.dou.ua'])).toHaveLength(8)
+})
+
+test('citedSources links only valid pages on the allowed domains, normalized', () => {
+  expect(
+    citedSources(
+      [
+        { url: 'https://evil.example.org/x', title: 'off the sources' },
+        { url: 'https://notdjinni.co/x', title: 'suffix only' },
+        { url: 'https://192.168.0.1/x', title: 'an IP' },
+        { url: `https://djinni.co/jobs/?q=${'a'.repeat(300)}`, title: 'long query' },
+        { url: 'https://www.djinni.co/jobs/2/?utm_source=x#top', title: 'subdomain' },
+      ],
+      ['djinni.co'],
+    ),
+  ).toEqual([{ url: 'https://www.djinni.co/jobs/2', title: 'subdomain' }])
 })

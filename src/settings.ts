@@ -16,6 +16,13 @@ export function providerOfKey(apiKey: string) {
   return matches.sort((a, b) => PROVIDERS[b].keyPrefix.length - PROVIDERS[a].keyPrefix.length)[0] ?? null
 }
 
+// A key that belongs to another provider is never sent: that would hand one vendor's secret to the other.
+// A key with an unknown prefix may still be tried; the provider's answer says whether it works.
+export function keyFor(apiKey: string, provider: ProviderId) {
+  const owner = providerOfKey(apiKey)
+  return owner === null || owner === provider ? apiKey : ''
+}
+
 // One key per provider, so switching providers keeps both. Before OpenAI there was one key, always Claude's.
 const keyName = (provider: ProviderId) => `hmm:v1:key:${provider}`
 const LEGACY_KEY = 'hmm:v1:apiKey'
