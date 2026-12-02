@@ -285,10 +285,11 @@ export function App() {
           </div>
           <nav className={css.tabs}>
             <button type="button" aria-current={view === 'search' ? 'page' : undefined} onClick={() => setView('search')}>
-              {t.app.tabSearch}
+              <span className={css.tabLabel}>{t.app.tabSearch}</span>
             </button>
             <button type="button" aria-current={view === 'tracker' ? 'page' : undefined} onClick={() => setView('tracker')}>
-              {t.app.tabTracker} {/* The badge counts jobs still to look at, not everything tracked. */}
+              <span className={css.tabLabel}>{t.app.tabTracker}</span>{' '}
+              {/* The badge counts jobs still to look at, not everything tracked. */}
               {fresh > 0 && (
                 <>
                   <span className={css.count} aria-hidden="true">
@@ -308,13 +309,15 @@ export function App() {
           <span className="spacer" />
           <span className={css.pill} data-kind={status.kind}>
             <span className={css.dot} />
-            {status.kind === 'ok'
-              ? t.app.keyPill.ok
-              : status.kind === 'empty'
-                ? t.app.keyPill.empty
-                : status.kind === 'error'
-                  ? t.app.keyPill.error
-                  : t.app.keyPill.unchecked}
+            <span className={css.pillText}>
+              {status.kind === 'ok'
+                ? t.app.keyPill.ok
+                : status.kind === 'empty'
+                  ? t.app.keyPill.empty
+                  : status.kind === 'error'
+                    ? t.app.keyPill.error
+                    : t.app.keyPill.unchecked}
+            </span>
           </span>
           <SpendPill className={css.spend} />
           <fieldset className={css.lang} aria-label={t.app.langLabel}>

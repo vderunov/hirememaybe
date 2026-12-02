@@ -47,12 +47,22 @@
   margin: 4px 0 0;
 }
 
-@media (max-width: 560px) {
+/* The header's two-row layout, set in App.module.css. */
+@media (max-width: 840px) {
   .pill {
     padding: 6px 9px;
     font-size: 12px;
   }
 
+  /* Without anchor positioning: below the taller header. */
+  @supports not (position-anchor: --spend) {
+    .pop {
+      top: 128px;
+    }
+  }
+}
+
+@media (max-width: 560px) {
   .pop {
     left: 16px;
     right: 16px;

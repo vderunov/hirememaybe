@@ -12,6 +12,11 @@
   align-items: center;
   gap: 24px;
   height: 64px;
+
+  /* Nothing in the header squeezes when space is short, except the key status (below). */
+  & > * {
+    flex-shrink: 0;
+  }
 }
 
 .logo {
@@ -152,9 +157,20 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   white-space: nowrap;
+
+  .bar > & {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+}
+
+.pillText {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dot {
+  flex-shrink: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -190,9 +206,16 @@
   min-width: 0;
 }
 
-/* The key status is also shown in the key card; drop it from the header when space is short. */
-@media (max-width: 760px) {
+/* The key status is also shown in the key card: the header drops it before the other controls run out
+   of room (later with the spend counter there too), and it shrinks if a long badge still crowds it. */
+@media (max-width: 880px) {
   .pill {
+    display: none;
+  }
+}
+
+@media (max-width: 1020px) {
+  .bar:has(.spend) .pill {
     display: none;
   }
 }
@@ -216,7 +239,9 @@
   }
 }
 
-@media (max-width: 560px) {
+/* Two header rows: below this width the top row has no room for the tabs, the spend counter
+   (up to "≈ $12345.67"), a 3-digit badge and the language switch. */
+@media (max-width: 840px) {
   .bar {
     display: grid;
     grid-template-columns: 1fr auto auto;
@@ -264,16 +289,53 @@
     justify-self: end;
   }
 
+  /* Next to the spend counter on a narrow phone, a tab label gives way before anything else. */
   .tabs {
     grid-area: tabs;
+    min-width: 0;
 
     & button {
-      flex: 1;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
       min-height: 40px;
       padding: 6px 10px;
     }
+
+    /* "Search" is short: only the tracker tab, the one with the badge, gives way. */
+    & button:first-child {
+      flex-shrink: 0;
+    }
   }
 
+  .tabLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .count,
+  .backupDot {
+    flex-shrink: 0;
+  }
+}
+
+/* On a small phone the spend counter takes the GitHub link's column; the footer still links to GitHub. */
+@media (max-width: 400px) {
+  .bar:has(.spend) {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "logo lang"
+      "tabs spend";
+
+    & .source {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 560px) {
   .hero {
     padding: 32px 0 24px;
 
