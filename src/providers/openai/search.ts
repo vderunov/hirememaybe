@@ -5,7 +5,7 @@ import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
 import { allowedDomains, type Sources, searchTargets } from '../../sources.ts'
-import { addUsage, createClient, describeError, refused } from './client.ts'
+import { addUsage, asInput, createClient, describeError, refused } from './client.ts'
 
 type Item = OpenAI.Responses.ResponseOutputItem
 
@@ -106,7 +106,7 @@ export async function runSearch({
       }
       if (response.status === 'incomplete') return { ok: false as const, usage, message: t.agent.cutOff }
 
-      input.push(...(output as OpenAI.Responses.ResponseInputItem[]))
+      input.push(...asInput(output))
       for (const call of calls) {
         if (call.name !== SAVE_JOBS.name) {
           input.push({ type: 'function_call_output', call_id: call.call_id, output: 'Unknown tool' })

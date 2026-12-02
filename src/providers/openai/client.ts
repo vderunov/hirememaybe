@@ -34,6 +34,22 @@ export function describeError(error: unknown) {
   return t.errors.unknown
 }
 
+// Output items to send back as input on the next turn. The SDK's parsing adds `parsed_arguments` to function
+// calls and `parsed` to text parts; the API rejects both as unknown input parameters.
+export const asInput = (output: OpenAI.Responses.ResponseOutputItem[]) =>
+  output.map(item => {
+    if (item.type === 'function_call') {
+      const { parsed_arguments: _, ...call } = item as typeof item & { parsed_arguments?: unknown }
+      return call
+    }
+    if (item.type === 'message')
+      return {
+        ...item,
+        content: item.content.map(({ parsed: _, ...part }: (typeof item.content)[number] & { parsed?: unknown }) => part),
+      }
+    return item
+  }) as OpenAI.Responses.ResponseInputItem[]
+
 // A safety refusal comes back as a refusal part inside a message, not as a stop reason.
 export const refused = (output: OpenAI.Responses.ResponseOutputItem[]) =>
   output.some(item => item.type === 'message' && item.content.some(c => c.type === 'refusal'))

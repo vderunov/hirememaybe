@@ -64,6 +64,8 @@ test('a page that did not open is asked for once more in the same conversation; 
   const { requests } = mockApi(reply(opened(false), report()), reply(opened(), report({}, 'call_2')))
   expect((await check()).ok).toBe(true)
   expect(requests).toHaveLength(2)
+  // Regression: what parse() adds to the output must not go back as input.
+  expect(JSON.stringify((requests[1].body as any).input)).not.toMatch(/"parsed(_arguments)?"/)
   expect((requests[1].body as any).input.at(-1)).toEqual({
     type: 'function_call_output',
     call_id: 'call_fit',

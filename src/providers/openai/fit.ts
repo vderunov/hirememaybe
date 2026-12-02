@@ -4,7 +4,7 @@ import type { Job } from '../../agent/search.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage, estimateCost } from '../../lib/cost.ts'
-import { addUsage, createClient, describeError, refused } from './client.ts'
+import { addUsage, asInput, createClient, describeError, refused } from './client.ts'
 
 const reportTool = {
   type: 'function' as const,
@@ -61,7 +61,7 @@ export async function checkFit({
       const call = response.output.find(item => item.type === 'function_call' && item.name === REPORT_FIT.name)
       // The page never loaded: ask for it once more in the same conversation, after a pause.
       if (!fetched && attempt === 0) {
-        input.push(...(response.output as OpenAI.Responses.ResponseInputItem[]))
+        input.push(...asInput(response.output))
         input.push(
           call?.type === 'function_call'
             ? { type: 'function_call_output', call_id: call.call_id, output: RETRY_NOTE }

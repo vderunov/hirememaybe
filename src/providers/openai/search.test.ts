@@ -79,7 +79,13 @@ describe('runSearch with OpenAI', () => {
           vacancy('https://jobs.dou.ua/v/1'),
         ],
         'call_1',
-        [reasoning(), openPage('https://jobs.dou.ua/v/1'), openPage('https://jobs.dou.ua/v/3', 'failed'), openPage(null)],
+        [
+          reasoning(),
+          say('Зберігаю DOU.'),
+          openPage('https://jobs.dou.ua/v/1'),
+          openPage('https://jobs.dou.ua/v/3', 'failed'),
+          openPage(null),
+        ],
       ),
       done('Знайшов 2.'),
     )
@@ -99,12 +105,15 @@ describe('runSearch with OpenAI', () => {
       'developer',
       'user',
       'reasoning',
+      'message',
       'web_search_call',
       'web_search_call',
       'web_search_call',
       'function_call',
       'function_call_output',
     ])
+    // Regression: the SDK adds parsed_arguments (and parsed on text parts); the API rejects them as input.
+    expect(JSON.stringify(input)).not.toMatch(/"parsed(_arguments)?"/)
     expect(input.at(-1)).toEqual({
       type: 'function_call_output',
       call_id: 'call_1',
