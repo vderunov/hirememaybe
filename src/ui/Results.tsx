@@ -85,7 +85,8 @@ export const Results = memo(function Results({
           )}
         </h2>
         <div className={css.meta}>
-          {totalTokens(run.usage) > 0 && (
+          {/* A turn cut mid-stream can cost money with no tokens reported: only its searches are known. */}
+          {(totalTokens(run.usage) > 0 || cost > 0) && (
             <span>
               {totalTokens(run.usage).toLocaleString(t.locale)} {t.results.tokens} · ≈ {formatUsd(cost)}
             </span>

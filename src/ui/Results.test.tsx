@@ -126,6 +126,12 @@ test('shows tokens and estimated cost', () => {
   expect(line).toBe(`${(1_100_000).toLocaleString('uk').replace(/\s/g, ' ')} ${uk.results.tokens} · ≈ $3.00`)
 })
 
+test('paid searches with no tokens reported still show the cost', () => {
+  // A turn stopped mid-stream on OpenAI: its searches are known, its tokens are not.
+  setup(run({ model: 'gpt-6.2-sol', stopped: true, usage: { ...emptyUsage(), webSearches: 1 } }))
+  expect(screen.getByText(new RegExp(uk.results.tokens)).textContent).toBe(`0 ${uk.results.tokens} · ≈ $0.01`)
+})
+
 test('the cost is priced with the model the run used', () => {
   setup(run({ model: 'claude-opus-5-5', usage: { ...emptyUsage(), input: 1_000_000, output: 100_000 } }))
   // $4 + $2 on Opus 5.5
