@@ -73,9 +73,16 @@ export function FitPanel({
     setBusy(true)
     setError('')
     setAnnounce(t.fit.checking)
-    const result = await check.run(job, profile, current.signal)
-    controller.current = null
-    setBusy(false)
+    // run reports its own failures, but anything it throws must still end the run, or the panel stays busy.
+    let result: Awaited<ReturnType<FitCheck['run']>>
+    try {
+      result = await check.run(job, profile, current.signal)
+    } catch {
+      result = { ok: false, message: t.moduleFailed }
+    } finally {
+      controller.current = null
+      setBusy(false)
+    }
     // A cancel is the user's own choice, not an error to show.
     if (result.ok) setAnnounce(t.fit.done)
     else if (current.signal.aborted) setAnnounce(t.fit.stopped)

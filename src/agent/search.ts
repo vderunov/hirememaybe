@@ -151,7 +151,7 @@ export const newRun = (targets: { host: string; url: string }[], known: string[]
   saved: [] as Job[],
 })
 
-export type Run = ReturnType<typeof newRun>
+type Run = ReturnType<typeof newRun>
 
 // One save_jobs call: validate the jobs, mark the verified ones, report them, and return the tool result text.
 export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent) => void) {

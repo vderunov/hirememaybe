@@ -185,6 +185,18 @@ test('a failed comparison shows its message as an alert', async () => {
   expect(live().textContent).toBe('')
 })
 
+test('a comparison that throws ends the run and shows an error', async () => {
+  const run = vi.fn(async () => {
+    throw new Error('Boom')
+  })
+  render(<FitPanel job={job} fit={undefined} check={checker({ run })} />)
+  await open()
+  await userEvent.click(runButton(uk.fit.run))
+  expect((await screen.findByRole('alert')).textContent).toBe(uk.moduleFailed)
+  expect(screen.queryByRole('button', { name: uk.fit.cancel })).toBeNull()
+  expect(runButton(uk.fit.run)).toBeTruthy()
+})
+
 test('cancel is quiet and keeps the focus; unmount aborts a running comparison', async () => {
   const signals: AbortSignal[] = []
   const run = vi.fn(
