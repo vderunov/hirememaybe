@@ -96,7 +96,8 @@ export const ApiKeyCard = memo(function ApiKeyCard({
         {status.kind === 'unchecked' && looksWrong && t.key.looksWrong(info.label, info.keyPrefix)}
         {status.kind !== 'checking' && other && (
           <>
-            {t.key.looksLike(PROVIDERS[other].label)}{' '}
+            {/* The leading space keeps it apart from a message before it. */}
+            {` ${t.key.looksLike(PROVIDERS[other].label)} `}
             <button type="button" className={css.link} onClick={() => onProvider(other, apiKey)}>
               {t.key.switchTo(PROVIDERS[other].label)}
             </button>

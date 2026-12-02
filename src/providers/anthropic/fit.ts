@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { fitFromReport, fitRequest, fitSystem, REPORT_FIT, RETRY_NOTE, wait } from '../../agent/fit.ts'
+import { fitFromReport, fitRequest, fitSystem, isJobPage, REPORT_FIT, RETRY_NOTE, wait } from '../../agent/fit.ts'
 import type { Job } from '../../agent/search.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
@@ -66,7 +66,9 @@ export async function checkFit({
       )
       usage = addUsage(usage, message.usage)
       spend(model, message.usage)
-      fetched ||= message.content.some(b => b.type === 'web_fetch_tool_result' && b.content.type === 'web_fetch_result')
+      fetched ||= message.content.some(
+        b => b.type === 'web_fetch_tool_result' && b.content.type === 'web_fetch_result' && isJobPage(b.content.url, job),
+      )
 
       if (message.stop_reason === 'refusal') return fail(t.fit.refused)
       // Out of tokens: a report in this message may be cut off mid-input, so it is not used.

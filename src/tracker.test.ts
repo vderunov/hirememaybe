@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import {
   addFound,
   exportCsv,
@@ -28,6 +28,10 @@ const job = (url: string) => ({
   postedAt: null,
 })
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 test('addFound keeps status and notes of known jobs', () => {
   let t = addFound({}, [job('https://jobs.dou.ua/a')])
   t = update(t, 'https://jobs.dou.ua/a', { status: 'applied', note: 'HR Олена' })
@@ -35,6 +39,16 @@ test('addFound keeps status and notes of known jobs', () => {
   assert.equal(t['https://jobs.dou.ua/a'].status, 'applied')
   assert.equal(t['https://jobs.dou.ua/a'].note, 'HR Олена')
   assert.equal(t['https://jobs.dou.ua/b'].status, 'new')
+})
+
+test('a tracked job found again verified is no longer "may be closed"; status and note stay', () => {
+  let t = addFound({}, [{ ...job('https://jobs.dou.ua/a'), verified: false }])
+  t = update(t, 'https://jobs.dou.ua/a', { status: 'saved', note: 'later' })
+  const before = t['https://jobs.dou.ua/a']
+  t = addFound(t, [{ ...job('https://jobs.dou.ua/a'), title: 'Renamed' }])
+  expect(t['https://jobs.dou.ua/a']).toEqual({ ...before, verified: true })
+  // Found again but not opened: a verified entry stays verified.
+  expect(addFound(t, [{ ...job('https://jobs.dou.ua/a'), verified: false }])['https://jobs.dou.ua/a'].verified).toBe(true)
 })
 
 test('markVerified clears "may be closed" on known jobs and ignores unknown URLs', () => {
@@ -49,13 +63,16 @@ test('markVerified clears "may be closed" on known jobs and ignores unknown URLs
 })
 
 test('appliedAt is set once, on the first "applied"', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-01T09:00:00Z') })
   let t = addFound({}, [job('https://jobs.dou.ua/a')])
+  vi.setSystemTime(new Date('2026-12-02T09:00:00Z'))
   t = update(t, 'https://jobs.dou.ua/a', { status: 'applied' })
-  const first = t['https://jobs.dou.ua/a'].appliedAt
-  assert.ok(first)
+  vi.setSystemTime(new Date('2026-12-03T09:00:00Z'))
   t = update(t, 'https://jobs.dou.ua/a', { status: 'interview' })
+  vi.setSystemTime(new Date('2026-12-04T09:00:00Z'))
   t = update(t, 'https://jobs.dou.ua/a', { status: 'applied' })
-  assert.equal(t['https://jobs.dou.ua/a'].appliedAt, first)
+  expect(t['https://jobs.dou.ua/a'].appliedAt).toBe('2026-12-02T09:00:00.000Z')
+  expect(t['https://jobs.dou.ua/a'].updatedAt).toBe('2026-12-04T09:00:00.000Z')
 })
 
 test('a job moved straight to interview or offer gets its application date', () => {
@@ -101,19 +118,40 @@ test('import keeps the more recently updated copy', () => {
 })
 
 test('import rejects a file without jobs', () => {
-  assert.throws(() => importJobs({}, '{"foo":1}'))
-  assert.throws(() => importJobs({}, 'not json'))
+  assert.throws(() => importJobs({}, '{"foo":1}'), { message: 'У файлі немає списку вакансій.' })
+  assert.throws(() => importJobs({}, 'not json'), SyntaxError)
+})
+
+test('an imported copy without a valid date never replaces a local entry', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-01T09:00:00Z') })
+  const t = update(addFound({}, [job('https://jobs.dou.ua/a')]), 'https://jobs.dou.ua/a', { status: 'offer' })
+  vi.setSystemTime(new Date('2026-12-05T09:00:00Z'))
+  for (const updatedAt of [undefined, 'not a date']) {
+    const file = JSON.stringify({ jobs: [{ ...t['https://jobs.dou.ua/a'], status: 'rejected', updatedAt }] })
+    const result = importJobs(t, file)
+    expect(result.updated).toBe(0)
+    expect(result.tracker['https://jobs.dou.ua/a'].status).toBe('offer')
+  }
+})
+
+test('a newer imported copy without a comparison keeps the local one', () => {
+  const t = setFit(addFound({}, [job('https://jobs.dou.ua/a')]), 'https://jobs.dou.ua/a', fit)
+  const { fit: _, ...bare } = t['https://jobs.dou.ua/a']
+  const file = JSON.stringify({ jobs: [{ ...bare, status: 'offer', updatedAt: '2999-01-01T00:00:00Z' }] })
+  const { tracker, updated } = importJobs(t, file)
+  expect(updated).toBe(1)
+  expect(tracker['https://jobs.dou.ua/a']).toMatchObject({ status: 'offer', fit })
 })
 
 test('CSV escapes quotes and neutralizes formulas', () => {
+  vi.useFakeTimers({ now: new Date('2026-12-02T10:00:00Z') })
   let t = addFound({}, [{ ...job('https://jobs.dou.ua/a'), title: '=HYPERLINK("http://evil")', company: 'A, "B"' }])
   t = update(t, 'https://jobs.dou.ua/a', { note: '+380 67 000' })
   const csv = exportCsv(t)
   assert.ok(csv.startsWith('﻿'))
-  const row = csv.split('\r\n')[1]
-  assert.ok(row.startsWith(`"'=HYPERLINK(""http://evil"")"`))
-  assert.ok(row.includes('"A, ""B"""'))
-  assert.ok(row.endsWith("'+380 67 000"))
+  expect(csv.split('\r\n')[1]).toBe(
+    `"'=HYPERLINK(""http://evil"")","A, ""B""",https://jobs.dou.ua/a,Нова,,,80,,2026-12-02,,'+380 67 000`,
+  )
 })
 
 test('remove drops a job', () => {

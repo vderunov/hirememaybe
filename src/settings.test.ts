@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { loadKey, loadSettings, MODELS, providerOf, providerOfKey, saveKey, saveModel } from './settings.ts'
 
 const CLAUDE = 'hmm:v1:key:anthropic'
@@ -73,4 +73,28 @@ test('providerOf and providerOfKey', () => {
   expect(providerOfKey('sk-proj-x')).toBe('openai')
   expect(providerOfKey('sk-x')).toBe('openai')
   expect(providerOfKey('AIza-x')).toBeNull()
+})
+
+test('blocked storage (SecurityError on every call): defaults load, saves do nothing, nothing throws', () => {
+  const blocked = () => {
+    throw new DOMException('The operation is insecure.', 'SecurityError')
+  }
+  for (const method of ['getItem', 'setItem', 'removeItem'] as const)
+    vi.spyOn(Storage.prototype, method).mockImplementation(blocked)
+  expect(loadSettings()).toEqual({ apiKey: '', remember: false, model: 'claude-sonnet-5-5' })
+  expect(loadKey('openai')).toBe('')
+  expect(() => saveKey('anthropic', 'sk-ant-1', true)).not.toThrow()
+  expect(() => saveKey('anthropic', 'sk-ant-1', false)).not.toThrow()
+  expect(() => saveModel('gpt-6.2-sol')).not.toThrow()
+})
+
+test('storage that reads but refuses writes keeps the stored settings readable', () => {
+  localStorage.setItem('hmm:v1:model', 'claude-haiku-5-5')
+  localStorage.setItem(CLAUDE, 'sk-ant-1')
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('The operation is insecure.', 'SecurityError')
+  })
+  expect(() => saveModel('gpt-6.2-sol')).not.toThrow()
+  expect(() => saveKey('openai', 'sk-proj-1', true)).not.toThrow()
+  expect(loadSettings()).toEqual({ apiKey: 'sk-ant-1', remember: false, model: 'claude-haiku-5-5' })
 })

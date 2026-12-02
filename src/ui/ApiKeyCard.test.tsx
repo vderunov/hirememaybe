@@ -211,7 +211,9 @@ describe('ApiKeyCard', () => {
 
   test('a Claude key typed under OpenAI is recognised by its longer prefix; no offer while checking', () => {
     setup({ model: 'gpt-6.2-sol', apiKey: 'sk-ant-abc', status: { kind: 'error', message: uk.errors.auth } })
-    expect(screen.getByRole('button', { name: uk.key.switchTo('Claude') })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe(
+      `${uk.errors.auth} ${uk.key.looksLike('Claude')} ${uk.key.switchTo('Claude')}`,
+    )
     cleanup()
     setup({ model: 'gpt-6.2-sol', apiKey: 'sk-ant-abc', status: { kind: 'checking' } })
     expect(screen.queryByRole('button', { name: uk.key.switchTo('Claude') })).toBeNull()

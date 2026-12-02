@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Job } from '../agent/search.ts'
 import { type Backup, loadBackup } from '../backup.ts'
@@ -42,24 +42,24 @@ function sample(): Tracker {
   return t
 }
 
-// Keeps tracker state like App does, and records every change.
+// Keeps tracker state like App does (each change applied at once to the latest tracker), and records every change.
 function setup(initial: Tracker = sample(), initialBackup: Backup = loadBackup()) {
   const changes: Tracker[] = []
   const onSearch = vi.fn()
   function Harness() {
     const [tracker, setTracker] = useState(initial)
+    const latest = useRef(initial)
     const [backup, setBackup] = useState(initialBackup)
     return (
       <main id="main" tabIndex={-1}>
         <TrackerView
           tracker={tracker}
-          onChange={update =>
-            setTracker(current => {
-              const next = update(current)
-              changes.push(next)
-              return next
-            })
-          }
+          onChange={update => {
+            const next = update(latest.current)
+            latest.current = next
+            changes.push(next)
+            setTracker(next)
+          }}
           onSearch={onSearch}
           backup={backup}
           onBackup={setBackup}
@@ -184,9 +184,8 @@ test('exports JSON and CSV as downloads and revokes the blob URL later', async (
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-12-01T12:00:00Z'))
   const blobs: Blob[] = []
-  const createObjectURL = vi.fn((b: Blob) => `blob:${blobs.push(b)}`)
-  const revokeObjectURL = vi.fn()
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }))
+  vi.spyOn(URL, 'createObjectURL').mockImplementation(b => `blob:${blobs.push(b as Blob)}`)
+  const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   const clicked: HTMLAnchorElement[] = []
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
     clicked.push(this)
@@ -235,6 +234,20 @@ test('imports a valid file and reports counts', async () => {
   expect(changes.at(-1)!['https://djinni.co/jobs/777'].status).toBe('interview')
   expect(screen.getByRole('link', { name: 'Vue Developer ↗' })).toBeTruthy()
   expect(fileInput().value).toBe('')
+})
+
+test('a status changed while the import file is being read is kept', async () => {
+  setup()
+  let release!: () => void
+  const file = new File([], 'export.json')
+  const text = JSON.stringify({ jobs: [{ url: 'https://djinni.co/jobs/777', title: 'Vue Developer', company: 'Imported' }] })
+  vi.spyOn(file, 'text').mockReturnValue(new Promise(r => (release = () => r(text))))
+  fireEvent.change(fileInput(), { target: { files: [file] } })
+  await userEvent.selectOptions(screen.getByLabelText(uk.results.status('Frontend Dev')), 'interview')
+  release()
+  expect(await screen.findByText(uk.tracker.imported(1, 0, 0))).toBeTruthy()
+  expect((screen.getByLabelText(uk.results.status('Frontend Dev')) as HTMLSelectElement).value).toBe('interview')
+  expect(screen.getByRole('link', { name: 'Vue Developer ↗' })).toBeTruthy()
 })
 
 test('import reports counts without a skipped part when nothing was skipped', async () => {

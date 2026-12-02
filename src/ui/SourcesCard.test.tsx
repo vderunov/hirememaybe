@@ -163,6 +163,26 @@ test('edits made while a resolve runs survive its result', async () => {
   expect(last().resolved.SoftServe).toMatchObject({ status: 'found' })
 })
 
+test('a name removed while a resolve runs is not brought back by its answer', async () => {
+  let release!: () => void
+  const gate = new Promise<void>(r => (release = r))
+  mockApi(async () => {
+    await gate
+    return report([
+      { name: 'SoftServe', company: 'SoftServe Inc', url: 'https://career.softserveinc.com/' },
+      { name: 'EPAM', company: 'EPAM Systems', url: 'https://careers.epam.com/' },
+    ])
+  })
+  const { last } = setup({ ...empty(), custom: ['SoftServe', 'EPAM'] })
+  await userEvent.click(screen.getByRole('button', { name: uk.sources.resolveButton }))
+  await userEvent.click(screen.getByRole('button', { name: uk.chip.remove('SoftServe') }))
+  release()
+  await screen.findByText(/EPAM Systems/)
+  expect(screen.queryByText(/SoftServe Inc/)).toBeNull()
+  expect(last().custom).toEqual(['EPAM'])
+  expect(Object.keys(last().resolved)).toEqual(['EPAM'])
+})
+
 test('retrying the only answered name sends focus back to Resolve', async () => {
   const { last } = setup({ ...empty(), custom: ['Nowhere'], resolved: { Nowhere: { status: 'not_found' } } })
   await userEvent.click(screen.getByRole('button', { name: `${uk.sources.retry}: Nowhere` }))

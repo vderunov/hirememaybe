@@ -32,7 +32,8 @@ export function parseUrl(value: string, { keepQuery = false } = {}) {
   if (value.length > 500) return t.validate.tooLong
   let url: URL
   try {
-    url = new URL(/^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`)
+    // "host:8080" is a host with a port, not a scheme named "host".
+    url = new URL(/^[a-z][a-z\d+.-]*:(?!\d)/i.test(value) ? value : `https://${value}`)
   } catch {
     return t.validate.badUrl
   }
@@ -56,7 +57,13 @@ export function parseUrl(value: string, { keepQuery = false } = {}) {
 export function text(v: unknown, max: number) {
   const value = typeof v === 'string' ? v.trim() : ''
   if (!value) return null
-  return value.length <= max ? value : `${value.slice(0, max - 1).replace(/[\s,;:–—-]+$/, '')}…`
+  // By code points, so an emoji is never cut in half.
+  const chars = [...value]
+  if (chars.length <= max) return value
+  return `${chars
+    .slice(0, max - 1)
+    .join('')
+    .replace(/[\s,;:–—-]+$/, '')}…`
 }
 
 // A salary has a number in it. "$$$$ (range shown on Djinni)" or "competitive" is the model filling a gap, not data.

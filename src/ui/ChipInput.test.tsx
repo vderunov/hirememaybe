@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { uk } from '../locales/uk.ts'
 import { ChipInput } from './ChipInput.tsx'
 
@@ -34,6 +34,14 @@ function setup(initial: string[] = [], extra: Extra = {}) {
   return { onChange, input: () => screen.queryByLabelText('Chips') as HTMLInputElement | null }
 }
 
+// jsdom has no elementFromPoint; give it one for the drag tests to spy on.
+beforeEach(() => {
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => null })
+})
+afterEach(() => {
+  Reflect.deleteProperty(document, 'elementFromPoint')
+})
+
 const chips = () => screen.queryAllByRole('button').map(b => b.getAttribute('aria-label'))
 const announced = () => screen.getByRole('status').textContent
 
@@ -55,7 +63,8 @@ test('Enter on a blank draft does nothing', async () => {
 test('duplicates (case-insensitive) and over-long values are skipped', async () => {
   const { input, onChange } = setup(['React'])
   await userEvent.type(input()!, 'react{Enter}')
-  expect(onChange).toHaveBeenLastCalledWith(['React'])
+  // Nothing was added, so nothing changed.
+  expect(onChange).not.toHaveBeenCalled()
   expect(announced()).toBe(uk.chip.duplicate('react'))
   fireEvent.paste(input()!, { clipboardData: { getData: () => 'way-too-long-value,Vue' } })
   expect(onChange).toHaveBeenLastCalledWith(['React', 'Vue'])
@@ -75,6 +84,42 @@ test('pasting a list splits it on newlines, commas and semicolons, up to max; a 
   expect(announced()).toBe(uk.chip.full(3))
   expect(input()!.readOnly).toBe(true)
   expect(input()!.placeholder).toBe(uk.chip.full(3))
+})
+
+test('a pasted list joins the typed text at the caret before it is split', async () => {
+  const { input, onChange } = setup()
+  await userEvent.type(input()!, 'Re')
+  await userEvent.paste('act,Vue')
+  expect(onChange).toHaveBeenCalledOnce()
+  expect(onChange).toHaveBeenLastCalledWith(['React', 'Vue'])
+  expect(input()!.value).toBe('')
+
+  await userEvent.type(input()!, 'Svelte')
+  input()!.setSelectionRange(0, 0)
+  await userEvent.paste('Go;')
+  expect(onChange).toHaveBeenLastCalledWith(['React', 'Vue', 'Go'])
+  expect(onChange).toHaveBeenCalledTimes(2)
+})
+
+test('Enter that confirms an IME composition adds no chip', () => {
+  const { input, onChange } = setup()
+  fireEvent.change(input()!, { target: { value: 'にほん' } })
+  fireEvent.keyDown(input()!, { key: 'Enter', isComposing: true })
+  expect(onChange).not.toHaveBeenCalled()
+  expect(input()!.value).toBe('にほん')
+})
+
+test('Enter never submits the surrounding form, even on a blank draft', async () => {
+  const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+  render(
+    <form onSubmit={onSubmit}>
+      <label htmlFor="chips">Chips</label>
+      <ChipInput id="chips" values={[]} onChange={vi.fn()} max={3} maxLength={10} />
+    </form>,
+  )
+  await userEvent.type(screen.getByLabelText('Chips'), '{Enter}')
+  await userEvent.type(screen.getByLabelText('Chips'), 'React{Enter}')
+  expect(onSubmit).not.toHaveBeenCalled()
 })
 
 test('pasting a single value is left to the browser', () => {
@@ -138,7 +183,7 @@ test('describe decorates chips with tag, tone, tooltip and label', () => {
 test('an over-long value typed and confirmed stays in the field; a later valid one clears it', async () => {
   const { input, onChange } = setup()
   await userEvent.type(input()!, 'abcdefghijklmnop{Enter}')
-  expect(onChange).toHaveBeenLastCalledWith([])
+  expect(onChange).not.toHaveBeenCalled()
   expect(input()!.value).toBe('abcdefghijklmnop')
   await userEvent.clear(input()!)
   await userEvent.type(input()!, 'Vue{Enter}')
@@ -159,12 +204,32 @@ test('reorder: Alt+Arrow on a remove button moves the chip and announces its pla
   expect(chips()).toEqual([uk.chip.remove('c'), uk.chip.remove('a'), uk.chip.remove('b')])
 })
 
+test('reorder: the moved chip keeps focus, also when it moves right', async () => {
+  setup(['a', 'b', 'c'], { reorder: true })
+  const a = screen.getByRole('button', { name: uk.chip.remove('a') })
+  a.focus()
+  // Browsers drop focus from a node moved in the DOM (jsdom keeps it, so do what browsers do here);
+  // React's commit puts it back on the element that had it.
+  const { insertBefore, appendChild } = Node.prototype
+  const blurMoved = (node: Node) => node.contains(document.activeElement) && (document.activeElement as HTMLElement).blur()
+  vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function (this: Node, node, child) {
+    blurMoved(node)
+    return insertBefore.call(this, node, child)
+  } as typeof insertBefore)
+  vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function (this: Node, node) {
+    blurMoved(node)
+    return appendChild.call(this, node)
+  } as typeof appendChild)
+  await userEvent.keyboard('{Alt>}{ArrowRight}{ArrowRight}{/Alt}')
+  expect(chips()).toEqual([uk.chip.remove('b'), uk.chip.remove('c'), uk.chip.remove('a')])
+  expect(document.activeElement).toBe(a)
+})
+
 test('reorder: dragging a chip over another moves it there', () => {
   const { onChange } = setup(['a', 'b', 'c'], { reorder: true })
   const chip = (v: string) => screen.getByRole('button', { name: uk.chip.remove(v) }).parentElement as HTMLElement
   const a = chip('a')
-  const over = vi.fn(() => chip('c'))
-  document.elementFromPoint = over
+  vi.spyOn(document, 'elementFromPoint').mockReturnValue(chip('c'))
 
   // A plain press and release is not a move.
   fireEvent.pointerDown(a, { button: 0, pointerId: 1 })
@@ -179,7 +244,6 @@ test('reorder: dragging a chip over another moves it there', () => {
   fireEvent.pointerUp(document.body, { pointerId: 1 })
   expect(announced()).toBe(uk.chip.moved('a', 3, 3))
   expect(document.querySelector('[data-dragged]')).toBeNull()
-  Reflect.deleteProperty(document, 'elementFromPoint')
 })
 
 test('without reorder chips do not move', async () => {
@@ -194,7 +258,7 @@ test('reorder: a drag over the same chip or outside the list moves nothing; a ca
   const chip = (v: string) => screen.getByRole('button', { name: uk.chip.remove(v) }).parentElement as HTMLElement
   const a = chip('a')
   let target: Element | null = a
-  document.elementFromPoint = vi.fn(() => target)
+  vi.spyOn(document, 'elementFromPoint').mockImplementation(() => target)
 
   fireEvent.pointerDown(a, { button: 0, pointerId: 1 })
   fireEvent.pointerMove(a, { pointerId: 1 })
@@ -207,7 +271,6 @@ test('reorder: a drag over the same chip or outside the list moves nothing; a ca
   fireEvent.pointerCancel(window, { pointerId: 1 })
   expect(document.querySelector('[data-dragged]')).toBeNull()
   expect(announced()).toBe('')
-  Reflect.deleteProperty(document, 'elementFromPoint')
 })
 
 test('reorder: Alt+Right on the last chip stays put', async () => {

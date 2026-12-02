@@ -1,5 +1,4 @@
-import { expect, test } from 'vitest'
-import { uk } from './locales/uk.ts'
+import { expect, test, vi } from 'vitest'
 import { allowedDomains, BOARDS, loadSources, type Sources, saveSources, searchTargets, unresolvedNames } from './sources.ts'
 
 const base: Sources = {
@@ -24,6 +23,14 @@ test('save and load; partial saved boards merge with defaults', () => {
 test('corrupt storage falls back to defaults', () => {
   localStorage.setItem('hmm:v1:sources', 'nope')
   expect(loadSources()).toEqual(base)
+})
+
+test('saveSources reports full or blocked storage instead of throwing', () => {
+  expect(saveSources(base)).toBe(true)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  expect(saveSources({ ...base, custom: ['SoftServe'] })).toBe(false)
 })
 
 test('board search URLs are encoded ready-made links', () => {
@@ -172,30 +179,53 @@ test('loadSources keeps only numeric lastSearched entries for listed sources', (
 test('loadSources keeps a valid Top-50 selection only', () => {
   localStorage.setItem(
     'hmm:v1:sources',
-    JSON.stringify({ top50: { on: 'yes', types: ['product', 'evil', 'outstaff', 'hybrid'] } }),
+    JSON.stringify({ top50: { on: 'yes', types: ['outstaff', 'evil', 'product', 'hybrid'] } }),
   )
-  expect(loadSources().top50).toEqual({ on: false, types: ['product', 'hybrid'] })
+  expect(loadSources().top50).toEqual({ on: false, types: ['product', 'hybrid', 'outstaff'] })
   localStorage.setItem('hmm:v1:sources', JSON.stringify({ top50: { on: true } }))
   expect(loadSources().top50).toEqual({ on: true, types: [] })
 })
 
 test('Top-50: companies with a DOU page, filtered by type; a search target that accepts only their vacancies', async () => {
   const { top50Companies, top50Rank, onTarget } = await import('./sources.ts')
-  const { TOP50 } = await import('./data/top50.ts')
   const all = top50Companies({ ...base, top50: { on: true, types: [] } })
-  expect(all).toHaveLength(TOP50.companies.filter(c => c.slug).length)
+  expect(all).toHaveLength(49) // NIX has no DOU page
+  // Every type selected is the same as none selected.
+  const every = top50Companies({ ...base, top50: { on: true, types: ['product', 'service', 'hybrid', 'outstaff'] } })
+  expect(every).toEqual(all)
   const product = top50Companies({ ...base, top50: { on: true, types: ['product'] } })
-  expect(product.length).toBeGreaterThan(0)
-  expect(product.every(c => c.type === 'product')).toBe(true)
+  const productSlugs = [
+    'ajax-systems',
+    'genesis-technology-partners',
+    'evoplay',
+    'skelar',
+    'nova-digital',
+    'upstars',
+    'evo',
+    'autodoc',
+    'mono',
+    'fozzy',
+    'megogonet-',
+    'binotel',
+    'uklon',
+    'playtech',
+    'king-group',
+    'plarium',
+    'thedigital',
+    'netcracker',
+    'betterme',
+    'wix',
+    'playrix',
+  ]
+  expect(product.map(c => c.slug)).toEqual(productSlugs)
 
   expect(searchTargets({ ...base, top50: { on: false, types: [] } }).some(t => t.top50)).toBe(false)
   const only = { ...base, boards: { djinni: false, dou: false }, top50: { on: true, types: ['product' as const] } }
   const [target] = searchTargets(only)
-  expect(target).toMatchObject({ host: 'jobs.dou.ua', top50: product.map(c => c.slug) })
+  expect(target).toMatchObject({ host: 'jobs.dou.ua', top50: productSlugs })
   expect(allowedDomains(only)).toEqual(['jobs.dou.ua'])
 
-  const ajax = product.find(c => c.slug === 'ajax-systems')!
-  expect(onTarget([target], `https://jobs.dou.ua/companies/${ajax.slug}/vacancies/123/`)).toBe(true)
+  expect(onTarget([target], 'https://jobs.dou.ua/companies/ajax-systems/vacancies/123/')).toBe(true)
   expect(onTarget([target], 'https://jobs.dou.ua/companies/softserve/vacancies/1/')).toBe(false) // service, not selected
   expect(onTarget([target], 'https://jobs.dou.ua/companies/ajax-systems-evil/vacancies/1/')).toBe(false)
   expect(onTarget([target], 'https://djinni.co/companies/ajax-systems/x')).toBe(false)
@@ -210,17 +240,17 @@ test('Top-50 rotates 20 companies per search; the label says so; keys are rememb
   const s: Sources = { ...base, boards: { djinni: false, dou: false }, top50: { on: true, types: [] } }
   const [first] = searchTargets(s)
   expect(first.companies).toHaveLength(20)
-  expect(first.companies![0].rank).toBe(1)
-  expect(first.top50!.length).toBeGreaterThan(20) // all selected companies stay acceptable
-  expect(first.label).toBe(uk.sources.top50Batch(20, first.top50!.length))
+  expect(first.companies!.map(c => c.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21])
+  expect(first.top50).toHaveLength(49) // all selected companies stay acceptable
+  expect(first.label).toBe('ТОП-50 DOU (20\u00a0з\u00a049\u00a0цього\u00a0разу)')
   const next = searchTargets(markSearched(s, first.keys!, 1000))[0]
-  expect(next.companies![0].rank).toBeGreaterThan(20)
+  expect(next.companies![0].rank).toBe(22)
 
   localStorage.setItem('hmm:v1:sources', JSON.stringify({ lastSearched: { 'top50:softserve': 9, 'top50:nope': 1 } }))
   expect(loadSources().lastSearched).toEqual({ 'top50:softserve': 9 })
 
   const hybrid = searchTargets({ ...s, top50: { on: true, types: ['hybrid'] } })[0]
-  expect(hybrid.label).toBe(uk.sources.top50Label) // a selection of 20 or fewer needs no batch label
+  expect(hybrid.label).toBe('ТОП-50 DOU') // a selection of 20 or fewer needs no batch label
 })
 
 test('duplicates saved by an older version collapse into the first spelling', () => {

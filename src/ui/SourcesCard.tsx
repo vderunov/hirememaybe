@@ -81,7 +81,14 @@ export const SourcesCard = memo(function SourcesCard({
       if (result.ok) {
         const hadFocus = document.activeElement === resolveButton.current
         // Outside an event handler React commits later; render now so focusRow finds the new rows.
-        flushSync(() => onChange(s => ({ ...s, resolved: { ...s.resolved, ...result.resolved } })))
+        // A name removed while the request ran stays removed: keep only answers for names still in the list.
+        flushSync(() =>
+          onChange(s => {
+            const resolved = { ...s.resolved }
+            for (const [name, r] of Object.entries(result.resolved)) if (s.custom.includes(name)) resolved[name] = r
+            return { ...s, resolved }
+          }),
+        )
         if (hadFocus) focusRow(batch[0])
       } else setError(result.message)
     } catch {

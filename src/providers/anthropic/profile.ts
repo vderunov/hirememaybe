@@ -24,7 +24,9 @@ export async function extractProfile(apiKey: string, model: string, input: Profi
     spend(model, response.usage)
 
     if (response.stop_reason === 'refusal') return { ok: false as const, message: t.profile.refused }
-    if (response.stop_reason === 'max_tokens') return { ok: false as const, message: t.profile.tooLong }
+    // A document too long for the context window is cut off the same way as an answer too long for max_tokens.
+    if (response.stop_reason === 'max_tokens' || response.stop_reason === 'model_context_window_exceeded')
+      return { ok: false as const, message: t.profile.tooLong }
 
     const text = response.content.flatMap(b => (b.type === 'text' ? [b.text] : [])).join('')
     return profileFromText(text, input, previous)

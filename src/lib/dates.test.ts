@@ -26,6 +26,19 @@ test('daysAgo counts calendar days', () => {
   expect(daysAgo('2026-11-01', now)).toBe(30)
 })
 
+test('daysAgo turns over at midnight, not after 24 hours', () => {
+  expect(daysAgo('2026-11-30', new Date('2026-12-01T00:01:00'))).toBe(1)
+  expect(daysAgo('2026-12-01', new Date('2026-12-01T23:59:00'))).toBe(0)
+  expect(daysAgo('2026-11-30', new Date('2026-12-01T23:59:00'))).toBe(1)
+})
+
+test('parsePosted boundaries: tomorrow and 2000-01-01 pass, the day after tomorrow and 1999 do not', () => {
+  expect(parsePosted('2026-12-02', now)).toBe('2026-12-02')
+  expect(parsePosted('2026-12-03', now)).toBeNull()
+  expect(parsePosted('2000-01-01', now)).toBe('2000-01-01')
+  expect(parsePosted('1999-12-31', now)).toBeNull()
+})
+
 test('postedWhen: relative within a month, an exact date after', () => {
   expect(postedWhen('2026-12-01', 'en', now)).toBe('today')
   expect(postedWhen('2026-11-30', 'en', now)).toBe('yesterday')

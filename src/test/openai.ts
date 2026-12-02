@@ -63,30 +63,38 @@ export const openPage = (url: string | null, status = 'completed'): Item => ({
   action: { type: 'open_page', url },
 })
 
+const sseBody = (events: Record<string, unknown>[]) =>
+  new Response(events.map((e, i) => `event: ${e.type}\ndata: ${JSON.stringify({ ...e, sequence_number: i })}\n\n`).join(''), {
+    status: 200,
+    headers: { 'content-type': 'text/event-stream' },
+  })
+
 // A stream that starts, then fails with a server error event (the SDK raises an APIError without a status).
-export function streamError(message = 'The server had an error') {
-  const events = [
+// The event is flat, as ResponseErrorEvent describes it.
+export const streamError = (message = 'The server had an error') =>
+  sseBody([
     { type: 'response.created', response: { ...response([]), status: 'in_progress' } },
-    { type: 'error', error: { type: 'server_error', code: 'server_error', message } },
-  ]
-  const body = events.map((e, i) => `event: ${e.type}\ndata: ${JSON.stringify({ ...e, sequence_number: i })}\n\n`).join('')
-  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
-}
+    { type: 'error', code: 'server_error', message, param: null },
+  ])
+
+// The events up to each item, without the final lifecycle event.
+const started = (resp: ReturnType<typeof response>) => [
+  { type: 'response.created', response: { ...resp, status: 'in_progress', output: [] } },
+  ...resp.output.flatMap((item, output_index) => [
+    { type: 'response.output_item.added', output_index, item },
+    { type: 'response.output_item.done', output_index, item },
+  ]),
+]
 
 // The event stream the SDK reads: created, each item added and done, then the final lifecycle event.
-export function stream(resp: ReturnType<typeof response>) {
-  const events: Record<string, unknown>[] = [
-    { type: 'response.created', response: { ...resp, status: 'in_progress', output: [] } },
-  ]
-  resp.output.forEach((item, output_index) => {
-    events.push({ type: 'response.output_item.added', output_index, item })
-    events.push({ type: 'response.output_item.done', output_index, item })
-  })
-  const last = resp.status === 'completed' ? 'response.completed' : `response.${resp.status}`
-  events.push({ type: last, response: resp })
-  const body = events.map((e, i) => `event: ${e.type}\ndata: ${JSON.stringify({ ...e, sequence_number: i })}\n\n`).join('')
-  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
-}
+export const stream = (resp: ReturnType<typeof response>) =>
+  sseBody([
+    ...started(resp),
+    { type: resp.status === 'completed' ? 'response.completed' : `response.${resp.status}`, response: resp },
+  ])
+
+// A connection that drops after some items: no response.completed, so the response stays in_progress.
+export const streamCut = (output: Item[] = []) => sseBody(started(response(output)))
 
 export const openaiError = (status: number, code: string | null = null, message = 'error', type = 'error') =>
   new Response(JSON.stringify({ error: { message, type, code } }), {

@@ -86,18 +86,28 @@ export function loadCriteria(): Criteria {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}
     const modes = list(saved.modes, MODES.length, 20).filter((m): m is Mode => MODES.some(x => x.id === m))
+    const profile = saved.profile && typeof saved.profile === 'object' ? sanitizeProfile(saved.profile) : null
     return {
       modes: modes.length ? modes : empty.modes,
       keywords: list(saved.keywords, LIMITS.keywords, LIMITS.keywordLength),
       prompt: typeof saved.prompt === 'string' ? saved.prompt.slice(0, LIMITS.prompt) : '',
-      profile: saved.profile && typeof saved.profile === 'object' ? sanitizeProfile(saved.profile) : null,
+      // A stored {} or [] sanitizes to a blank profile, which would count as something to search by.
+      profile: profile && (profile.title || profile.skills.length || profile.summary) ? profile : null,
     }
   } catch {
     return empty
   }
 }
 
-export const saveCriteria = (criteria: Criteria) => localStorage.setItem(KEY, JSON.stringify(criteria))
+// False when storage is full or blocked: the caller tells the user the change was not kept.
+export function saveCriteria(criteria: Criteria) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(criteria))
+    return true
+  } catch {
+    return false
+  }
+}
 
 export const activeKeywords = (c: Criteria) => (c.modes.includes('keywords') ? c.keywords : [])
 export const activeProfile = (c: Criteria) => (c.modes.includes('resume') || c.modes.includes('linkedin') ? c.profile : null)

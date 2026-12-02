@@ -3,36 +3,45 @@ import { expect, test } from 'vitest'
 import { uk } from '../locales/uk.ts'
 import { classifySource, parseUrl, sanitizeJob } from './validate.ts'
 
-const kinds: [string, 'url' | 'name' | 'bad'][] = [
+const v = uk.validate
+// [input, kind, reason when refused]
+const kinds: [string, 'url' | 'name' | 'bad', string?][] = [
   ['https://career.sigma.software/', 'url'],
   ['macpaw.com/careers', 'url'],
   ['HTTPS://Career.Sigma.Software/Vacancies/', 'url'],
   ['https://xn--80ak6aa92e.com', 'url'],
-  ['192.168.0.1', 'bad'],
-  ['10.0.0.1/careers', 'bad'],
-  ['127.0.0.1:8080', 'bad'],
+  ['192.168.0.1', 'bad', v.ip],
+  ['10.0.0.1/careers', 'bad', v.ip],
+  ['127.0.0.1:8080', 'bad', v.port],
   ['Sigma', 'name'],
   ['EPAM Systems', 'name'],
   ["Levi's & Co.", 'name'],
   ['Київстар', 'name'],
-  ['http://192.168.0.1', 'bad'],
-  ['http://[::1]/', 'bad'],
-  ['http://localhost', 'bad'],
-  ['localhost:3000', 'bad'],
-  ['router.local', 'bad'],
-  ['javascript:alert(1)', 'bad'],
-  ['data:text/html,hi', 'bad'],
-  ['file:///etc/passwd', 'bad'],
-  ['ftp://x.com', 'bad'],
-  ['https://user:pw@evil.com', 'bad'],
-  ['https://evil.com:8080', 'bad'],
-  ['<script>', 'bad'],
-  ['x', 'bad'],
-  ['a'.repeat(201), 'bad'],
+  ['http://192.168.0.1', 'bad', v.ip],
+  ['http://[::1]/', 'bad', v.ip],
+  ['https://[2001:db8::1]/jobs', 'bad', v.ip],
+  ['http://localhost', 'bad', v.domain],
+  ['localhost:3000', 'bad', v.port],
+  ['host:8080', 'bad', v.port],
+  ['macpaw.com:8080/jobs', 'bad', v.port],
+  ['router.local', 'bad', v.private],
+  ['javascript:alert(1)', 'bad', v.protocol],
+  ['data:text/html,hi', 'bad', v.protocol],
+  ['file:///etc/passwd', 'bad', v.protocol],
+  ['ftp://x.com', 'bad', v.protocol],
+  ['https://user:pw@evil.com', 'bad', v.credentials],
+  ['https://evil.com:8080', 'bad', v.port],
+  ['<script>', 'bad', v.badName],
+  ['x', 'bad', v.badName],
+  ['a'.repeat(201), 'bad', v.tooLong],
 ]
 
-for (const [input, kind] of kinds) {
-  test(`${input.slice(0, 40)} → ${kind}`, () => assert.equal(classifySource(input).kind, kind))
+for (const [input, kind, reason] of kinds) {
+  test(`${input.slice(0, 40)} → ${kind}`, () => {
+    const result = classifySource(input)
+    assert.equal(result.kind, kind)
+    assert.equal(result.kind === 'bad' ? result.reason : undefined, reason)
+  })
 }
 
 test('normalizes URLs: lowercase host, no query, fragment or trailing slash; the scheme is kept', () => {
@@ -95,6 +104,13 @@ test('sanitizeJob marks a cut title with an ellipsis and drops the dangling dash
   const job = sanitizeJob({ url: 'https://djinni.co/jobs/1', title, company: 'Acme' })
   assert.equal(job?.title, `${'a'.repeat(136)}…`)
   assert.equal(sanitizeJob({ url: 'https://djinni.co/jobs/1', title: ' Dev ', company: 'Acme' })?.title, 'Dev')
+})
+
+test('text cuts by characters, so an emoji is never split', async () => {
+  const { text } = await import('./validate.ts')
+  expect(text('ab🚀cdef', 4)).toBe('ab🚀…')
+  expect(text('🚀🚀🚀', 3)).toBe('🚀🚀🚀')
+  expect(text('🚀🚀🚀🚀', 3)).toBe('🚀🚀…')
 })
 
 test('a bare IPv4 is refused as an IP, not taken as a company name', () => {

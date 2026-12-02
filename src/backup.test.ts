@@ -60,6 +60,14 @@ describe('loadBackup', () => {
     expect(loadBackup().exportedAt).toBeNull()
   })
 
+  test('a stored date in another format is read as ISO, so it compares with job dates', () => {
+    localStorage.setItem('hmm:v1:backup', JSON.stringify({ exportedAt: 'Tue, 01 Dec 2026 12:00:00 GMT' }))
+    const backup = loadBackup()
+    expect(backup.exportedAt).toBe('2026-12-01T12:00:00.000Z')
+    expect(unsaved(tracker(1, '2026-12-01T13:00:00.000Z'), backup)).toHaveLength(1)
+    expect(unsaved(tracker(1, '2026-12-01T11:00:00.000Z'), backup)).toHaveLength(0)
+  })
+
   test('corrupt storage falls back to the defaults', () => {
     localStorage.setItem('hmm:v1:backup', '{oops')
     expect(loadBackup()).toEqual({ exportedAt: null, snoozedAt: null, snoozedPending: 0 })
@@ -126,26 +134,31 @@ test('storageShare grows with the tracker and crosses the warning near the limit
 })
 
 describe('keepStorage', () => {
-  test('without the Storage API it does nothing', () => {
+  test('without the Storage API it does nothing', async () => {
     vi.stubGlobal('navigator', {})
-    expect(() => keepStorage()).not.toThrow()
+    await expect(keepStorage()).resolves.toBeUndefined()
   })
 
-  test('asks for persistence only when not already granted, and ignores failures', async () => {
+  test('asks for persistence only when not already granted', async () => {
     const persist = vi.fn(async () => true)
     vi.stubGlobal('navigator', { storage: { persisted: async () => true, persist } })
-    keepStorage()
-    await Promise.resolve()
-    await Promise.resolve()
+    await keepStorage()
     expect(persist).not.toHaveBeenCalled()
 
     vi.stubGlobal('navigator', { storage: { persisted: async () => false, persist } })
-    keepStorage()
-    await vi.waitFor(() => expect(persist).toHaveBeenCalledOnce())
+    await keepStorage()
+    expect(persist).toHaveBeenCalledOnce()
+  })
 
-    const failing = vi.fn(async () => Promise.reject(new Error('denied')))
-    vi.stubGlobal('navigator', { storage: { persisted: failing, persist } })
-    expect(() => keepStorage()).not.toThrow()
-    await vi.waitFor(() => expect(failing).toHaveBeenCalled())
+  test('a failing check or a refused request is ignored', async () => {
+    const persist = vi.fn(async () => true)
+    vi.stubGlobal('navigator', { storage: { persisted: async () => Promise.reject(new Error('denied')), persist } })
+    await expect(keepStorage()).resolves.toBeUndefined()
+    expect(persist).not.toHaveBeenCalled()
+
+    const refused = vi.fn(async () => Promise.reject(new Error('denied')))
+    vi.stubGlobal('navigator', { storage: { persisted: async () => false, persist: refused } })
+    await expect(keepStorage()).resolves.toBeUndefined()
+    expect(refused).toHaveBeenCalledOnce()
   })
 })

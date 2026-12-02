@@ -45,12 +45,15 @@ export function App() {
   const [status, setStatus] = useState<KeyStatus>({ kind: initial.apiKey ? 'unchecked' : 'empty' })
   const current = useRef<object | null>(null)
   const [criteria, setCriteria] = useState(loadCriteria)
+  const criteriaRef = useRef(criteria)
   const [sources, setSources] = useState(loadSources)
+  const sourcesRef = useRef(sources)
 
   const [tracker, setTracker] = useState(loadTracker)
   const trackerRef = useRef(tracker)
   const [run, setRun] = useState<RunState | null>(null)
-  const [storageFull, setStorageFull] = useState(false)
+  // Per store, so a later successful tracker save does not hide that the sources failed to save.
+  const [storageFull, setStorageFull] = useState({ tracker: false, sources: false, criteria: false })
 
   const [backup, setBackup] = useState(loadBackup)
 
@@ -61,7 +64,22 @@ export function App() {
     if (Object.keys(prev).length === 0 && Object.keys(next).length > 0) keepStorage()
     trackerRef.current = next
     setTracker(next)
-    setStorageFull(!saveTracker(next))
+    setStorageFull(f => ({ ...f, tracker: !saveTracker(next) }))
+  }, [])
+
+  // Saved here, not inside a state updater: React may run an updater twice, and a save is a side effect.
+  const updateSources = useCallback((fn: (current: Sources) => Sources) => {
+    const next = fn(sourcesRef.current)
+    sourcesRef.current = next
+    setSources(next)
+    setStorageFull(f => ({ ...f, sources: !saveSources(next) }))
+  }, [])
+
+  const updateCriteria = useCallback((patch: Partial<Criteria>) => {
+    const next = { ...criteriaRef.current, ...patch }
+    criteriaRef.current = next
+    setCriteria(next)
+    setStorageFull(f => ({ ...f, criteria: !saveCriteria(next) }))
   }, [])
   const abort = useRef<AbortController | null>(null)
   // The start button becomes Stop in the same place, so a quick second Enter would cancel the search
@@ -93,6 +111,8 @@ export function App() {
       seen: [],
       log: [{ text: t.app.preparing }],
       usage: emptyUsage(),
+      // The cost is priced with the model that ran, even if the user picks another one afterwards.
+      model,
       startedAt: Date.now(),
     })
     const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
@@ -125,12 +145,7 @@ export function App() {
       })
       // A search that got answers proves the key works, even if it was never checked in this tab.
       if (result.ok) setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
-      if (result.ok && !('stopped' in result))
-        setSources(s => {
-          const next = markSearched(s, covered)
-          saveSources(next)
-          return next
-        })
+      if (result.ok && !('stopped' in result)) updateSources(s => markSearched(s, covered))
       setRun(
         r =>
           r &&
@@ -141,31 +156,11 @@ export function App() {
     } catch {
       setRun(r => r && { ...r, status: 'error', message: t.moduleFailed })
     }
-  }, [apiKey, model, criteria, sources, updateTracker])
+  }, [apiKey, model, criteria, sources, updateTracker, updateSources])
 
   const stopSearch = useCallback(() => {
     if (Date.now() - startedAt.current >= STOP_DELAY) abort.current?.abort()
   }, [])
-
-  const updateSources = useCallback(
-    (fn: (current: Sources) => Sources) =>
-      setSources(s => {
-        const next = fn(s)
-        saveSources(next)
-        return next
-      }),
-    [],
-  )
-
-  const updateCriteria = useCallback(
-    (patch: Partial<Criteria>) =>
-      setCriteria(c => {
-        const next = { ...c, ...patch }
-        saveCriteria(next)
-        return next
-      }),
-    [],
-  )
 
   const updateKey = useCallback(
     (value: string) => {
@@ -320,7 +315,13 @@ export function App() {
             </span>
           </span>
           <SpendPill className={css.spend} />
-          <fieldset className={css.lang} aria-label={t.app.langLabel}>
+          {/* Switching reloads the page, which would throw away a running search. */}
+          <fieldset
+            className={css.lang}
+            aria-label={t.app.langLabel}
+            disabled={run?.status === 'running'}
+            title={run?.status === 'running' ? t.app.langBusy : undefined}
+          >
             {(['uk', 'en'] as const).map(l => (
               <button key={l} type="button" aria-pressed={lang === l} lang={l} onClick={() => setLang(l)}>
                 {l.toUpperCase()}
@@ -336,7 +337,7 @@ export function App() {
         </div>
       </header>
 
-      {storageFull && (
+      {Object.values(storageFull).some(Boolean) && (
         <p className={`wrap ${css.alert}`} role="alert">
           {t.storageFull}
         </p>
@@ -384,7 +385,6 @@ export function App() {
               {run && (
                 <Results
                   run={run}
-                  model={model}
                   tracker={tracker}
                   stopReady={stopReady}
                   fitCheck={fitCheck}

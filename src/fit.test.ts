@@ -120,9 +120,19 @@ test('sanitizeFit keeps the "mine" mark only when it is exactly true', () => {
 })
 
 test('profileStamp of a profile without facts matches the stamp from before facts existed', () => {
-  const { sources: _, highlights: __, ...old } = profile
-  let hash = 5381
-  for (const char of JSON.stringify(old)) hash = Math.imul(hash, 33) ^ (char.codePointAt(0) as number)
-  expect(profileStamp({ ...profile, highlights: [] })).toBe((hash >>> 0).toString(36))
-  expect(profileStamp({ ...profile, highlights: ['Fintech'] })).not.toBe((hash >>> 0).toString(36))
+  // Pinned: the djb2 hash of this profile without sources and highlights, as stored before facts existed.
+  expect(profileStamp({ ...profile, highlights: [] })).toBe('1lpt1zb')
+  expect(profileStamp({ ...profile, highlights: ['Fintech'] })).not.toBe('1lpt1zb')
+})
+
+test('confirmFact adds no fact beyond the cap of 20, but may replace one already there', () => {
+  const full = { ...profile, highlights: Array.from({ length: 20 }, (_, i) => `Fact ${i}`) }
+  const fit = sanitizeFit({ stamp: profileStamp(full), items: [{ requirement: 'GraphQL', status: 'new' }] }) as NonNullable<
+    ReturnType<typeof sanitizeFit>
+  >
+  const refused = confirmFact(full, fit, 'GraphQL', true)
+  expect(refused.profile).toBe(full)
+  expect(refused.fit).toBe(fit)
+  expect(confirmFact(full, fit, 'fact 3', true).profile.highlights).toHaveLength(20)
+  expect(confirmFact(full, fit, 'fact 3', true).profile.highlights[19]).toBe('fact 3')
 })

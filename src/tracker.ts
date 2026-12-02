@@ -50,10 +50,13 @@ export function saveTracker(tracker: Tracker) {
 }
 
 // New jobs start as "new"; jobs already tracked keep the user's status and notes.
+// A tracked job the agent opened again is no longer "may be closed".
 export function addFound(tracker: Tracker, jobs: Job[]) {
   const next = { ...tracker }
   for (const job of jobs) {
-    if (!next[job.url]) next[job.url] = { ...job, status: 'new', note: '', foundAt: now(), appliedAt: null, updatedAt: now() }
+    const known = next[job.url]
+    if (!known) next[job.url] = { ...job, status: 'new', note: '', foundAt: now(), appliedAt: null, updatedAt: now() }
+    else if (job.verified && !known.verified) next[job.url] = { ...known, verified: true }
   }
   return next
 }
@@ -89,7 +92,7 @@ export const exportJson = (tracker: Tracker) =>
 const date = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null)
 
 // The file may come from anywhere: validate every field the same way we validate agent output.
-// On conflict the more recently updated copy wins.
+// On conflict the more recently updated copy wins; a copy without a valid date is the oldest.
 export function importJobs(tracker: Tracker, text: string) {
   const data = JSON.parse(text) as { jobs?: unknown } | null
   if (!data || !Array.isArray(data.jobs)) throw new Error(t.tracker.noJobsInFile)
@@ -104,8 +107,11 @@ export function importJobs(tracker: Tracker, text: string) {
       continue
     }
     const status = STATUSES.find(s => s.id === raw.status)?.id ?? 'new'
-    const updatedAt = date(raw.updatedAt) ?? now()
-    const fit = sanitizeFit(raw.fit)
+    const stamped = date(raw.updatedAt)
+    const updatedAt = stamped ?? now()
+    const existing = next[found.url]
+    // A comparison costs money: a copy that comes without one keeps the local one.
+    const fit = sanitizeFit(raw.fit) ?? existing?.fit
     const job: Tracked = {
       ...found,
       // Entries saved before this field existed were not flagged; only an explicit false is.
@@ -118,9 +124,8 @@ export function importJobs(tracker: Tracker, text: string) {
       updatedAt,
       ...(fit && { fit }),
     }
-    const existing = next[job.url]
     if (!existing) added++
-    else if (existing.updatedAt < job.updatedAt) updated++
+    else if (stamped && existing.updatedAt < stamped) updated++
     else continue
     next[job.url] = job
   }

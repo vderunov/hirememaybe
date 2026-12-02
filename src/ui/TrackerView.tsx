@@ -87,10 +87,16 @@ export function TrackerView({
     if (!file) return
     if (file.size > 5 * 1024 * 1024) return setMessage({ text: t.tracker.fileTooBig, error: true })
     try {
-      const r = importJobs(tracker, await file.text())
-      onChange(() => r.tracker)
+      const text = await file.text()
+      // Merged into the tracker as it is now, not as it was before the read: a status changed meanwhile stays.
+      // App applies the change at once, so the counts and the empty check come from the merge that was saved.
+      let r!: ReturnType<typeof importJobs> & { wasEmpty: boolean }
+      onChange(current => {
+        r = { ...importJobs(current, text), wasEmpty: Object.keys(current).length === 0 }
+        return r.tracker
+      })
       // A restore into an empty tracker: everything it holds is in that file, so it is already backed up.
-      if (all.length === 0 && r.added > 0) onBackup(markExported())
+      if (r.wasEmpty && r.added > 0) onBackup(markExported())
       setMessage({
         text: t.tracker.imported(r.added, r.updated, r.skipped),
       })

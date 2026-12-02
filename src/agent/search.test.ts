@@ -133,22 +133,44 @@ describe('isVerified', () => {
   })
 
   test('the vacancy page itself, fetched fresh', () => {
-    expect(isVerified({ url: 'https://acme.com/jobs/1', title: 'Dev' }, [page('https://ACME.com/jobs/1/')], now)).toBe(true)
+    expect(isVerified({ url: 'https://acme.com/jobs/1' }, [page('https://ACME.com/jobs/1/')], now)).toBe(true)
   })
 
-  test('a listing that names the job title (8+ characters) or links its path', () => {
-    const job = { url: 'https://djinni.co/jobs/841234-senior-react', title: 'Senior Front-end Developer (React)' }
-    expect(
-      isVerified(job, [page('https://djinni.co/jobs/?q=react', 'list: Senior Front-end   Developer (React) · Remote')], now),
-    ).toBe(true)
-    expect(isVerified(job, [page('https://djinni.co/jobs/', 'see /jobs/841234-senior-react for more')], now)).toBe(true)
-    expect(isVerified({ url: 'https://a.com/', title: 'Dev' }, [page('https://a.com/list', 'dev / and more')], now)).toBe(false)
+  test('a listing on the same host that links the vacancy by its id, relatively or in full', () => {
+    const job = { url: 'https://djinni.co/jobs/841234-senior-react' }
+    expect(isVerified(job, [page('https://djinni.co/jobs/', 'see /jobs/841234-senior-react/ for more')], now)).toBe(true)
+    expect(isVerified(job, [page('https://djinni.co/jobs/', '<a href="https://djinni.co/jobs/841234-senior-react">')], now)).toBe(
+      true,
+    )
+    // An absolute link names its host, so a page elsewhere vouches for it too.
+    expect(isVerified(job, [page('https://jobs.dou.ua/feed', 'https://djinni.co/jobs/841234-senior-react')], now)).toBe(true)
+    // An id in the query (Greenhouse's gh_jid) names the vacancy as well.
+    const greenhouse = { url: 'https://acme.com/careers?gh_jid=4521' }
+    expect(isVerified(greenhouse, [page('https://acme.com/careers', 'open: /careers?gh_jid=4521 react')], now)).toBe(true)
+  })
+
+  test('a title alone, a generic path or a longer link does not verify an invented URL', () => {
+    const invented = { url: 'https://djinni.co/jobs/999999-senior-react' }
+    // Regression: a real title from a listing used to verify any URL the model put next to it.
+    const listing = page('https://djinni.co/jobs/?q=react', 'list: Senior Front-end Developer (React) · Remote')
+    expect(isVerified(invented, [listing], now)).toBe(false)
+    // /vacancies is in the menu of every page on the site: it names no vacancy.
+    const generic = { url: 'https://jobs.dou.ua/vacancies' }
+    expect(isVerified(generic, [page('https://jobs.dou.ua/companies/acme', 'menu: /vacancies/ · /companies/')], now)).toBe(false)
+    const slug = { url: 'https://career.sigma.software/vacancies/senior-react' }
+    expect(isVerified(slug, [page('https://career.sigma.software/vacancies', '/vacancies/senior-react')], now)).toBe(false)
+    // /jobs/1 is only the start of /jobs/12 and /jobs/1-x.
+    const short = { url: 'https://acme.com/jobs/1' }
+    expect(isVerified(short, [page('https://acme.com/jobs', 'see /jobs/12 and /jobs/1-x and /jobs/1_y')], now)).toBe(false)
+    // A relative link on another host points at that host's page, not this one.
+    expect(isVerified(short, [page('https://other.com/list', 'see /jobs/1 now')], now)).toBe(false)
   })
 
   test('stale pages and pages without the job do not count', () => {
-    const job = { url: 'https://acme.com/jobs/1', title: 'Senior React Developer' }
+    const job = { url: 'https://acme.com/jobs/1' }
     const fourDaysAgo = now - 4 * 24 * 60 * 60 * 1000
     expect(isVerified(job, [page('https://acme.com/jobs/1', '', fourDaysAgo)], now)).toBe(false)
+    expect(isVerified(job, [page('https://acme.com/jobs', 'see /jobs/1', fourDaysAgo)], now)).toBe(false)
     expect(isVerified(job, [page('https://acme.com/jobs', 'nothing here')], now)).toBe(false)
     expect(isVerified(job, [page('not a url', 'nothing')], now)).toBe(false)
     expect(isVerified(job, [], now)).toBe(false)
@@ -182,6 +204,17 @@ test('with only the Top-50 source, DOU jobs of other companies are rejected', ()
 describe('recheck at the end of a run', () => {
   const vacancy = (url: string) => ({ ...job(url), location: null, remote: null, seniority: null, salary: null, postedAt: null })
   const page = (url: string) => ({ url, text: '', retrievedAt: Date.now() })
+
+  test('save_jobs keeps only what is left of the 150-job limit and says the limit is reached', () => {
+    const run = newRun(on('jobs.dou.ua'))
+    for (let i = 0; i < 148; i++) run.seen.add(`https://jobs.dou.ua/old/${i}`)
+    const events: SearchEvent[] = []
+    const jobs = [1, 2, 3].map(i => vacancy(`https://jobs.dou.ua/v/${i}`))
+    expect(saveJobs({ jobs }, run, e => events.push(e))).toBe('Saved 2. The job limit for this run is reached.')
+    expect(run.saved.map(j => j.url)).toEqual(['https://jobs.dou.ua/v/1', 'https://jobs.dou.ua/v/2'])
+    expect(run.seen.size).toBe(150)
+    expect(saveJobs({ jobs }, run, () => {})).toBe('Saved 0. The job limit for this run is reached.')
+  })
 
   test('a job saved before its page was opened is verified at the end', () => {
     const run = newRun(on('jobs.dou.ua'))

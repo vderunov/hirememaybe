@@ -95,6 +95,26 @@ test('edit and save: trims, clears empty location and years, edits chips and sum
   expect(screen.getByRole('button', { name: uk.profile.edit })).toBeTruthy()
 })
 
+test('a title of only spaces is refused with a message, not saved empty', async () => {
+  const { onChange } = setup()
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
+  const title = screen.getByLabelText(uk.profile.title) as HTMLInputElement
+  await userEvent.clear(title)
+  await userEvent.type(title, '   ')
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.save }))
+  expect(onChange).not.toHaveBeenCalled()
+  expect(title.validationMessage).toBe(uk.profile.titleBlank)
+  await userEvent.type(title, 'QA')
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.save }))
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ title: 'QA' }))
+})
+
+test('locked while a document is read: Edit and remove are disabled', () => {
+  render(<ProfileCard profile={profile} locked onChange={vi.fn()} onRemove={vi.fn()} />)
+  expect((screen.getByRole('button', { name: uk.profile.edit }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole('button', { name: uk.profile.remove }) as HTMLButtonElement).disabled).toBe(true)
+})
+
 test('edit: years as a number, seniority cleared, null location shown empty', async () => {
   const { onChange } = setup({ ...profile, location: null })
   await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
@@ -112,12 +132,13 @@ test('edit form starts from null seniority and years as empty fields', async () 
   expect((screen.getByLabelText(uk.profile.yearsLabel) as HTMLInputElement).value).toBe('')
 })
 
-test('cancel discards edits; reopening starts from the saved profile', async () => {
+test('cancel discards edits and returns focus to Edit; reopening starts from the saved profile', async () => {
   const { onChange } = setup()
   await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
   await userEvent.type(screen.getByLabelText(uk.profile.title), ' XXX')
   await userEvent.click(screen.getByRole('button', { name: uk.profile.cancel }))
   expect(onChange).not.toHaveBeenCalled()
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: uk.profile.edit })))
   await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
   expect((screen.getByLabelText(uk.profile.title) as HTMLInputElement).value).toBe('Frontend Developer')
   const form = screen.getByRole('button', { name: uk.profile.save }).closest('form')!

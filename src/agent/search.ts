@@ -153,10 +153,13 @@ export type Run = ReturnType<typeof newRun>
 // One save_jobs call: validate the jobs, mark the verified ones, report them, and return the tool result text.
 export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent) => void) {
   const raw = (input as { jobs?: unknown }).jobs
+  // Cut to what is left of the run's limit too, so one call cannot overshoot it.
+  const left = MAX_JOBS_PER_RUN - run.seen.size
   const { jobs: accepted, rejected } = acceptJobs(
     Array.isArray(raw) ? raw.slice(0, MAX_JOBS_PER_CALL) : [],
     run.targets,
     run.seen,
+    left,
   )
   const checked = accepted.map(job => ({ ...job, verified: isVerified(job, run.pages) }))
   run.saved.push(...checked)
@@ -165,7 +168,8 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
   onEvent({ type: 'log', text: t.agent.saved(checked.length, unverified), tone: unverified ? 'warn' : 'ok' })
   // Counts only: echoing model-chosen URLs back would give them the authority of a tool result.
   const note = rejected ? ` Rejected ${rejected} (invalid or not on an allowed source).` : ''
-  return `Saved ${accepted.length}.${note}`
+  const full = accepted.length === left ? ' The job limit for this run is reached.' : ''
+  return `Saved ${accepted.length}.${note}${full}`
 }
 
 // At the end of a run, however it ended: the agent often opens a vacancy page after saving it.
@@ -178,23 +182,36 @@ export function recheck(run: Run, onEvent: (event: SearchEvent) => void) {
 }
 
 // Checked on our side, not trusted from the model: a fresh page from this run must be the vacancy itself,
-// or a feed or listing that links to it or names it.
-export function isVerified(job: Pick<Job, 'url' | 'title'>, pages: Page[], now = Date.now()) {
-  const path = new URL(job.url).pathname.toLowerCase()
-  const title = job.title.toLowerCase().replace(/\s+/g, ' ')
+// or a feed or listing that links to it. A title alone proves nothing: a real title from a listing can sit on an
+// invented URL. The link must name the vacancy (an id: a digit in its last path segment or its query), since a
+// generic path such as /vacancies is on every page of the site, and must not be the start of a longer link
+// (/jobs/1 in /jobs/12). A relative link points at the page's own host only.
+export function isVerified(job: Pick<Job, 'url'>, pages: Page[], now = Date.now()) {
+  const url = new URL(job.url)
+  const link = `${url.pathname.replace(/\/$/, '')}${url.search}`.toLowerCase()
+  const specific = /\d[^/]*\/?$/.test(url.pathname) || /\d/.test(url.search)
   return pages.some(page => {
     if (!(now - page.retrievedAt <= FRESH_MS)) return false
     const fetched = parseUrl(page.url, { keepQuery: true })
-    if (typeof fetched !== 'string' && fetched.url === job.url) return true
-    return (path.length > 1 && page.text.includes(path)) || (title.length >= 8 && page.text.includes(title))
+    if (typeof fetched === 'string') return false
+    if (fetched.url === job.url) return true
+    if (!specific) return false
+    return linked(page.text, `${url.hostname}${link}`) || (fetched.host === url.hostname && linked(page.text, link))
   })
 }
 
+function linked(text: string, link: string) {
+  for (let i = text.indexOf(link); i !== -1; i = text.indexOf(link, i + 1))
+    if (!/[\w-]/.test(text[i + link.length] ?? '')) return true
+  return false
+}
+
 // Tool input is model output shaped by untrusted pages: validate every field, and keep only URLs on the chosen sources.
-export function acceptJobs(raw: unknown[], targets: { host: string; url: string }[], seen: Set<string>) {
+export function acceptJobs(raw: unknown[], targets: { host: string; url: string }[], seen: Set<string>, max = Infinity) {
   const jobs: Omit<Job, 'verified'>[] = []
   let rejected = 0
   for (const r of raw) {
+    if (jobs.length >= max) break
     const job = sanitizeJob(r)
     if (!job || !onTarget(targets, job.url)) {
       rejected++

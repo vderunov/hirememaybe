@@ -57,7 +57,7 @@ export type Sources = {
   top50: { on: boolean; types: (typeof COMPANY_TYPES)[number][] } // no types selected means all
 }
 
-export const COMPANY_TYPES = ['product', 'service', 'hybrid'] as const
+export const COMPANY_TYPES = ['product', 'service', 'hybrid', 'outstaff'] as const
 
 const KEY = 'hmm:v1:sources'
 const empty: Sources = {
@@ -111,7 +111,15 @@ export function loadSources(): Sources {
   }
 }
 
-export const saveSources = (sources: Sources) => localStorage.setItem(KEY, JSON.stringify(sources))
+// False when storage is full or blocked: the caller tells the user the change was not kept.
+export function saveSources(sources: Sources) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(sources))
+    return true
+  } catch {
+    return false
+  }
+}
 
 export const unresolvedNames = (s: Sources) =>
   s.custom.filter(value => classifySource(value).kind === 'name' && !s.resolved[value])

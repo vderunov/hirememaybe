@@ -8,6 +8,12 @@ test('prices Sonnet 5.5 with cache and web search', () => {
   assert.ok(Math.abs(estimateCost(u, 'claude-sonnet-5-5') - 5.7) < 1e-9)
 })
 
+test('prices an OpenAI model with cache writes and web search', () => {
+  const u = { input: 1_000_000, output: 100_000, cacheWrite: 1_000_000, cacheRead: 1_000_000, webSearches: 10, webFetches: 0 }
+  // 8 input + 10 cache writes (1.25x) + 0.4 cache reads + 4 output + 0.1 for 10 searches at $0.01
+  expect(estimateCost(u, 'gpt-6.2-astra')).toBeCloseTo(22.5, 9)
+})
+
 test('formats small amounts', () => {
   assert.equal(formatUsd(0.004), '< $0.01')
   assert.equal(formatUsd(0.416), '$0.42')

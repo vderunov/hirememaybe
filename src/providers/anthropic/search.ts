@@ -41,6 +41,8 @@ const MAX_TURNS = 20
 const TASK_BUDGET = 200_000
 // Per request with the _20260209 tools; per run with Haiku's. overLimit enforces the per-run limits from
 // usage.server_tool_use either way; tools stay identical across turns (editing them breaks the cache).
+// So max_uses is not cut to what is left of the run: overLimit checks between requests, and the last request
+// of a Sonnet/Opus run can go past the run's limit by up to 9 fetches and 3 searches. The cost ceiling still holds.
 const PER_REQUEST = { search: 4, fetch: 10 }
 
 export async function runSearch({
@@ -122,6 +124,8 @@ export async function runSearch({
       } catch (error) {
         // With eager input streaming an unparseable tool input or a dropped connection rejects here, and an
         // overloaded or api error event inside the stream arrives as an APIError the SDK does not retry: retry the turn.
+        // Known gap in the estimate: a turn that fails here may have been billed in part, but its usage arrives
+        // only at the end of the stream, so neither the run's cost nor the spend counter includes it.
         if ((error instanceof Anthropic.APIError && !midStream(error)) || retries++ >= 2) throw error
         onEvent({ type: 'log', text: t.agent.retrying, tone: 'warn' })
         turn--

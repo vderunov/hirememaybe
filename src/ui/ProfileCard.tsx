@@ -1,20 +1,25 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { LIMITS, type Profile, SENIORITY } from '../criteria.ts'
 import { t } from '../i18n.ts'
 import { ChipInput } from './ChipInput.tsx'
 import css from './Criteria.module.css'
 
 // fresh: the profile was just created or updated from a document; the card flashes once to show where it is.
+// locked: a document is being read into the profile, so it cannot be edited or removed under it.
 export function ProfileCard({
   profile,
   fresh = false,
+  locked = false,
   onChange,
   onRemove,
+  onEditing,
 }: {
   profile: Profile
   fresh?: boolean
+  locked?: boolean
   onChange: (profile: Profile) => void
   onRemove: () => void
+  onEditing?: (editing: boolean) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(profile)
@@ -27,6 +32,12 @@ export function ProfileCard({
     setEditing(false)
     requestAnimationFrame(() => editButton.current?.focus())
   }
+  // Also on unmount, so a form closed by hiding the card does not stay reported as open.
+  useEffect(() => {
+    if (!editing) return
+    onEditing?.(true)
+    return () => onEditing?.(false)
+  }, [editing, onEditing])
 
   if (!editing) {
     const facts = [
@@ -49,6 +60,7 @@ export function ProfileCard({
             ref={editButton}
             type="button"
             className="ghost"
+            disabled={locked}
             onClick={() => {
               setDraft(profile)
               setFacts(profile.highlights.join('\n'))
@@ -57,7 +69,7 @@ export function ProfileCard({
           >
             {t.profile.edit}
           </button>
-          <button type="button" className="ghost" onClick={onRemove} aria-label={t.profile.remove}>
+          <button type="button" className="ghost" onClick={onRemove} aria-label={t.profile.remove} disabled={locked}>
             ✕
           </button>
         </div>
@@ -98,7 +110,11 @@ export function ProfileCard({
             autoFocus
             value={draft.title}
             maxLength={LIMITS.title}
-            onChange={e => set('title', e.target.value)}
+            onChange={e => {
+              set('title', e.target.value)
+              // required lets a title of only spaces through, and it would be saved empty.
+              e.target.setCustomValidity(e.target.value.trim() ? '' : t.profile.titleBlank)
+            }}
             required
           />
         </label>

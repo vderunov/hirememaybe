@@ -86,11 +86,11 @@ test('keywords: chips and presets (case-insensitive, hidden once used)', async (
   expect(state().keywords).toEqual(['react', 'QA', 'Senior'])
 })
 
-test('presets stop at the keyword limit', async () => {
+test('presets are not offered at the keyword limit', async () => {
   const twenty = Array.from({ length: 20 }, (_, i) => `k${i}`)
-  const { state } = setup(base({ modes: ['keywords'], keywords: twenty }))
+  setup(base({ modes: ['keywords'], keywords: twenty.slice(1) }))
   await userEvent.click(screen.getByRole('button', { name: '+ QA' }))
-  expect(state().keywords).toEqual(twenty)
+  expect(screen.queryByRole('button', { name: /^\+ / })).toBeNull()
 })
 
 test('free-text prompt', async () => {
@@ -141,6 +141,34 @@ test('resume upload builds the profile; next upload merges into it', async () =>
   expect(ask.startsWith('Previous profile')).toBe(true)
 })
 
+test('while a document is read, the profile cannot be edited or removed; while it is edited, no read starts', async () => {
+  let release!: () => void
+  const gate = new Promise<void>(r => (release = r))
+  mockApi(async () => {
+    await gate
+    return profileReply({ ...profileData, skills: ['React', 'TypeScript', 'Go'] })
+  })
+  const { state } = setup(base({ profile }))
+  const edit = () => screen.getByRole('button', { name: uk.profile.edit }) as HTMLButtonElement
+  const drop = () => screen.getByLabelText(uk.criteria.resumeNew, { exact: false }) as HTMLInputElement
+
+  // An open form would be overwritten by the read, or overwrite it on save.
+  await userEvent.click(edit())
+  expect(drop().getAttribute('aria-disabled')).toBe('true')
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.cancel }))
+  expect(drop().getAttribute('aria-disabled')).toBe('false')
+
+  await userEvent.upload(drop(), pdf())
+  expect(await screen.findByText(uk.pdf.reading, { selector: '[role=status]' })).toBeTruthy()
+  expect(edit().disabled).toBe(true)
+  expect((screen.getByRole('button', { name: uk.profile.remove }) as HTMLButtonElement).disabled).toBe(true)
+  release()
+
+  expect(await screen.findByText(uk.criteria.profileUpdated(uk.criteria.fromSource.resume, 1))).toBeTruthy()
+  expect(state().profile?.skills).toEqual(['React', 'TypeScript', 'Go'])
+  expect(edit().disabled).toBe(false)
+})
+
 test('profile card: edit and remove', async () => {
   const { state } = setup(base({ profile }))
   await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
@@ -150,6 +178,9 @@ test('profile card: edit and remove', async () => {
   await userEvent.type(title, 'Lead Frontend')
   await userEvent.click(screen.getByRole('button', { name: uk.profile.save }))
   expect(state().profile?.title).toBe('Lead Frontend')
+  expect(screen.getByText(/Lead Frontend/).textContent).toBe(
+    `Senior · Lead Frontend · ${uk.profile.years(6)} · Київ · English B2`,
+  )
   await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: uk.profile.edit })))
   await userEvent.click(screen.getByRole('button', { name: uk.profile.remove }))
   expect(state().profile).toBeNull()
@@ -229,6 +260,31 @@ test('a failed read clears the previous "done" message', async () => {
   await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf('again.pdf'))
   expect(await screen.findByText(uk.errors.auth)).toBeTruthy()
   expect(screen.queryByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume))).toBeNull()
+})
+
+test('a rejected file clears the previous "done" message', async () => {
+  mockApi(profileReply(profileData))
+  setup()
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
+  expect(await screen.findByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume))).toBeTruthy()
+  await userEvent.upload(
+    document.querySelector('input[type=file]') as HTMLInputElement,
+    new File(['hello'], 'notes.pdf', { type: 'application/pdf' }),
+  )
+  expect((await screen.findByRole('alert')).textContent).toBe(uk.pdf.notPdf)
+  expect(screen.queryByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume))).toBeNull()
+})
+
+test('LinkedIn: pasted text is kept when LinkedIn mode is turned off and on', async () => {
+  setup(base({ modes: ['keywords', 'linkedin'] }))
+  await userEvent.click(screen.getByRole('button', { name: uk.linkedin.tabPaste }))
+  await userEvent.click(screen.getByLabelText(uk.linkedin.pasteLabel))
+  await userEvent.paste('my LinkedIn profile')
+  await userEvent.click(mode(uk.modes.linkedin))
+  expect(screen.queryByLabelText(uk.linkedin.pasteLabel)).toBeNull()
+  await userEvent.click(mode(uk.modes.linkedin))
+  await userEvent.click(screen.getByRole('button', { name: uk.linkedin.tabPaste }))
+  expect((screen.getByLabelText(uk.linkedin.pasteLabel) as HTMLTextAreaElement).value).toBe('my LinkedIn profile')
 })
 
 test('updating with nothing new says so', async () => {

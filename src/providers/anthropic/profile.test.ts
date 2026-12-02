@@ -118,6 +118,7 @@ describe('extractProfile', () => {
   test.each([
     ['refusal', uk.profile.refused],
     ['max_tokens', uk.profile.tooLong],
+    ['model_context_window_exceeded', uk.profile.tooLong],
   ])('stop reason %s becomes a readable error', async (stop, text) => {
     mockApi(reply(extracted, stop))
     expect(await extractProfile('k', 'claude-sonnet-5-5', { source: 'resume', pdf: 'x' }, null)).toEqual({

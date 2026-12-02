@@ -26,7 +26,9 @@ const SYSTEM = searchSystem([
 ])
 
 const MAX_TURNS = 20
-// Tool calls per request. The per-run limits are enforced in overLimit from the calls counted in each response.
+// Tool calls per request. The per-run limits are enforced in overLimit from the calls counted in each response,
+// between requests: the last one can pass a limit by up to 13 calls. max_tool_calls covers searches and
+// opened pages together, so it cannot hold either one to what is left of its own limit.
 const MAX_TOOL_CALLS = 14
 
 export async function runSearch({
@@ -85,11 +87,17 @@ export async function runSearch({
       let response: OpenAI.Responses.ParsedResponse<unknown>
       try {
         response = await stream.finalResponse()
+        // A stream cut off after response.created ends without its final event: the SDK still resolves, with the
+        // response in_progress and no usage. That is a dropped stream, not a finished turn.
+        if (response.status !== 'completed' && response.status !== 'incomplete' && response.status !== 'failed')
+          throw new Error(`Stream ended with the response ${response.status}`)
         retries = 0
       } catch (error) {
         // A dropped connection mid-stream, strict tool arguments that do not parse (the SDK parses them), or a
         // server error event inside the stream (an APIError without a status): retry the turn. The SDK already
         // retried any error before the stream started, and a cancel must not be retried.
+        // Known gap in the estimate: a turn that fails here may have been billed in part, but it reports no
+        // usage, so neither the run's cost nor the spend counter includes it.
         if ((error instanceof OpenAI.APIError && !midStream(error)) || retries++ >= 2) throw error
         onEvent({ type: 'log', text: t.agent.retrying, tone: 'warn' })
         turn--

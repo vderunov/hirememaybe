@@ -8,6 +8,8 @@ import { PdfDrop } from './PdfDrop.tsx'
 // linkedin.com/in/me opens the profile of whoever is signed in, so the user never types their URL.
 const OWN_PROFILE = 'https://www.linkedin.com/in/me/'
 const MIN_TEXT = 200
+// Kept for the browser tab: the block unmounts when LinkedIn mode is turned off, and the paste should not go with it.
+const TEXT_KEY = 'hmm:v1:linkedinText'
 
 // LinkedIn shows full profiles only to logged-in users, and we never ask for LinkedIn credentials.
 // So the user opens their own profile in their own browser and hands us a PDF or the copied text.
@@ -27,7 +29,7 @@ export function LinkedInBlock({
   onError: (message: string) => void
 }) {
   const [tab, setTab] = useState<'pdf' | 'paste'>('pdf')
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => sessionStorage.getItem(TEXT_KEY) ?? '')
   const id = useId()
   const short = text.trim().length < MIN_TEXT
 
@@ -81,14 +83,17 @@ export function LinkedInBlock({
             rows={5}
             maxLength={LIMITS.linkedinText}
             value={text}
-            onChange={e => setText(e.target.value)}
+            onChange={e => {
+              setText(e.target.value)
+              sessionStorage.setItem(TEXT_KEY, e.target.value)
+            }}
             placeholder={t.linkedin.pastePlaceholder}
             aria-label={t.linkedin.pasteLabel}
             aria-describedby={`${id}-count`}
           />
           <div className="row" style={{ marginTop: 10 }}>
             <span id={`${id}-count`} className={css.counter}>
-              {text.length.toLocaleString(t.locale)} / {LIMITS.linkedinText.toLocaleString(t.locale)}
+              {text.trim().length.toLocaleString(t.locale)} / {LIMITS.linkedinText.toLocaleString(t.locale)}
               {short && ` · ${t.linkedin.minChars(MIN_TEXT)}`}
             </span>
             <span className="spacer" />

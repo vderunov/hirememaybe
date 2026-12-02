@@ -59,16 +59,16 @@ describe('language selection', () => {
   })
 })
 
-// Sample arguments for dictionary functions, by parameter count; enough to run every branch.
-const samples: unknown[][] = [[0], [1], [2], [5], [12], [21]]
+// Each dictionary function is called with as many arguments as it declares, by name a count or a text,
+// and once more with only the required ones when some are optional; enough to run every branch.
+const COUNTS = ['n', 'total', 'pos', 'added', 'updated', 'skipped', 'unverified', 'max', 'rank', 'percent', 'status']
 const sampleCalls = (fn: (...args: never[]) => unknown) => {
-  if (fn.length === 3)
-    return [
-      [0, 0, 0],
-      [1, 2, 3],
-    ]
-  if (fn.length === 0) return [[], [404]]
-  return [...samples, ['Senior React'], ['https://djinni.co/jobs/1']]
+  const names = (/^\(([^)]*)\)/.exec(String(fn))?.[1] ?? '')
+    .split(',')
+    .map(p => p.split('=')[0].trim())
+    .filter(Boolean)
+  const calls = [0, 1, 2, 5, 12, 21].map(n => names.map(name => (COUNTS.includes(name) ? n : 'Senior React')))
+  return fn.length < names.length ? [...calls, ...calls.map(args => args.slice(0, fn.length))] : calls
 }
 
 function walk(a: unknown, b: unknown, path: string) {
@@ -86,6 +86,7 @@ function walk(a: unknown, b: unknown, path: string) {
         const out = (fn as (...x: unknown[]) => unknown)(...args)
         expect(typeof out, `${name}.${path}(${args})`).toBe('string')
         expect((out as string).length, `${name}.${path}(${args}) is empty`).toBeGreaterThan(0)
+        expect(out, `${name}.${path}(${args})`).not.toMatch(/undefined|NaN|\[object/)
       }
     }
   } else if (a && typeof a === 'object') {
@@ -106,13 +107,31 @@ test('plural-aware strings pick the right Ukrainian form', () => {
   expect(uk.results.foundAfter(3)).toBe(' вакансії')
   expect(uk.results.foundAfter(11)).toBe(' вакансій')
   expect(uk.errors.api()).toBe('Помилка API. Спробуй ще раз.')
-  expect(uk.errors.api(500)).toContain('(500)')
+  expect(uk.errors.api(500)).toBe('Помилка API (500). Спробуй ще раз.')
+  expect(en.errors.api()).toBe('API error. Try again.')
+  expect(en.errors.api(500)).toBe('API error (500). Try again.')
   expect(uk.errors.api(400, 'bad tool')).toBe('Помилка API (400): bad tool. Спробуй ще раз.')
   expect(en.errors.api(400, 'bad tool')).toBe('API error (400): bad tool. Try again.')
   expect(uk.agent.saved(2, 1)).toBe('✓ Збережено 2 вакансії (не перевірено: 1)')
   expect(en.agent.saved(2, 1)).toBe('✓ Saved 2 jobs (unverified: 1)')
   expect(en.agent.saved(1)).toBe('✓ Saved 1 job')
-  expect(uk.tracker.imported(1, 0, 0)).not.toContain(uk.tracker.imported(1, 0, 2).slice(-20))
+  expect(uk.tracker.imported(1, 0, 0)).toBe('Імпортовано: нових 1, оновлено 0.')
+  expect(uk.tracker.imported(1, 0, 2)).toBe('Імпортовано: нових 1, оновлено 0, пропущено некоректних 2.')
+})
+
+test('Ukrainian counts take the form their last digits need', () => {
+  const at = (fn: (n: number) => string) => [1, 3, 5, 11, 21, 22].map(fn)
+  expect(at(uk.app.fresh)).toEqual([': 1 нова', ': 3 нові', ': 5 нових', ': 11 нових', ': 21 нова', ': 22 нові'])
+  expect(at(uk.tracker.count)).toEqual(['1 вакансія', '3 вакансії', '5 вакансій', '11 вакансій', '21 вакансія', '22 вакансії'])
+  expect(at(uk.run.unconfirmed)).toEqual([
+    '1 назву компанії не підтверджено, пропущу її.',
+    '3 назви компаній не підтверджено, пропущу їх.',
+    '5 назв компаній не підтверджено, пропущу їх.',
+    '11 назв компаній не підтверджено, пропущу їх.',
+    '21 назву компаній не підтверджено, пропущу їх.',
+    '22 назви компаній не підтверджено, пропущу їх.',
+  ])
+  expect(at(uk.results.foundAfter)).toEqual([' вакансію', ' вакансії', ' вакансій', ' вакансій', ' вакансію', ' вакансії'])
 })
 
 test('unconfirmed company names: singular uses її, plural їх', () => {

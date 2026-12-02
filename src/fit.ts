@@ -63,6 +63,8 @@ export function sanitizeFit(raw: unknown): Fit | null {
 export function confirmFact(profile: Profile, fit: Fit, requirement: string, mine: boolean) {
   const same = (h: string) => h.toLowerCase() === requirement.toLowerCase()
   const rest = profile.highlights.filter(h => !same(h))
+  // The UI offers no "mine" once the facts are full; a call anyway changes nothing.
+  if (mine && rest.length >= LIMITS.highlights) return { profile, fit }
   const next = { ...profile, highlights: mine ? [...rest, requirement.slice(0, LIMITS.highlightLength)] : rest }
   const current = fit.stamp === profileStamp(profile)
   return {

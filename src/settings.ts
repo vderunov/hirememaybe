@@ -22,34 +22,53 @@ const LEGACY_KEY = 'hmm:v1:apiKey'
 const REMEMBER = 'hmm:v1:remember'
 const MODEL = 'hmm:v1:model'
 
-const read = (name: string) => localStorage.getItem(name) ?? sessionStorage.getItem(name)
+// Blocked cookies make every storage call throw SecurityError: then nothing is remembered and the app still runs.
+function read(name: string) {
+  try {
+    return localStorage.getItem(name) ?? sessionStorage.getItem(name)
+  } catch {
+    return null
+  }
+}
 
 export const loadKey = (provider: ProviderId) => read(keyName(provider)) ?? ''
 
 export function loadSettings() {
-  const legacy = read(LEGACY_KEY)
-  if (legacy !== null) {
-    const storage = localStorage.getItem(LEGACY_KEY) !== null ? localStorage : sessionStorage
-    storage.setItem(keyName('anthropic'), legacy)
-    storage.removeItem(LEGACY_KEY)
+  try {
+    const legacy = read(LEGACY_KEY)
+    if (legacy !== null) {
+      const storage = localStorage.getItem(LEGACY_KEY) !== null ? localStorage : sessionStorage
+      storage.setItem(keyName('anthropic'), legacy)
+      storage.removeItem(LEGACY_KEY)
+    }
+    const remember = localStorage.getItem(REMEMBER) === '1'
+    const model = modelInfo(localStorage.getItem(MODEL) ?? '').id
+    return { apiKey: loadKey(providerOf(model)), remember, model }
+  } catch {
+    return { apiKey: '', remember: false, model: MODELS[0].id }
   }
-  const remember = localStorage.getItem(REMEMBER) === '1'
-  const model = modelInfo(localStorage.getItem(MODEL) ?? '').id
-  return { apiKey: loadKey(providerOf(model)), remember, model }
 }
 
 // Saves one provider's key; "remember" moves every provider's key to the matching storage.
 export function saveKey(provider: ProviderId, apiKey: string, remember: boolean) {
-  localStorage.setItem(REMEMBER, remember ? '1' : '0')
-  const storage = remember ? localStorage : sessionStorage
-  for (const id of PROVIDER_IDS) {
-    const value = id === provider ? apiKey : loadKey(id)
-    localStorage.removeItem(keyName(id))
-    sessionStorage.removeItem(keyName(id))
-    if (value) storage.setItem(keyName(id), value)
+  try {
+    localStorage.setItem(REMEMBER, remember ? '1' : '0')
+    const storage = remember ? localStorage : sessionStorage
+    for (const id of PROVIDER_IDS) {
+      const value = id === provider ? apiKey : loadKey(id)
+      localStorage.removeItem(keyName(id))
+      sessionStorage.removeItem(keyName(id))
+      if (value) storage.setItem(keyName(id), value)
+    }
+  } catch {
+    // Blocked or full storage: the key lives only in the page's state until reload.
   }
 }
 
 export function saveModel(model: ModelId) {
-  localStorage.setItem(MODEL, model)
+  try {
+    localStorage.setItem(MODEL, model)
+  } catch {
+    // Blocked storage: the choice lasts until reload.
+  }
 }

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import type { Profile } from '../../criteria.ts'
 import { profileStamp } from '../../fit.ts'
 import { uk } from '../../locales/uk.ts'
+import { getSpend } from '../../spend.ts'
 import { json, mockApi } from '../../test/api.ts'
 import { call, openaiError, openPage, refusal, response, say, search } from '../../test/openai.ts'
 import { checkFit } from './fit.ts'
@@ -90,6 +91,38 @@ test('a page that opened but is not the vacancy is not retried', async () => {
   const { requests } = mockApi(reply(opened(), report({ found: false, items: [] })))
   expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
   expect(requests).toHaveLength(1)
+})
+
+test('cancelling during the pause before a retry stops at once', async () => {
+  const { requests } = mockApi(reply(opened(false), report()))
+  const controller = new AbortController()
+  // The default 4 s pause: a wait that ignored the cancel would hold the result that long.
+  const pending = checkFit({ apiKey: 'k', model: 'gpt-6.2-sol', job, profile, signal: controller.signal })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  const cancelledAt = performance.now()
+  controller.abort()
+  expect(await pending).toEqual({ ok: false, message: uk.fit.stopped })
+  expect(performance.now() - cancelledAt).toBeLessThan(500)
+  expect(requests).toHaveLength(1)
+})
+
+test('another page on the vacancy host is not the vacancy: retried, then no comparison', async () => {
+  // Regression: any opened page used to count, so a report about a listing was accepted.
+  const { requests } = mockApi(reply(openPage('https://jobs.dou.ua/companies/acme/vacancies'), report()))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
+  expect(requests).toHaveLength(2)
+
+  // The same page with a trailing slash and a tracking parameter is still the vacancy.
+  mockApi(reply(openPage(`${job.url}/?utm_source=dou`), report()))
+  expect((await check()).ok).toBe(true)
+})
+
+test('the comparison adds its cost, searches included, to the spend counter', async () => {
+  mockApi(json(response([search('acme'), opened(), report()], { usage: { input_tokens: 5000, output_tokens: 400 } })))
+  const result = await check()
+  // 5000 input × $2/M + 400 output × $10/M + 1 search × $0.01 on GPT-6.2 Sol.
+  expect(getSpend().usd).toBeCloseTo(0.024, 10)
+  expect(result.ok && result.fit.cost).toBeCloseTo(0.024, 10)
 })
 
 test('refusal, no report and an empty report are reported', async () => {

@@ -1,5 +1,5 @@
 import OpenAI from 'openai'
-import { fitFromReport, fitRequest, fitSystem, REPORT_FIT, RETRY_NOTE, wait } from '../../agent/fit.ts'
+import { fitFromReport, fitRequest, fitSystem, isJobPage, REPORT_FIT, RETRY_NOTE, wait } from '../../agent/fit.ts'
 import type { Job } from '../../agent/search.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
@@ -50,13 +50,18 @@ export async function checkFit({
         { signal },
       )
       const actions = response.output.map(item => (item.type === 'web_search_call' ? item.action : undefined))
-      const opened = response.output.filter(
-        item => item.type === 'web_search_call' && item.status === 'completed' && item.action?.type === 'open_page',
-      ).length
-      usage = addUsage(usage, response.usage, { searches: actions.filter(a => a?.type === 'search').length, fetches: opened })
+      const opened = response.output.flatMap(item =>
+        item.type === 'web_search_call' && item.status === 'completed' && item.action?.type === 'open_page'
+          ? [item.action.url]
+          : [],
+      )
+      usage = addUsage(usage, response.usage, {
+        searches: actions.filter(a => a?.type === 'search').length,
+        fetches: opened.length,
+      })
       spend(model, response)
-      // The tool returns no page text: a page opened on the vacancy's host in this run is the proof it was read.
-      fetched ||= opened > 0
+      // The tool returns no page text: the vacancy page itself, opened in this run, is the proof it was read.
+      fetched ||= opened.some(url => isJobPage(url, job))
 
       if (refused(response.output) || filtered(response)) return fail(t.fit.refused)
       // Out of tokens: a report in this response may be cut off, so it is not used.

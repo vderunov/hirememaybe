@@ -14,9 +14,9 @@ const empty: Spend = { usd: 0, since: null }
 function parse(raw: string | null): Spend {
   try {
     const saved = JSON.parse(raw ?? 'null')
-    const usd = Number(saved?.usd)
+    const usd = saved?.usd
     const since = typeof saved?.since === 'string' && !Number.isNaN(Date.parse(saved.since)) ? saved.since : null
-    return Number.isFinite(usd) && usd >= 0 && since ? { usd, since } : empty
+    return typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 && since ? { usd, since } : empty
   } catch {
     return empty
   }

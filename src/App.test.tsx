@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { uk } from './locales/uk.ts'
@@ -28,6 +28,10 @@ const keyInput = () => screen.getByLabelText(/^API ключ/) as HTMLInputElemen
 const pill = (text: string) => screen.getByText(text, { selector: 'span' })
 const tab = (name: RegExp | string) => screen.getByRole('button', { name })
 const runButton = () => within(screen.getByRole('complementary')).getByRole('button')
+// The header counter of what the key spent; its text is the screen-reader label and the amount.
+const spent = () => within(screen.getByRole('banner')).getByRole('button', { name: new RegExp(uk.spend.label) }).textContent
+const langButton = (name: 'UK' | 'EN') =>
+  within(screen.getByRole('group', { name: uk.app.langLabel })).getByRole('button', { name }) as HTMLButtonElement
 
 const job = (n: number, title: string, matchScore: number) => ({
   url: `https://jobs.dou.ua/companies/acme/vacancies/${n}`,
@@ -41,10 +45,11 @@ const job = (n: number, title: string, matchScore: number) => ({
   matchReason: 'Стек збігається.',
 })
 
-// First turn saves jobs, the next one finishes with a summary.
+// First turn saves jobs, the next one finishes with a summary. On Sonnet 5.5 a run costs about $0.10:
+// 10k output tokens at $10/M, plus 20 input and 5 output tokens that round away.
 const searchReplies = (jobs: ReturnType<typeof job>[]) => (body: Record<string, unknown>) =>
   (body.messages as unknown[]).length === 1
-    ? sse(message([toolUse('save_jobs', { jobs })], 'tool_use', { output_tokens: 100 }))
+    ? sse(message([toolUse('save_jobs', { jobs })], 'tool_use', { output_tokens: 10_000 }))
     : sse(message([text('Готово.')]))
 
 test('initial state: no key, search blocked, hero visible', async () => {
@@ -63,6 +68,18 @@ test('remembered key is restored and marked unchecked', async () => {
   localStorage.setItem('hmm:v1:apiKey', 'sk-ant-saved')
   await renderApp()
   expect(keyInput().value).toBe('sk-ant-saved')
+  expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
+})
+
+test('a remembered OpenAI key comes back with its remembered model', async () => {
+  localStorage.setItem('hmm:v1:remember', '1')
+  localStorage.setItem('hmm:v1:model', 'gpt-6.2-astra')
+  localStorage.setItem('hmm:v1:key:openai', 'sk-proj-saved')
+  localStorage.setItem('hmm:v1:key:anthropic', 'sk-ant-other')
+  await renderApp()
+  expect(keyInput().value).toBe('sk-proj-saved')
+  expect((screen.getByRole('combobox', { name: new RegExp(uk.key.model) }) as HTMLSelectElement).value).toBe('gpt-6.2-astra')
+  expect(screen.getByRole('button', { name: 'OpenAI' }).getAttribute('aria-pressed')).toBe('true')
   expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
 })
 
@@ -172,6 +189,7 @@ test('search end to end: cards, tracker, seen jobs, status from a card', async (
   expect(tab(/Мої вакансії/).textContent).toContain('2')
   expect(runButton().textContent).toBe(uk.run.start)
   expect(requests).toHaveLength(2)
+  expect(spent()).toBe(`${uk.spend.label}: ≈ $0.10`)
 
   await user.selectOptions(screen.getByRole('combobox', { name: uk.results.status('Senior React') }), 'applied')
 
@@ -179,6 +197,7 @@ test('search end to end: cards, tracker, seen jobs, status from a card', async (
   await vi.waitFor(() => expect(requests).toHaveLength(4))
   expect(await screen.findAllByText(uk.results.seen)).toHaveLength(2)
   expect((screen.getByRole('combobox', { name: uk.results.status('Senior React') }) as HTMLSelectElement).value).toBe('applied')
+  expect(spent()).toBe(`${uk.spend.label}: ≈ $0.20`)
 
   await user.click(tab(/Мої вакансії/))
   expect(tab(/Мої вакансії/).getAttribute('aria-current')).toBe('page')
@@ -227,6 +246,59 @@ test('a job whose page the agent opens after saving it loses "may be closed" in 
   expect(stored.map((j: { verified: boolean }) => j.verified)).toEqual([true, false])
 })
 
+test('the run cost stays priced with the model that ran when another model is picked', async () => {
+  mockApi(searchReplies([job(1, 'Senior React', 91)]))
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
+  await user.click(runButton())
+  expect(await screen.findByText('Готово.')).toBeTruthy()
+  const cost = () => screen.getByText(new RegExp(uk.results.tokens)).textContent
+  expect(cost()).toContain('≈ $0.10')
+  // Opus 5.5 costs twice as much per token; the finished run was on Sonnet.
+  await user.selectOptions(screen.getByRole('combobox', { name: new RegExp(uk.key.model) }), 'claude-opus-5-5')
+  expect(cost()).toContain('≈ $0.10')
+})
+
+test('a tracked job that may be closed is verified when a later search opens its page', async () => {
+  const saved = job(1, 'Senior React', 91)
+  const fetched = [
+    { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_fetch', input: { url: saved.url } },
+    {
+      type: 'web_fetch_tool_result',
+      tool_use_id: 'srvtoolu_1',
+      content: {
+        type: 'web_fetch_result',
+        url: saved.url,
+        retrieved_at: new Date().toISOString(),
+        content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'Senior React' } },
+      },
+    },
+  ]
+  const { requests } = mockApi(searchReplies([saved]))
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
+  await user.click(runButton())
+  expect(await screen.findByText('Готово.')).toBeTruthy()
+  expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs[0].verified).toBe(false)
+
+  // The second search opens the page before it saves the job again.
+  mockApi(body =>
+    (body.messages as unknown[]).length === 1
+      ? sse(message([...fetched, toolUse('save_jobs', { jobs: [saved] })], 'tool_use'))
+      : sse(message([text('Готово.')])),
+  )
+  await user.click(runButton())
+  await vi.waitFor(() => expect(runButton().textContent).toBe(uk.run.start))
+  expect(within(screen.getByRole('article')).queryByText(uk.results.unverified)).toBeNull()
+  expect(requests).toHaveLength(2)
+  await user.click(tab(/Мої вакансії/))
+  expect(screen.getByRole('link', { name: 'Senior React ↗' })).toBeTruthy()
+  expect(screen.queryByText(uk.results.unverified, { exact: false })).toBeNull()
+  expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs[0].verified).toBe(true)
+})
+
 test('search error is shown in results', async () => {
   mockApi(apiError(401, 'authentication_error'))
   const user = await renderApp()
@@ -247,11 +319,14 @@ test('stop aborts a running search', async () => {
         ),
     ),
   )
+  localStorage.setItem('hmm:v1:sources', JSON.stringify({ boards: { djinni: false, dou: true }, custom: ['acme.com/jobs'] }))
   const user = await renderApp()
   await user.type(keyInput(), 'sk-ant-x')
   await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
   await user.click(runButton())
   expect(await screen.findByText(uk.results.phases.thinking)).toBeTruthy()
+  // Switching language reloads the page, which would throw the running search away.
+  expect([langButton('UK'), langButton('EN')].map(b => b.matches(':disabled'))).toEqual([true, true])
   // Two stop buttons while running: the panel and the results header.
   expect(runButton().textContent).toBe(uk.run.stop)
   // A stop in the first second is ignored (a double Enter on the start button must not cancel the search).
@@ -276,6 +351,9 @@ test('stop aborts a running search', async () => {
   clock.mockReturnValue(now + 5000)
   await user.click(runButton())
   expect(await screen.findByText(uk.agent.stopped)).toBeTruthy()
+  expect(langButton('EN').matches(':disabled')).toBe(false)
+  // A stopped search did not cover its sources, so they keep their place in the rotation.
+  expect(JSON.parse(localStorage.getItem('hmm:v1:sources')!).lastSearched?.['acme.com/jobs']).toBeUndefined()
 })
 
 test('search module load failure', async () => {
@@ -311,15 +389,26 @@ test('tracker empty state leads back to search', async () => {
   expect(document.title).toBe('hire me, maybe')
 })
 
-test('language toggle calls setLang', async () => {
-  const setLang = vi.fn()
-  vi.doMock('./i18n.ts', async importOriginal => ({ ...(await importOriginal<typeof import('./i18n.ts')>()), setLang }))
+test('the language toggle saves the choice and reloads into it', async () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { ...location, reload })
   const user = await renderApp()
-  const group = within(screen.getByRole('group', { name: uk.app.langLabel }))
-  expect(group.getByRole('button', { name: 'UK' }).getAttribute('aria-pressed')).toBe('true')
-  expect(group.getByRole('button', { name: 'EN' }).getAttribute('aria-pressed')).toBe('false')
-  await user.click(group.getByRole('button', { name: 'EN' }))
-  expect(setLang).toHaveBeenCalledWith('en')
+  expect(langButton('UK').getAttribute('aria-pressed')).toBe('true')
+  expect(langButton('EN').getAttribute('aria-pressed')).toBe('false')
+  await user.click(langButton('UK'))
+  expect(reload).not.toHaveBeenCalled()
+  await user.click(langButton('EN'))
+  expect(localStorage.getItem('hmm:v1:lang')).toBe('en')
+  expect(reload).toHaveBeenCalledOnce()
+
+  // What the reload shows: the page in English, EN pressed.
+  cleanup()
+  vi.resetModules()
+  await renderApp()
+  const { en } = await import('./locales/en.ts')
+  const group = within(screen.getByRole('group', { name: en.app.langLabel }))
+  expect(group.getByRole('button', { name: 'EN' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en.app.heroStart + en.app.heroAccent)
 })
 
 test('source changes are saved', async () => {
@@ -346,21 +435,29 @@ test('changing a status in the tracker tab is saved', async () => {
   expect(stored.status).toBe('interview')
 })
 
-test('a full browser storage is reported instead of breaking the search', async () => {
+test('a full browser storage is reported instead of breaking the app; the alert goes once saves work again', async () => {
   mockApi(searchReplies([job(1, 'Senior React', 91)]))
-  const setItem = Storage.prototype.setItem
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-    if (key === 'hmm:v1:tracker') throw new DOMException('quota', 'QuotaExceededError')
-    return setItem.call(this, key, value)
+  const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('quota', 'QuotaExceededError')
   })
   const user = await renderApp()
   await user.type(keyInput(), 'sk-ant-x')
   await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
+  expect(screen.getByRole('alert').textContent).toBe(uk.storageFull)
   await user.click(runButton())
   expect(await screen.findByText('Готово.')).toBeTruthy()
   expect(screen.getByRole('alert').textContent).toBe(uk.storageFull)
   expect(screen.getAllByRole('article')).toHaveLength(1)
   expect(screen.getByText(uk.results.agentSays.trim())).toBeTruthy()
+
+  // Space freed: each store that failed is saved again on its next change, and only then the alert goes.
+  quota.mockRestore()
+  await user.selectOptions(screen.getByRole('combobox', { name: uk.results.status('Senior React') }), 'applied')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'Vue{Enter}')
+  expect(screen.getByRole('alert').textContent).toBe(uk.storageFull)
+  await user.click(screen.getAllByRole('switch')[1])
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs[0].status).toBe('applied')
 })
 
 test('a successful search marks an unchecked key as working; reduced motion scrolls without animation', async () => {
@@ -515,9 +612,9 @@ function seedFit() {
 }
 
 test('a comparison from the tracker is saved with the job', async () => {
-  const url = seedFit()
-  // Both jobs are compared below; the fetched page only has to come from the same site.
-  mockApi(
+  seedFit()
+  // Both jobs are compared below; each reply opens the page of the vacancy it was asked about.
+  mockApi(body =>
     json(
       message(
         [
@@ -526,7 +623,7 @@ test('a comparison from the tracker is saved with the job', async () => {
             tool_use_id: 'srvtoolu_1',
             content: {
               type: 'web_fetch_result',
-              url,
+              url: /URL: (\S+)/.exec((body.messages as { content: string }[])[0].content)![1],
               content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'React' } },
             },
           },
@@ -537,6 +634,8 @@ test('a comparison from the tracker is saved with the job', async () => {
           }),
         ],
         'tool_use',
+        // About $0.10 a comparison on Sonnet 5.5.
+        { output_tokens: 10_000 },
       ),
     ),
   )
@@ -551,11 +650,13 @@ test('a comparison from the tracker is saved with the job', async () => {
   expect(saved.fit.lang).toBe('uk')
   // An answer proves the key works; a second one leaves it so.
   expect(pill(uk.app.keyPill.ok)).toBeTruthy()
+  expect(spent()).toBe(`${uk.spend.label}: ≈ $0.10`)
   await user.click(second)
   const panel = document.getElementById(second.getAttribute('aria-controls')!) as HTMLElement
   await user.click(within(panel).getByRole('button', { name: new RegExp(uk.fit.run) }))
   await vi.waitFor(() => expect(screen.getAllByText(uk.fit.groups.have)).toHaveLength(2))
   expect(pill(uk.app.keyPill.ok)).toBeTruthy()
+  expect(spent()).toBe(`${uk.spend.label}: ≈ $0.20`)
 })
 
 test('"I have this" adds the fact to the profile and moves the item; the comparison stays current', async () => {

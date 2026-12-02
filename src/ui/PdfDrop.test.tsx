@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { uk } from '../locales/uk.ts'
 import { PdfDrop } from './PdfDrop.tsx'
 
@@ -29,6 +29,28 @@ test('picking a PDF sends its base64 and resets the input', async () => {
   await waitFor(() => expect(props.onPdf).toHaveBeenCalledWith(Buffer.from('%PDF-1.4 resume').toString('base64')))
   expect(input.value).toBe('')
   expect(props.onError).not.toHaveBeenCalled()
+})
+
+test('base64 without Uint8Array.prototype.toBase64 (as in Node): exact, also across chunk borders', async () => {
+  expect('toBase64' in Uint8Array.prototype).toBe(false)
+  const { input, props } = setup()
+  await user.upload(input, pdf())
+  await waitFor(() => expect(props.onPdf).toHaveBeenCalledWith('JVBERi0xLjQgcmVzdW1l'))
+  // Longer than one 32 KB chunk, and every byte value, so no chunk border or high byte is mangled.
+  const body = new Uint8Array(70_000).map((_, i) => i % 256)
+  body.set(new TextEncoder().encode('%PDF-'))
+  await user.upload(input, new File([body], 'big.pdf', { type: 'application/pdf' }))
+  await waitFor(() => expect(props.onPdf).toHaveBeenLastCalledWith(Buffer.from(body).toString('base64')))
+})
+
+test('base64 uses Uint8Array.prototype.toBase64 where the browser has it', async () => {
+  Object.defineProperty(Uint8Array.prototype, 'toBase64', { configurable: true, value: () => 'native' })
+  onTestFinished(() => {
+    Reflect.deleteProperty(Uint8Array.prototype, 'toBase64')
+  })
+  const { input, props } = setup()
+  await user.upload(input, pdf())
+  await waitFor(() => expect(props.onPdf).toHaveBeenCalledWith('native'))
 })
 
 test('rejects a file that is not really a PDF, whatever its name', async () => {
@@ -68,6 +90,15 @@ test('drag and drop: highlight while over, read the dropped file', async () => {
   await waitFor(() => expect(props.onPdf).toHaveBeenCalledOnce())
 })
 
+test("dragging over the zone's own text keeps the highlight; leaving the zone clears it", () => {
+  const { zone } = setup()
+  fireEvent.dragOver(zone)
+  fireEvent(zone, new MouseEvent('dragleave', { bubbles: true, relatedTarget: screen.getByText('Drop resume') }))
+  expect(zone.dataset.over).toBe('true')
+  fireEvent(zone, new MouseEvent('dragleave', { bubbles: true, relatedTarget: document.body }))
+  expect(zone.dataset.over).toBe('false')
+})
+
 test('dropping nothing does nothing', async () => {
   const { zone, props } = setup()
   fireEvent.drop(zone, { dataTransfer: { files: [] } })
@@ -76,16 +107,19 @@ test('dropping nothing does nothing', async () => {
   expect(props.onError).not.toHaveBeenCalled()
 })
 
-test('disabled: drops and picks ignored; the input stays focusable unless the key is missing', async () => {
-  const { zone, input, props, rerender } = setup({ disabled: true })
+test('disabled: drops and picks ignored, no highlight; the input stays focusable unless the key is missing', async () => {
+  const { zone, props, rerender } = setup({ disabled: true })
+  const input = screen.getByLabelText('Drop resume', { exact: false }) as HTMLInputElement
   expect(input.disabled).toBe(false)
-  expect(zone.getAttribute('aria-disabled')).toBe('true')
+  expect(input.getAttribute('aria-disabled')).toBe('true')
+  fireEvent.dragOver(zone)
+  expect(zone.dataset.over).toBe('false')
   fireEvent.change(input, { target: { files: [pdf()] } })
   fireEvent.drop(zone, { dataTransfer: { files: [pdf()] } })
   await new Promise(r => setTimeout(r, 10))
   expect(props.onPdf).not.toHaveBeenCalled()
   rerender(<PdfDrop {...props} needKey />)
-  expect(input.disabled).toBe(true)
+  expect((screen.getByLabelText(uk.pdf.needKey) as HTMLInputElement).disabled).toBe(true)
 })
 
 test('busy: announces reading instead of the label', () => {

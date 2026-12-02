@@ -20,7 +20,8 @@ export const FULL_WARN = 0.8
 export type Backup = { exportedAt: string | null; snoozedAt: string | null; snoozedPending: number }
 
 const empty: Backup = { exportedAt: null, snoozedAt: null, snoozedPending: 0 }
-const iso = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null)
+// Normalized, because unsaved() compares dates as ISO strings.
+const iso = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null)
 
 export function loadBackup(): Backup {
   try {
@@ -70,8 +71,8 @@ export const storageShare = (tracker: Tracker) => JSON.stringify({ version: 1, j
 // user, so this runs on a user action (the first saved job). A refusal changes nothing: the reminder stays.
 export function keepStorage() {
   const storage = navigator.storage
-  if (!storage?.persist) return
-  storage
+  if (!storage?.persist) return Promise.resolve()
+  return storage
     .persisted()
     .then(already => already || storage.persist())
     .catch(() => {})

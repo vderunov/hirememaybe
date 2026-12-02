@@ -3,8 +3,21 @@ import type { SearchEvent } from '../../agent/search.ts'
 import type { Criteria } from '../../criteria.ts'
 import { uk } from '../../locales/uk.ts'
 import type { Sources } from '../../sources.ts'
+import { getSpend } from '../../spend.ts'
 import { mockApi } from '../../test/api.ts'
-import { call, openaiError, openPage, reasoning, refusal, response, say, search, stream, streamError } from '../../test/openai.ts'
+import {
+  call,
+  openaiError,
+  openPage,
+  reasoning,
+  refusal,
+  response,
+  say,
+  search,
+  stream,
+  streamCut,
+  streamError,
+} from '../../test/openai.ts'
 import { runSearch } from './search.ts'
 
 const criteria: Criteria = { modes: ['keywords'], keywords: ['React'], prompt: '', profile: null }
@@ -273,6 +286,29 @@ describe('runSearch with OpenAI', () => {
     expect(second.requests).toHaveLength(3)
   })
 
+  test('a stream that ends without response.completed is a dropped stream: retried, then given up', async () => {
+    // Regression: the SDK resolves such a stream with an in_progress response and no usage, once taken as done.
+    const first = mockApi(streamCut([reasoning(), say('Готово наполовину.')]), done())
+    const ok = run()
+    expect(await ok.promise).toMatchObject({ ok: true, summary: 'Готово.' })
+    expect(first.requests).toHaveLength(2)
+    expect(ok.logs()).toEqual([uk.agent.retrying])
+
+    const second = mockApi(streamCut([say('Готово наполовину.')]))
+    const failed = run()
+    expect(await failed.promise).toMatchObject({ ok: false, message: uk.errors.unknown })
+    expect(second.requests).toHaveLength(3)
+    expect(failed.logs()).toEqual([uk.agent.retrying, uk.agent.retrying])
+  })
+
+  test('a finished turn resets the retry count: drop, save, drop, drop, done succeeds', async () => {
+    const { requests } = mockApi(streamCut(), save([]), empty(), streamCut(), done())
+    const r = run()
+    expect(await r.promise).toMatchObject({ ok: true, summary: 'Готово.' })
+    expect(requests).toHaveLength(5)
+    expect(r.logs()).toEqual([uk.agent.retrying, uk.agent.saved(0), uk.agent.retrying, uk.agent.retrying])
+  })
+
   test('API errors are not retried by the loop and are described', async () => {
     const { requests } = mockApi(openaiError(401))
     expect(await run().promise).toMatchObject({ ok: false, message: uk.errors.auth })
@@ -292,6 +328,16 @@ describe('runSearch with OpenAI', () => {
     const { requests } = mockApi(() => save([]))
     expect(await run().promise).toMatchObject({ ok: true, summary: uk.agent.turnLimit })
     expect(requests).toHaveLength(20)
+  })
+
+  test('every turn adds to the spend counter', async () => {
+    mockApi(
+      save([], 'call_1', [search('react')]),
+      stream(response([say('Готово.')], { usage: { input_tokens: 2000, output_tokens: 100, cached_tokens: 1000 } })),
+    )
+    await run().promise
+    // Turn 1: 10 input × $2/M + 5 output × $10/M + 1 search × $0.01; turn 2: 1000 × $2/M + 100 × $10/M + 1000 × $0.1/M.
+    expect(getSpend().usd).toBeCloseTo(0.01007 + 0.0031, 10)
   })
 
   test('stops when the run has used up its searches', async () => {
@@ -315,5 +361,49 @@ describe('runSearch with OpenAI', () => {
       { type: 'progress', phase: 'thinking', step: 2 },
       { type: 'progress', phase: 'writing', step: 2 },
     ])
+  })
+})
+
+describe('runSearch limits with OpenAI', () => {
+  test('stops once the run has opened 30 pages', async () => {
+    const pages = Array.from({ length: 30 }, (_, i) => openPage(`https://jobs.dou.ua/v/${i}`))
+    const { requests } = mockApi(save([], 'call_1', pages), done())
+    expect(await run().promise).toMatchObject({ ok: true, summary: uk.agent.limitReached })
+    expect(requests).toHaveLength(1)
+  })
+
+  test('keeps going under the page limit', async () => {
+    const pages = Array.from({ length: 29 }, (_, i) => openPage(`https://jobs.dou.ua/v/${i}`))
+    const { requests } = mockApi(save([], 'call_1', pages), done())
+    expect(await run().promise).toMatchObject({ summary: 'Готово.' })
+    expect(requests).toHaveLength(2)
+  })
+
+  test('stops at the cost ceiling exactly, not a cent under it', async () => {
+    // GPT-6.2 Sol: $10 per 1M output tokens and a $1.60 ceiling.
+    const costly = (output_tokens: number) =>
+      stream(response([call('save_jobs', { jobs: [] })], { usage: { input_tokens: 0, output_tokens } }))
+    const at = mockApi(costly(160_000), done())
+    expect(await run().promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(at.requests).toHaveLength(1)
+
+    const under = mockApi(costly(159_999), done())
+    expect(await run().promise).toMatchObject({ summary: 'Готово.' })
+    expect(under.requests).toHaveLength(2)
+  })
+
+  test('saves exactly 150 jobs in one run, cutting the call that would pass the limit', async () => {
+    let n = 0
+    const { requests } = mockApi(() =>
+      save(
+        Array.from({ length: 29 }, () => vacancy(`https://jobs.dou.ua/v/${n++}`)),
+        `call_${n}`,
+      ),
+    )
+    const r = run()
+    expect(await r.promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(requests).toHaveLength(6)
+    expect(r.events.flatMap(e => (e.type === 'jobs' ? e.jobs : []))).toHaveLength(150)
+    expect(r.logs().at(-1)).toBe(uk.agent.saved(5, 5))
   })
 })

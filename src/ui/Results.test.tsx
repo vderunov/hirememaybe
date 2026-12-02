@@ -37,6 +37,7 @@ const run = (patch: Partial<RunState> = {}): RunState => ({
   seen: [],
   log: [],
   usage: emptyUsage(),
+  model: 'claude-sonnet-5-5',
   startedAt: 0,
   ...patch,
 })
@@ -48,7 +49,7 @@ const announcedPhase = () => progress()!.querySelector('[role=status]')!.textCon
 function setup(state: RunState, tracker = {}) {
   const onStop = vi.fn()
   const onStatus = vi.fn()
-  render(<Results run={state} model="claude-sonnet-5-5" tracker={tracker} fitCheck={noFit} onStop={onStop} onStatus={onStatus} />)
+  render(<Results run={state} tracker={tracker} fitCheck={noFit} onStop={onStop} onStatus={onStatus} />)
   return { onStop, onStatus }
 }
 
@@ -123,6 +124,21 @@ test('shows tokens and estimated cost', () => {
   // 1.1M tokens; $2 + $1 on Sonnet 5.5
   const line = screen.getByText(new RegExp(uk.results.tokens)).textContent!.replace(/\s/g, ' ')
   expect(line).toBe(`${(1_100_000).toLocaleString('uk').replace(/\s/g, ' ')} ${uk.results.tokens} · ≈ $3.00`)
+})
+
+test('the cost is priced with the model the run used', () => {
+  setup(run({ model: 'claude-opus-5-5', usage: { ...emptyUsage(), input: 1_000_000, output: 100_000 } }))
+  // $4 + $2 on Opus 5.5
+  expect(screen.getByText(new RegExp(uk.results.tokens)).textContent).toContain('≈ $6.00')
+})
+
+test('a new log line scrolls the log to the bottom again', () => {
+  const props = { tracker: {}, fitCheck: noFit, onStop: vi.fn(), onStatus: vi.fn() }
+  const { rerender } = render(<Results run={run({ status: 'running', log: [{ text: 'a' }] })} {...props} />)
+  const scrollTo = vi.mocked(Element.prototype.scrollTo)
+  const calls = scrollTo.mock.calls.length
+  rerender(<Results run={run({ status: 'running', log: [{ text: 'a' }, { text: 'b' }] })} {...props} />)
+  expect(scrollTo.mock.calls.length).toBe(calls + 1)
 })
 
 test('job cards: sorted by match, tags, reason, link, seen badge', () => {
@@ -265,21 +281,13 @@ test('a DOU vacancy of a Top-50 company gets its rank badge', () => {
 
 test('completion is announced to screen readers; errors as alerts', () => {
   const { rerender } = render(
-    <Results
-      run={run({ status: 'running' })}
-      model="claude-sonnet-5-5"
-      tracker={{}}
-      fitCheck={noFit}
-      onStop={vi.fn()}
-      onStatus={vi.fn()}
-    />,
+    <Results run={run({ status: 'running' })} tracker={{}} fitCheck={noFit} onStop={vi.fn()} onStatus={vi.fn()} />,
   )
   const live = screen.getAllByRole('status').find(el => el.className === 'sr-only')!
   expect(live.textContent).toBe('')
   rerender(
     <Results
       run={run({ status: 'done', jobs: [job('https://jobs.dou.ua/1')] })}
-      model="claude-sonnet-5-5"
       tracker={{}}
       fitCheck={noFit}
       onStop={vi.fn()}
@@ -288,14 +296,7 @@ test('completion is announced to screen readers; errors as alerts', () => {
   )
   expect(live.textContent).toBe(uk.results.announceDone(1))
   rerender(
-    <Results
-      run={run({ status: 'error', message: 'Boom' })}
-      model="claude-sonnet-5-5"
-      tracker={{}}
-      fitCheck={noFit}
-      onStop={vi.fn()}
-      onStatus={vi.fn()}
-    />,
+    <Results run={run({ status: 'error', message: 'Boom' })} tracker={{}} fitCheck={noFit} onStop={vi.fn()} onStatus={vi.fn()} />,
   )
   expect(screen.getByRole('alert').textContent).toBe('Boom')
 })

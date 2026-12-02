@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { uk } from '../../locales/uk.ts'
+import { getSpend } from '../../spend.ts'
 import { json, mockApi } from '../../test/api.ts'
 import { openaiError, refusal, response, say } from '../../test/openai.ts'
 import { extractProfile } from './profile.ts'
@@ -56,4 +57,11 @@ test('refusal, a cut-off answer, unparsable output and API errors', async () => 
   expect(await extractProfile('k', 'm', input, null)).toEqual({ ok: false, message: uk.profile.unparsable })
   mockApi(openaiError(401))
   expect(await extractProfile('k', 'm', input, null)).toEqual({ ok: false, message: uk.errors.auth })
+})
+
+test('counts the call in the spend counter, a refused one too', async () => {
+  mockApi(json(response([refusal()], { usage: { input_tokens: 1_000_000, output_tokens: 1000, cached_tokens: 200_000 } })))
+  await extractProfile('k', 'gpt-6.2-sol', { source: 'resume', pdf: 'JVBERi0x' }, null)
+  // 800k input × $2/M + 200k cached × $0.1/M + 1000 output × $10/M on GPT-6.2 Sol.
+  expect(getSpend().usd).toBeCloseTo(1.63, 10)
 })

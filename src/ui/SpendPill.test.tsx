@@ -14,13 +14,13 @@ test('stays hidden until something is spent', () => {
   expect(pill()!.textContent).toContain('≈ $0.42')
 })
 
-test('opens a popover with the start date, and reset sets it to zero', () => {
+test('the pill toggles a popover with the start date, whose reset sets the counter to zero', () => {
   localStorage.setItem('hmm:v1:spend', JSON.stringify({ usd: 1.5, since: '2026-12-02T10:00:00Z' }))
   render(<SpendPill />)
   const pop = document.getElementById(pill()!.getAttribute('popovertarget')!)!
   expect(pop.getAttribute('popover')).toBe('auto')
   expect(pop.textContent).toContain('Витрачено з 2 груд.')
-  // Closed popovers are hidden from the accessibility tree; jsdom does not open them on click.
+  // jsdom has no popover API, so it cannot open one: check the wiring, then use the content as it is.
   fireEvent.click(within(pop).getByText(uk.spend.reset))
   expect(pill()!.textContent).toContain('$0')
   expect(pill()!.textContent).not.toContain('≈')

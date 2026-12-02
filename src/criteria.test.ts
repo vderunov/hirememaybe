@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { type Criteria, hasCriteria, loadCriteria, type Profile, saveCriteria } from './criteria.ts'
 
 const profile: Profile = {
@@ -27,7 +27,24 @@ test('save and load round trip, merged over defaults', () => {
 
 test('corrupt storage falls back to defaults', () => {
   localStorage.setItem('hmm:v1:criteria', '{oops')
-  expect(loadCriteria().modes).toEqual(['keywords', 'resume'])
+  expect(loadCriteria()).toEqual({ modes: ['keywords', 'resume'], keywords: [], prompt: '', profile: null })
+})
+
+test('a stored profile with no title, skills or summary is no profile', () => {
+  for (const stored of [{}, [], { languages: ['English'], location: 'Kyiv' }]) {
+    localStorage.setItem('hmm:v1:criteria', JSON.stringify({ profile: stored }))
+    expect(loadCriteria().profile).toBeNull()
+  }
+  localStorage.setItem('hmm:v1:criteria', JSON.stringify({ profile: { summary: 'Builds UIs' } }))
+  expect(loadCriteria().profile).toMatchObject({ title: '', skills: [], summary: 'Builds UIs' })
+})
+
+test('saveCriteria reports full or blocked storage instead of throwing', () => {
+  expect(saveCriteria(base)).toBe(true)
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  expect(saveCriteria({ ...base, keywords: ['React'] })).toBe(false)
 })
 
 test('hasCriteria needs something to search by in an enabled mode', () => {

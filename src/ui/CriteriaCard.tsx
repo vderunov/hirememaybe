@@ -42,6 +42,8 @@ export const CriteriaCard = memo(function CriteriaCard({
 }) {
   const [busy, setBusy] = useState<'resume' | 'linkedin' | null>(null)
   const [error, setError] = useState('')
+  // The profile form is open: a read now would be merged into the profile the form is about to overwrite.
+  const [editing, setEditing] = useState(false)
   // What the last successful read did, shown under the drop zone and as a flash on the profile card.
   const [done, setDone] = useState<{ source: ProfileInput['source']; created: boolean; added: number; at: number } | null>(null)
   const id = useId()
@@ -68,7 +70,14 @@ export const CriteriaCard = memo(function CriteriaCard({
     }
   }
 
-  const docProps = { disabled: !apiKey || busy !== null, needKey: !apiKey, onError: setError }
+  const docProps = {
+    disabled: !apiKey || busy !== null || editing,
+    needKey: !apiKey,
+    onError: (message: string) => {
+      setError(message)
+      setDone(null)
+    },
+  }
 
   return (
     <section className="card" aria-labelledby={`${id}-title`} data-step="criteria">
@@ -103,6 +112,8 @@ export const CriteriaCard = memo(function CriteriaCard({
         <ProfileCard
           key={done?.at}
           fresh={done !== null}
+          locked={busy !== null}
+          onEditing={setEditing}
           profile={criteria.profile}
           onChange={profile => onChange({ profile })}
           onRemove={() => {
@@ -131,21 +142,24 @@ export const CriteriaCard = memo(function CriteriaCard({
           {criteria.keywords.length > LIMITS.searchKeywords && (
             <p className="note">{t.criteria.keywordsSearchFirst(LIMITS.searchKeywords)}</p>
           )}
-          <div className={css.presets}>
-            {PRESETS.filter(p => !criteria.keywords.some(k => k.toLowerCase() === p.toLowerCase())).map(p => (
-              <button
-                key={p}
-                type="button"
-                className={css.preset}
-                onClick={() => {
-                  onChange({ keywords: [...criteria.keywords, p].slice(0, LIMITS.keywords) })
-                  document.getElementById(`${id}-kw`)?.focus()
-                }}
-              >
-                + {p}
-              </button>
-            ))}
-          </div>
+          {/* At the limit a preset could not be added, so none are offered. */}
+          {criteria.keywords.length < LIMITS.keywords && (
+            <div className={css.presets}>
+              {PRESETS.filter(p => !criteria.keywords.some(k => k.toLowerCase() === p.toLowerCase())).map(p => (
+                <button
+                  key={p}
+                  type="button"
+                  className={css.preset}
+                  onClick={() => {
+                    onChange({ keywords: [...criteria.keywords, p] })
+                    document.getElementById(`${id}-kw`)?.focus()
+                  }}
+                >
+                  + {p}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

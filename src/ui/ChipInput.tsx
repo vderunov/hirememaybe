@@ -89,7 +89,7 @@ export function ChipInput({
       else next.push(value)
     }
     setNote({ text: skipped, shown: skipped !== '' })
-    onChange(next)
+    if (next.length > values.length) onChange(next)
     return tooLong.join(', ')
   }
 
@@ -150,9 +150,11 @@ export function ChipInput({
           placeholder={full ? t.chip.full(max) : values.length ? '' : placeholder}
           onChange={e => setDraft(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter' && draft.trim()) {
+            // Enter that confirms an IME composition belongs to the IME.
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              // Never submits the surrounding form, even with nothing typed.
               e.preventDefault()
-              setDraft(add(draft))
+              if (draft.trim()) setDraft(add(draft))
             }
             if (e.key === 'Backspace' && !draft && values.length) remove(values[values.length - 1])
           }}
@@ -163,8 +165,11 @@ export function ChipInput({
             const text = e.clipboardData.getData('text')
             if (/[\n,;]/.test(text)) {
               e.preventDefault()
-              const rest = add(text)
-              if (rest) setDraft(rest)
+              // The pasted list joins what is already typed, at the caret.
+              // Not setRangeText: a text input's value drops the newlines the list is split on.
+              // A text input always has a selection, so neither end is null.
+              const { selectionStart, selectionEnd } = e.currentTarget
+              setDraft(add(draft.slice(0, selectionStart as number) + text + draft.slice(selectionEnd as number)))
             }
           }}
         />

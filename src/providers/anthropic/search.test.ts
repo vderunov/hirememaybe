@@ -3,6 +3,7 @@ import type { SearchEvent } from '../../agent/search.ts'
 import type { Criteria } from '../../criteria.ts'
 import { uk } from '../../locales/uk.ts'
 import type { Sources } from '../../sources.ts'
+import { getSpend } from '../../spend.ts'
 import { apiError, message, mockApi, serverToolUse, sse, text, toolUse } from '../../test/api.ts'
 import { runSearch } from './search.ts'
 
@@ -116,6 +117,18 @@ describe('runSearch', () => {
     const again = mockApi(overloaded())
     expect(await run().promise).toMatchObject({ ok: false, message: uk.errors.overloaded('Claude') })
     expect(again.requests).toHaveLength(3)
+
+    const invalid = mockApi(
+      new Response(
+        `event: message_start\ndata: ${JSON.stringify({ type: 'message_start', message: { ...message([]), stop_reason: null } })}\n\n` +
+          `event: error\ndata: ${JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Bad tool input' } })}\n\n`,
+        { status: 200, headers: { 'content-type': 'text/event-stream' } },
+      ),
+    )
+    const bad = run()
+    expect(await bad.promise).toMatchObject({ ok: false, message: uk.errors.api(undefined, 'Bad tool input') })
+    expect(invalid.requests).toHaveLength(1)
+    expect(bad.logs()).toEqual([])
   })
 
   test('saved jobs are validated, emitted, and reported back to the model', async () => {
@@ -221,6 +234,8 @@ describe('runSearch', () => {
     expect(usages).toHaveLength(2)
     expect(usages[1]).toEqual({ input: 150, output: 15, cacheWrite: 0, cacheRead: 1000, webSearches: 1, webFetches: 1 })
     expect(result.usage).toEqual(usages[1])
+    // Both turns reach the spend counter: 150 input × $2/M + 15 output × $10/M + 1000 cached × $0.1/M + 1 search × $0.01.
+    expect(getSpend().usd).toBeCloseTo(0.01055, 10)
   })
 
   test('refusal stops the search', async () => {
@@ -250,6 +265,15 @@ describe('runSearch', () => {
     expect(await r.promise).toMatchObject({ ok: true, summary: 'Готово.' })
     expect(requests).toHaveLength(3)
     expect(r.logs()).toEqual([uk.agent.retrying, uk.agent.retrying])
+  })
+
+  test('a finished turn resets the retry count: drop, save, drop, drop, done succeeds', async () => {
+    const dropped = () => new Response('', { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    const { requests } = mockApi(dropped(), save([]), dropped(), dropped(), done())
+    const r = run()
+    expect(await r.promise).toMatchObject({ ok: true, summary: 'Готово.' })
+    expect(requests).toHaveLength(5)
+    expect(r.logs()).toEqual([uk.agent.retrying, uk.agent.saved(0), uk.agent.retrying, uk.agent.retrying])
   })
 
   test('gives up after two retries of the same turn', async () => {
@@ -312,6 +336,27 @@ describe('runSearch limits', () => {
     await r.promise
     const jobs = r.events.flatMap(e => (e.type === 'jobs' ? e.jobs : []))
     expect(jobs).toHaveLength(30)
+  })
+
+  test('stops at the cost ceiling exactly, not a cent under it', async () => {
+    // Sonnet 5.5: $10 per 1M output tokens and a $1.60 ceiling.
+    const at = mockApi(savedTurn({ input_tokens: 0, output_tokens: 160_000 }), done())
+    expect(await run().promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(at.requests).toHaveLength(1)
+
+    const under = mockApi(savedTurn({ input_tokens: 0, output_tokens: 159_999 }), done())
+    expect(await run().promise).toMatchObject({ summary: 'Готово.' })
+    expect(under.requests).toHaveLength(2)
+  })
+
+  test('saves exactly 150 jobs in one run, cutting the call that would pass the limit', async () => {
+    let n = 0
+    const { requests } = mockApi(() => save(Array.from({ length: 29 }, () => vacancy(`https://jobs.dou.ua/v/${n++}`))))
+    const r = run()
+    expect(await r.promise).toMatchObject({ summary: uk.agent.limitReached })
+    expect(requests).toHaveLength(6)
+    expect(r.events.flatMap(e => (e.type === 'jobs' ? e.jobs : []))).toHaveLength(150)
+    expect(r.logs().at(-1)).toBe(uk.agent.saved(5, 5))
   })
 
   test('stops after 150 jobs in one run', async () => {
@@ -403,6 +448,18 @@ describe('verification of saved jobs', () => {
     const r = run()
     await r.promise
     expect(savedJobs(r.events).map(j => j.verified)).toEqual([true, false])
+  })
+
+  test('a job saved before its page was fetched is verified at the end of the run', async () => {
+    mockApi(
+      turn([], [vacancy('https://jobs.dou.ua/v/1'), vacancy('https://jobs.dou.ua/v/2')]),
+      sse(message([fetched('https://jobs.dou.ua/v/2', 'React Dev'), text('Готово.')])),
+    )
+    const r = run()
+    await r.promise
+    expect(savedJobs(r.events).map(j => j.verified)).toEqual([false, false])
+    expect(r.events.filter(e => e.type === 'verified')).toEqual([{ type: 'verified', urls: ['https://jobs.dou.ua/v/2'] }])
+    expect(r.logs().at(-1)).toBe(uk.agent.rechecked(1))
   })
 
   test('an old cached copy of the vacancy page does not count', async () => {

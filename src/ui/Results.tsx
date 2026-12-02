@@ -16,6 +16,7 @@ export type RunState = {
   seen: string[] // jobs that were already in the tracker before this run
   log: { text: string; tone?: 'ok' | 'warn' }[]
   usage: Usage
+  model: string
   startedAt: number
   progress?: { phase: Phase; step: number }
   summary?: string
@@ -25,7 +26,6 @@ export type RunState = {
 
 export function Results({
   run,
-  model,
   tracker,
   stopReady = true,
   fitCheck,
@@ -33,7 +33,6 @@ export function Results({
   onStatus,
 }: {
   run: RunState
-  model: string
   tracker: Tracker
   fitCheck: FitCheck
   // False in the first second of a run, when a stop is ignored.
@@ -48,7 +47,7 @@ export function Results({
     [run.jobs],
   )
   const seen = useMemo(() => new Set(run.seen), [run.seen])
-  const cost = estimateCost(run.usage, model)
+  const cost = estimateCost(run.usage, run.model)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the bottom whenever a log line is added
   useEffect(() => {

@@ -57,7 +57,8 @@ test('paste tab: counter, minimum length, sends trimmed text', async () => {
   // Locale formatting inserts non-breaking spaces; compare digits only.
   const counter = area.parentElement!.querySelector('[class*=counter]')!
   expect(counter).toBe(hint)
-  expect(counter.textContent!.replace(/\s/g, '')).toBe('254/30000')
+  // Counts what is sent, like the minimum check: the spaces around are trimmed.
+  expect(counter.textContent!.replace(/\s/g, '')).toBe('250/30000')
   expect(read.disabled).toBe(false)
   await userEvent.click(read)
   expect(onInput).toHaveBeenCalledWith({ source: 'linkedin', text: 'x'.repeat(250) })
@@ -79,6 +80,17 @@ test('paste tab while busy or disabled: the button stays focusable but does noth
   expect(props.onInput).not.toHaveBeenCalled()
   rerender(<LinkedInBlock {...props} busy={false} disabled needKey />)
   expect((screen.getByRole('button', { name: uk.linkedin.read }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+test('pasted text survives the block being unmounted, as when LinkedIn mode is turned off and on', async () => {
+  const { unmount } = setup()
+  await userEvent.click(screen.getByRole('button', { name: uk.linkedin.tabPaste }))
+  await userEvent.click(screen.getByLabelText(uk.linkedin.pasteLabel))
+  await userEvent.paste('my profile')
+  unmount()
+  setup()
+  await userEvent.click(screen.getByRole('button', { name: uk.linkedin.tabPaste }))
+  expect((screen.getByLabelText(uk.linkedin.pasteLabel) as HTMLTextAreaElement).value).toBe('my profile')
 })
 
 test('after a LinkedIn PDF was read, the drop zone asks for a new version', () => {

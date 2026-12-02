@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import type { Profile } from '../../criteria.ts'
 import { profileStamp } from '../../fit.ts'
 import { uk } from '../../locales/uk.ts'
+import { getSpend } from '../../spend.ts'
 import { apiError, json, message, mockApi, serverToolUse, text, toolUse } from '../../test/api.ts'
 import { checkFit } from './fit.ts'
 
@@ -19,13 +20,13 @@ const profile: Profile = {
 
 const job = { url: 'https://jobs.dou.ua/companies/acme/vacancies/1', host: 'jobs.dou.ua', title: 'Senior React', company: 'Acme' }
 
-const fetched = (ok = true) => ({
+const fetched = (ok = true, url = job.url) => ({
   type: 'web_fetch_tool_result',
   tool_use_id: 'srvtoolu_web_fetch',
   content: ok
     ? {
         type: 'web_fetch_result',
-        url: job.url,
+        url,
         retrieved_at: '2026-12-01T10:00:00Z',
         content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'React, GraphQL' } },
       }
@@ -136,12 +137,42 @@ test('a page that loaded but is not the vacancy is not retried', async () => {
 })
 
 test('cancelling during the pause before a retry stops at once', async () => {
-  mockApi(reply([fetched(false), report()]))
+  const { requests } = mockApi(reply([fetched(false), report()]))
   const controller = new AbortController()
+  // The default 4 s pause: a wait that ignored the cancel would hold the result that long.
   const pending = checkFit({ apiKey: 'k', model: 'claude-sonnet-5-5', job, profile, signal: controller.signal })
   await new Promise(resolve => setTimeout(resolve, 50))
+  const cancelledAt = performance.now()
   controller.abort()
   expect(await pending).toEqual({ ok: false, message: uk.fit.stopped })
+  expect(performance.now() - cancelledAt).toBeLessThan(500)
+  expect(requests).toHaveLength(1)
+})
+
+test('another page on the vacancy host is not the vacancy: retried, then no comparison', async () => {
+  const listing = 'https://jobs.dou.ua/companies/acme/vacancies'
+  const { requests } = mockApi(reply([fetched(true, listing), report()]))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
+  expect(requests).toHaveLength(2)
+
+  // The same page with a trailing slash and a tracking parameter is still the vacancy.
+  mockApi(reply([fetched(true, `${job.url}/?utm_source=dou`), report()]))
+  expect((await check()).ok).toBe(true)
+})
+
+test('the comparison adds its cost to the spend counter', async () => {
+  mockApi(
+    json(
+      message([serverToolUse('web_fetch', { url: job.url }), fetched(), report()], 'tool_use', {
+        input_tokens: 5000,
+        output_tokens: 400,
+      }),
+    ),
+  )
+  const result = await check()
+  // 5000 input × $2/M + 400 output × $10/M on Sonnet 5.5.
+  expect(getSpend().usd).toBeCloseTo(0.014, 10)
+  expect(result.ok && result.fit.cost).toBeCloseTo(0.014, 10)
 })
 
 test('refusal, no report, an empty report and endless pauses are reported', async () => {

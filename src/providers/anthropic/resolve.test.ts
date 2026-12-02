@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { uk } from '../../locales/uk.ts'
+import { getSpend } from '../../spend.ts'
 import { apiError, json, message, mockApi, serverToolUse, text, toolUse } from '../../test/api.ts'
 import { resolveCompanies } from './resolve.ts'
 
@@ -97,6 +98,8 @@ describe('resolveCompanies', () => {
     const messages = (requests[1].body as any).messages
     expect(messages).toHaveLength(2)
     expect(messages[1]).toEqual({ role: 'assistant', content: paused.content })
+    // Both requests reach the spend counter: 2 × (10 input × $2/M + 5 output × $10/M) on Sonnet 5.5.
+    expect(getSpend().usd).toBeCloseTo(0.00014, 10)
   })
 
   test('gives up after 4 paused turns', async () => {
