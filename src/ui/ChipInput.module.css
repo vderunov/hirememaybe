@@ -44,8 +44,8 @@
     border: 0;
     background: none;
     color: var(--faint);
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     border-radius: 6px;
     line-height: 1;
   }
@@ -80,7 +80,7 @@
 }
 
 .chip i {
-  font: 500 10px var(--mono);
+  font: 500 12px var(--mono);
   font-style: normal;
   text-transform: uppercase;
   letter-spacing: 0.06em;

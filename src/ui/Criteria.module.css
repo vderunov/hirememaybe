@@ -137,7 +137,7 @@
 }
 
 .badge {
-  font: 600 11px var(--mono);
+  font: 600 12px var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--mint);
@@ -276,7 +276,7 @@ a[aria-disabled="true"] {
     border-radius: 50%;
     display: grid;
     place-items: center;
-    font: 600 11px var(--mono);
+    font: 600 12px var(--mono);
     background: var(--sun);
     color: #1b0c04;
   }

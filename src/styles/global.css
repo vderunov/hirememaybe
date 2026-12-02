@@ -209,6 +209,7 @@ button {
   display: flex;
   gap: 8px;
   align-items: center;
+  min-height: 24px;
 
   & input {
     accent-color: var(--sun-2);

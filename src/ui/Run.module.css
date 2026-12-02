@@ -255,7 +255,7 @@
 }
 
 .tag {
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--glass-2);
@@ -329,7 +329,7 @@
 
 .seen {
   margin-left: auto;
-  font: 500 10px var(--mono);
+  font: 500 12px var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--violet);
@@ -404,7 +404,7 @@
 
   .cost {
     margin-top: 4px;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
   .results {
