@@ -71,6 +71,8 @@ test('reads the vacancy and returns a checked comparison stamped with the profil
   expect(prompt).toContain('<profile>')
   expect(prompt).not.toContain('sources')
   expect(String(body.system)).toContain('Never call anything a gap')
+  // The summary must not call something new that the list puts under "related".
+  expect(String(body.system)).toContain('Call something new only if its status is "new"')
 })
 
 test('continues after pause_turn', async () => {
