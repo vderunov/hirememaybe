@@ -1,6 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { t } from '../i18n.ts'
-import { isHaiku } from '../settings.ts'
+import { t } from '../../i18n.ts'
+import type { Usage } from '../../lib/cost.ts'
+
+// Haiku has only the older web tool versions and no server-side refusal fallback.
+export const isHaiku = (model: string) => model === 'claude-haiku-5-5'
 
 // The user brings their own key, so calling the API straight from the browser is intended here.
 export const createClient = (apiKey: string) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true })
@@ -35,3 +38,20 @@ export function describeError(error: unknown) {
   }
   return t.errors.unknown
 }
+
+type ApiUsage = {
+  input_tokens: number
+  output_tokens: number
+  cache_creation_input_tokens?: number | null
+  cache_read_input_tokens?: number | null
+  server_tool_use?: { web_search_requests?: number; web_fetch_requests?: number } | null
+}
+
+export const addUsage = (sum: Usage, u: ApiUsage) => ({
+  input: sum.input + u.input_tokens,
+  output: sum.output + u.output_tokens,
+  cacheWrite: sum.cacheWrite + (u.cache_creation_input_tokens ?? 0),
+  cacheRead: sum.cacheRead + (u.cache_read_input_tokens ?? 0),
+  webSearches: sum.webSearches + (u.server_tool_use?.web_search_requests ?? 0),
+  webFetches: sum.webFetches + (u.server_tool_use?.web_fetch_requests ?? 0),
+})

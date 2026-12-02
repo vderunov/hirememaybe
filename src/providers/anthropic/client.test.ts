@@ -1,7 +1,9 @@
+import assert from 'node:assert/strict'
 import { describe, expect, test } from 'vitest'
-import { uk } from '../locales/uk.ts'
-import { apiError, json, mockApi } from '../test/api.ts'
-import { checkKey, describeError, fallbackParams } from './client.ts'
+import { emptyUsage } from '../../lib/cost.ts'
+import { uk } from '../../locales/uk.ts'
+import { apiError, json, mockApi } from '../../test/api.ts'
+import { addUsage, checkKey, describeError, fallbackParams } from './client.ts'
 
 describe('checkKey', () => {
   test('ok when the model info loads; sends the key and the browser-access header', async () => {
@@ -50,4 +52,28 @@ test('fallbackParams: server-side fallback for Sonnet/Opus, none for Haiku', () 
   expect(fallbackParams('claude-sonnet-5-5')).toEqual({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
   expect(fallbackParams('claude-opus-5-5')).toMatchObject({ fallbacks: 'default' })
   expect(fallbackParams('claude-haiku-5-5')).toEqual({})
+})
+
+test('sums usage across turns', () => {
+  let u = emptyUsage()
+  u = addUsage(u, {
+    input_tokens: 100,
+    output_tokens: 10,
+    cache_read_input_tokens: 1000,
+    server_tool_use: { web_search_requests: 2, web_fetch_requests: 3 },
+  })
+  u = addUsage(u, { input_tokens: 50, output_tokens: 5, cache_creation_input_tokens: 200, cache_read_input_tokens: null })
+  assert.deepEqual(u, { input: 150, output: 15, cacheWrite: 200, cacheRead: 1000, webSearches: 2, webFetches: 3 })
+})
+
+test('addUsage tolerates missing optional fields', () => {
+  assert.deepEqual(addUsage(emptyUsage(), { input_tokens: 1, output_tokens: 2, server_tool_use: null }), {
+    input: 1,
+    output: 2,
+    cacheWrite: 0,
+    cacheRead: 0,
+    webSearches: 0,
+    webFetches: 0,
+  })
+  assert.equal(addUsage(emptyUsage(), { input_tokens: 0, output_tokens: 0, server_tool_use: {} }).webFetches, 0)
 })

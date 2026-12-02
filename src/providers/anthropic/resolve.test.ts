@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { uk } from '../locales/uk.ts'
-import { apiError, json, message, mockApi, serverToolUse, text, toolUse } from '../test/api.ts'
+import { uk } from '../../locales/uk.ts'
+import { apiError, json, message, mockApi, serverToolUse, text, toolUse } from '../../test/api.ts'
 import { resolveCompanies } from './resolve.ts'
 
 const report = (results: unknown) => json(message([toolUse('report_careers_pages', { results })], 'tool_use'))

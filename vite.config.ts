@@ -3,8 +3,9 @@
 import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { PROVIDER_IDS, PROVIDERS } from './src/providers/registry.ts'
 
-// The only external origin the app may talk to is the Claude API.
+// The only external origins the app may talk to are the AI providers' APIs.
 // Injected at build time only: Vite dev server needs inline scripts for HMR.
 const csp = [
   "default-src 'self'",
@@ -13,7 +14,7 @@ const csp = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  'connect-src https://api.anthropic.com',
+  `connect-src ${PROVIDER_IDS.map(id => `https://${PROVIDERS[id].host}`).join(' ')}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

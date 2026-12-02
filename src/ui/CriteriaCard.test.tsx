@@ -8,7 +8,7 @@ import { apiError, json, message, mockApi, text } from '../test/api.ts'
 import { CriteriaCard } from './CriteriaCard.tsx'
 
 afterEach(() => {
-  vi.doUnmock('../agent/profile.ts')
+  vi.doUnmock('../providers/anthropic/index.ts')
 })
 
 const base = (patch: Partial<Criteria> = {}): Criteria => ({
@@ -181,7 +181,7 @@ test('a non-PDF file is rejected before any request', async () => {
 })
 
 test('module load failure is shown', async () => {
-  vi.doMock('../agent/profile.ts', () => {
+  vi.doMock('../providers/anthropic/index.ts', () => {
     throw new Error('chunk failed')
   })
   setup()

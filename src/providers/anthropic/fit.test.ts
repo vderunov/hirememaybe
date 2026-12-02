@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
-import type { Profile } from '../criteria.ts'
-import { profileStamp } from '../fit.ts'
-import { uk } from '../locales/uk.ts'
-import { apiError, json, message, mockApi, serverToolUse, text, toolUse } from '../test/api.ts'
+import type { Profile } from '../../criteria.ts'
+import { profileStamp } from '../../fit.ts'
+import { uk } from '../../locales/uk.ts'
+import { apiError, json, message, mockApi, serverToolUse, text, toolUse } from '../../test/api.ts'
 import { checkFit } from './fit.ts'
 
 const profile: Profile = {

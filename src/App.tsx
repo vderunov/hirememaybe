@@ -5,6 +5,7 @@ import { type Criteria, loadCriteria, saveCriteria } from './criteria.ts'
 import { confirmFact } from './fit.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
+import { providerFor } from './providers/load.ts'
 import { loadSettings, type ModelId, modelInfo, saveKey, saveModel } from './settings.ts'
 import { loadSources, markSearched, type Sources, saveSources, searchTargets } from './sources.ts'
 import { addFound, loadTracker, type Status, saveTracker, setFit, type Tracker, update } from './tracker.ts'
@@ -95,7 +96,7 @@ export function App() {
     const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior }))
     try {
-      const { runSearch } = await import('./agent/search.ts')
+      const { runSearch } = await providerFor(model)
       const result = await runSearch({
         apiKey,
         model,
@@ -197,7 +198,7 @@ export function App() {
     let next: KeyStatus
     try {
       // SDK is heavy; load it only when the user actually talks to the API.
-      const { checkKey } = await import('./agent/client.ts')
+      const { checkKey } = await providerFor(model)
       const result = await checkKey(apiKey, model)
       next = result.ok ? { kind: 'ok' } : { kind: 'error', message: result.message }
     } catch {
@@ -218,7 +219,7 @@ export function App() {
       cost: modelInfo(model).perFit,
       run: async (job, profile, signal) => {
         try {
-          const { checkFit } = await import('./agent/fit.ts')
+          const { checkFit } = await providerFor(model)
           const result = await checkFit({ apiKey, model, job, profile, signal })
           if (result.ok) {
             updateTracker(current => setFit(current, job.url, result.fit))

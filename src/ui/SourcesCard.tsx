@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { TOP50 } from '../data/top50.ts'
 import { lang, t } from '../i18n.ts'
 import { classifySource } from '../lib/validate.ts'
+import { providerFor } from '../providers/load.ts'
 import {
   BOARDS,
   COMPANY_TYPES,
@@ -75,7 +76,7 @@ export const SourcesCard = memo(function SourcesCard({
     setBusy(true)
     setError('')
     try {
-      const { resolveCompanies } = await import('../agent/resolve.ts')
+      const { resolveCompanies } = await providerFor(model)
       const result = await resolveCompanies(apiKey, model, batch)
       if (result.ok) {
         const hadFocus = document.activeElement === resolveButton.current

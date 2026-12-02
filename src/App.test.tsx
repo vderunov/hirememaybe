@@ -12,8 +12,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  vi.doUnmock('./agent/client.ts')
-  vi.doUnmock('./agent/search.ts')
+  vi.doUnmock('./providers/anthropic/index.ts')
   vi.doUnmock('./i18n.ts')
   vi.unstubAllGlobals()
 })
@@ -217,7 +216,7 @@ test('stop aborts a running search', async () => {
 })
 
 test('search module load failure', async () => {
-  vi.doMock('./agent/search.ts', () => {
+  vi.doMock('./providers/anthropic/index.ts', () => {
     throw new Error('chunk failed')
   })
   const user = await renderApp()
@@ -228,7 +227,7 @@ test('search module load failure', async () => {
 })
 
 test('key check module load failure', async () => {
-  vi.doMock('./agent/client.ts', () => {
+  vi.doMock('./providers/anthropic/index.ts', () => {
     throw new Error('chunk failed')
   })
   const user = await renderApp()
@@ -533,14 +532,14 @@ test('without a key, the comparison leads to the key field on the search page', 
 
 test('comparison module load failure', async () => {
   seedFit()
-  vi.doMock('./agent/fit.ts', () => {
+  vi.doMock('./providers/anthropic/index.ts', () => {
     throw new Error('chunk failed')
   })
   const user = await renderApp()
   await user.click(screen.getAllByRole('button', { name: new RegExp(uk.fit.toggle) })[0])
   await user.click(screen.getByRole('button', { name: new RegExp(uk.fit.run) }))
   expect((await screen.findByRole('alert')).textContent).toBe(uk.moduleFailed)
-  vi.doUnmock('./agent/fit.ts')
+  vi.doUnmock('./providers/anthropic/index.ts')
 })
 
 test('a failed comparison saves nothing', async () => {

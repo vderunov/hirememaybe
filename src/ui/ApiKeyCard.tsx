@@ -102,7 +102,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
           <select value={model} onChange={e => onModel(e.target.value as ModelId)}>
             {MODELS.map(m => (
               <option key={m.id} value={m.id}>
-                {m.label} — {m.note}
+                {m.label} — {t.models[m.note]}
               </option>
             ))}
           </select>

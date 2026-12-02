@@ -19,7 +19,15 @@
     "rules": {
       "preset": "recommended",
       "style": {
-        "noDescendingSpecificity": "off"
+        "noDescendingSpecificity": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@anthropic-ai/sdk": "Only src/providers/anthropic talks to the Claude API: go through providerFor() in src/providers/load.ts."
+            }
+          }
+        }
       }
     }
   },
@@ -53,6 +61,16 @@
           },
           "correctness": {
             "noComponentHookFactories": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/providers/anthropic/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
           }
         }
       }

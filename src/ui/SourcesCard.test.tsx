@@ -8,7 +8,7 @@ import { apiError, json, message, mockApi, toolUse } from '../test/api.ts'
 import { SourcesCard } from './SourcesCard.tsx'
 
 afterEach(() => {
-  vi.doUnmock('../agent/resolve.ts')
+  vi.doUnmock('../providers/anthropic/index.ts')
 })
 
 const empty = (): Sources => ({
@@ -196,7 +196,7 @@ test('resolve error is shown', async () => {
 })
 
 test('module load failure is shown', async () => {
-  vi.doMock('../agent/resolve.ts', () => {
+  vi.doMock('../providers/anthropic/index.ts', () => {
     throw new Error('chunk failed')
   })
   setup({ ...empty(), custom: ['SoftServe'] })

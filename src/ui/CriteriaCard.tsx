@@ -2,6 +2,7 @@ import { memo, useId, useState } from 'react'
 import type { ProfileInput } from '../agent/profile.ts'
 import { type Criteria, LIMITS, MODES, type Mode } from '../criteria.ts'
 import { t } from '../i18n.ts'
+import { providerFor } from '../providers/load.ts'
 import { ChipInput } from './ChipInput.tsx'
 import css from './Criteria.module.css'
 import { LinkedInBlock } from './LinkedInBlock.tsx'
@@ -51,7 +52,7 @@ export const CriteriaCard = memo(function CriteriaCard({
     setError('')
     setDone(null)
     try {
-      const { extractProfile } = await import('../agent/profile.ts')
+      const { extractProfile } = await providerFor(model)
       const result = await extractProfile(apiKey, model, input, criteria.profile)
       if (result.ok) {
         const before = new Set((criteria.profile?.skills ?? []).map(s => s.toLowerCase()))

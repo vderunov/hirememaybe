@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import type { Profile } from '../criteria.ts'
-import { uk } from '../locales/uk.ts'
-import { apiError, json, message, mockApi, text } from '../test/api.ts'
+import type { Profile } from '../../criteria.ts'
+import { uk } from '../../locales/uk.ts'
+import { apiError, json, message, mockApi, text } from '../../test/api.ts'
 import { extractProfile } from './profile.ts'
 
 const extracted = {
