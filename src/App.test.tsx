@@ -414,6 +414,9 @@ test('stop aborts a running search', async () => {
   await user.click(screen.getByRole('button', { name: uk.results.stop }))
   expect(await screen.findByText(uk.agent.stopped)).toBeTruthy()
   expect(screen.queryByText(uk.results.phases.thinking)).toBeNull()
+  // Stopped before the first answer: no "nothing found" advice, and the key is still not proven to work.
+  expect(screen.queryByText(uk.results.empty)).toBeNull()
+  expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
 
   // The panel's stop button aborts too.
   await user.click(runButton())

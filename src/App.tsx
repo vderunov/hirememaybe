@@ -154,6 +154,8 @@ export function App() {
     })
     const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior }))
+    // A finished turn is the only proof a stopped search gives that the key works.
+    let answered = false
     try {
       const { runSearch } = await providerFor(model)
       const result = await runSearch({
@@ -180,13 +182,16 @@ export function App() {
           } else if (event.type === 'known') {
             setRun(r => r && { ...r, skipped: event.count })
           } else {
+            answered = true
             setRun(r => r && { ...r, usage: event.usage })
           }
         },
       })
+      const stopped = result.ok && 'stopped' in result
       // A search that got answers proves the key works, even if it was never checked in this tab.
-      if (result.ok) setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
-      if (result.ok && !('stopped' in result)) {
+      // One stopped before its first answer proves nothing.
+      if (result.ok && (!stopped || answered)) setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
+      if (result.ok && !stopped) {
         updateSources(s => markSearched(s, covered))
         rememberSearch(criteria)
       }
@@ -194,7 +199,7 @@ export function App() {
         r =>
           r &&
           (result.ok
-            ? { ...r, status: 'done', summary: result.summary, sources: result.sources }
+            ? { ...r, status: 'done', stopped, summary: result.summary, sources: result.sources }
             : { ...r, status: 'error', message: result.message }),
       )
     } catch {
