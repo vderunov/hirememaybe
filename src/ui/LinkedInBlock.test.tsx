@@ -93,6 +93,19 @@ test('pasted text survives the block being unmounted, as when LinkedIn mode is t
   expect((screen.getByLabelText(uk.linkedin.pasteLabel) as HTMLTextAreaElement).value).toBe('my profile')
 })
 
+test('blocked storage: the paste tab still works, the text just is not kept', async () => {
+  for (const method of ['getItem', 'setItem'] as const)
+    vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    })
+  setup()
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: uk.linkedin.tabPaste }))
+  const box = screen.getByRole('textbox')
+  await user.type(box, 'abc')
+  expect((box as HTMLTextAreaElement).value).toBe('abc')
+})
+
 test('after a LinkedIn PDF was read, the drop zone asks for a new version', () => {
   setup({ again: true })
   expect(screen.getByText(uk.linkedin.pdfDropAgain)).toBeTruthy()

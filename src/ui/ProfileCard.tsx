@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { memo, useEffect, useId, useRef, useState } from 'react'
 import { LIMITS, type Profile, SENIORITY } from '../criteria.ts'
 import { t } from '../i18n.ts'
 import { ChipInput } from './ChipInput.tsx'
@@ -6,7 +6,7 @@ import css from './Criteria.module.css'
 
 // fresh: the profile was just created or updated from a document; the card flashes once to show where it is.
 // locked: a document is being read into the profile, so it cannot be edited or removed under it.
-export function ProfileCard({
+export const ProfileCard = memo(function ProfileCard({
   profile,
   fresh = false,
   locked = false,
@@ -215,4 +215,4 @@ export function ProfileCard({
       </div>
     </form>
   )
-}
+})

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { memo, useId } from 'react'
 import { t } from '../i18n.ts'
 import { approx, formatUsd } from '../lib/cost.ts'
 import { shortDate } from '../lib/dates.ts'
@@ -6,7 +6,7 @@ import { resetSpend, useSpend } from '../spend.ts'
 import css from './SpendPill.module.css'
 
 // The header counter of what the user's keys spent here; hidden until the first paid call.
-export function SpendPill({ className = '' }) {
+export const SpendPill = memo(function SpendPill({ className = '' }: { className?: string }) {
   const spend = useSpend()
   const id = useId()
   if (!spend.since) return null
@@ -28,4 +28,4 @@ export function SpendPill({ className = '' }) {
       </div>
     </>
   )
-}
+})

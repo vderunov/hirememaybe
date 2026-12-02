@@ -51,7 +51,13 @@ export function TrackerView({
   backup: Backup
   onBackup: (next: Backup) => void
 }) {
-  const [filter, setFilter] = useState<Status | 'all'>('all')
+  const [filter, setFilterState] = useState<Status | 'all'>('all')
+  // updateJob reads the filter here, so a new filter does not hand every row a new callback.
+  const filterRef = useRef(filter)
+  const setFilter = (next: Status | 'all') => {
+    filterRef.current = next
+    setFilterState(next)
+  }
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const id = useId()
@@ -70,10 +76,11 @@ export function TrackerView({
   // Stable, so a status change re-renders only its own (memoized) row, not the whole list.
   const updateJob = useCallback(
     (url: string, patch: Patch, from: Element) => {
+      const filter = filterRef.current
       if (patch.status && filter !== 'all' && patch.status !== filter) leave(from)
       onChange(current => update(current, url, patch))
     },
-    [filter, onChange],
+    [onChange],
   )
   const removeJob = useCallback(
     (url: string, from: Element) => {

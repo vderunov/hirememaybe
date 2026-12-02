@@ -40,7 +40,8 @@ function setup(initial: Criteria = base(), apiKey = 'sk-ant-x') {
     return (
       <CriteriaCard
         criteria={criteria}
-        apiKey={apiKey}
+        hasKey={apiKey !== ''}
+        getKey={() => apiKey}
         model="claude-sonnet-5-5"
         onKeyWorks={onKeyWorks}
         onChange={patch => {

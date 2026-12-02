@@ -30,13 +30,22 @@ const GITHUB_MARK =
 
 export function App() {
   // A reload keeps the open view; per tab, so a new tab starts at search.
-  const [view, setViewState] = useState<'search' | 'tracker'>(() =>
-    sessionStorage.getItem(VIEW_KEY) === 'tracker' ? 'tracker' : 'search',
-  )
+  // Blocked cookies make storage throw: then every load starts at search.
+  const [view, setViewState] = useState<'search' | 'tracker'>(() => {
+    try {
+      return sessionStorage.getItem(VIEW_KEY) === 'tracker' ? 'tracker' : 'search'
+    } catch {
+      return 'search'
+    }
+  })
   // Each view opens at its top, not at the scroll position the other one left behind.
   const setView = useCallback((next: 'search' | 'tracker') => {
     setViewState(next)
-    sessionStorage.setItem(VIEW_KEY, next)
+    try {
+      sessionStorage.setItem(VIEW_KEY, next)
+    } catch {
+      // Blocked storage: a reload opens search.
+    }
     document.documentElement.scrollTop = 0
   }, [])
   const [apiKey, setApiKey] = useState(initial.apiKey)
@@ -45,6 +54,14 @@ export function App() {
   const [status, setStatus] = useState<KeyStatus>({ kind: initial.apiKey ? 'unchecked' : 'empty' })
   // The key the API calls get: empty while the field holds another provider's key.
   const usableKey = keyFor(apiKey, providerOf(model))
+  // Read when a request starts, not passed down: a new key or model on every keystroke would re-render
+  // every card that can start a request.
+  const live = useRef({ apiKey: usableKey, model })
+  useEffect(() => {
+    live.current = { apiKey: usableKey, model }
+  }, [usableKey, model])
+  const getKey = useCallback(() => live.current.apiKey, [])
+  const hasKey = usableKey !== ''
   const current = useRef<object | null>(null)
   const [criteria, setCriteria] = useState(loadCriteria)
   const criteriaRef = useRef(criteria)
@@ -236,20 +253,22 @@ export function App() {
   const keyWorks = useCallback(() => setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s)), [])
 
   // The profile is compared even when resume/LinkedIn is switched off for the search: it is still the user's.
+  const fitCost = modelInfo(model).perFit
   const fitCheck = useMemo<FitCheck>(
     () => ({
       profile: criteria.profile,
-      ready: usableKey !== '',
-      cost: modelInfo(model).perFit,
+      ready: hasKey,
+      cost: fitCost,
       run: async (job, profile, signal) => {
+        const { apiKey, model } = live.current
         // The comparison sends the profile; a page on a site nobody chose must not get a provider that
         // opens any URL to carry it out.
         const provider = PROVIDERS[providerOf(model)]
-        if (provider.opensAnyUrl && trackerRef.current[job.url]?.fromFile && !onSources(sources, job.url))
+        if (provider.opensAnyUrl && trackerRef.current[job.url]?.fromFile && !onSources(sourcesRef.current, job.url))
           return { ok: false, message: t.fit.untrusted(job.host, provider.label) }
         try {
           const { checkFit } = await providerFor(model)
-          const result = await checkFit({ apiKey: usableKey, model, job, profile, signal })
+          const result = await checkFit({ apiKey, model, job, profile, signal })
           if (result.ok) {
             updateTracker(current => setFit(current, job.url, result.fit))
             keyWorks()
@@ -269,7 +288,7 @@ export function App() {
         updateTracker(current => setFit(current, job.url, next.fit))
       },
     }),
-    [usableKey, model, sources, criteria.profile, updateTracker, setView, updateCriteria, keyWorks],
+    [hasKey, fitCost, criteria.profile, updateTracker, setView, updateCriteria, keyWorks],
   )
 
   const fresh = Object.values(tracker).filter(j => j.status === 'new').length
@@ -374,11 +393,12 @@ export function App() {
                   onCheck={check}
                   onForget={forgetKey}
                 />
-                <SourcesCard sources={sources} onChange={updateSources} apiKey={usableKey} model={model} />
+                <SourcesCard sources={sources} onChange={updateSources} hasKey={hasKey} getKey={getKey} model={model} />
                 <CriteriaCard
                   criteria={criteria}
                   onChange={updateCriteria}
-                  apiKey={usableKey}
+                  hasKey={hasKey}
+                  getKey={getKey}
                   model={model}
                   onKeyWorks={keyWorks}
                 />

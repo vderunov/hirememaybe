@@ -1,6 +1,6 @@
-import { memo, useId, useState } from 'react'
+import { memo, useCallback, useId, useState } from 'react'
 import type { ProfileInput } from '../agent/profile.ts'
-import { type Criteria, LIMITS, MODES, type Mode } from '../criteria.ts'
+import { type Criteria, LIMITS, MODES, type Mode, type Profile } from '../criteria.ts'
 import { t } from '../i18n.ts'
 import { providerFor } from '../providers/load.ts'
 import { ChipInput } from './ChipInput.tsx'
@@ -29,13 +29,16 @@ const PRESETS = [
 export const CriteriaCard = memo(function CriteriaCard({
   criteria,
   onChange,
-  apiKey,
+  hasKey,
+  getKey,
   model,
   onKeyWorks,
 }: {
   criteria: Criteria
   onChange: (patch: Partial<Criteria>) => void
-  apiKey: string
+  hasKey: boolean
+  // Read when the request starts: the key itself as a prop would re-render the card on every keystroke.
+  getKey: () => string
   model: string
   // A document read proves the key works.
   onKeyWorks: () => void
@@ -48,6 +51,12 @@ export const CriteriaCard = memo(function CriteriaCard({
   const [done, setDone] = useState<{ source: ProfileInput['source']; created: boolean; added: number; at: number } | null>(null)
   const id = useId()
   const on = (mode: Mode) => criteria.modes.includes(mode)
+  // Stable, so typing elsewhere in the card does not re-render the profile.
+  const changeProfile = useCallback((profile: Profile) => onChange({ profile }), [onChange])
+  const removeProfile = useCallback(() => {
+    onChange({ profile: null })
+    document.getElementById(`${id}-title`)?.focus()
+  }, [onChange, id])
 
   const read = async (input: ProfileInput) => {
     setBusy(input.source)
@@ -55,7 +64,7 @@ export const CriteriaCard = memo(function CriteriaCard({
     setDone(null)
     try {
       const { extractProfile } = await providerFor(model)
-      const result = await extractProfile(apiKey, model, input, criteria.profile)
+      const result = await extractProfile(getKey(), model, input, criteria.profile)
       if (result.ok) {
         const before = new Set((criteria.profile?.skills ?? []).map(s => s.toLowerCase()))
         const added = result.profile.skills.filter(s => !before.has(s.toLowerCase())).length
@@ -71,8 +80,8 @@ export const CriteriaCard = memo(function CriteriaCard({
   }
 
   const docProps = {
-    disabled: !apiKey || busy !== null || editing,
-    needKey: !apiKey,
+    disabled: !hasKey || busy !== null || editing,
+    needKey: !hasKey,
     onError: (message: string) => {
       setError(message)
       setDone(null)
@@ -115,11 +124,8 @@ export const CriteriaCard = memo(function CriteriaCard({
           locked={busy !== null}
           onEditing={setEditing}
           profile={criteria.profile}
-          onChange={profile => onChange({ profile })}
-          onRemove={() => {
-            onChange({ profile: null })
-            document.getElementById(`${id}-title`)?.focus()
-          }}
+          onChange={changeProfile}
+          onRemove={removeProfile}
         />
       )}
 

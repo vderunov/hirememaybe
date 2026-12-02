@@ -30,13 +30,16 @@ const describe = (value: string) => {
 export const SourcesCard = memo(function SourcesCard({
   sources,
   onChange,
-  apiKey,
+  hasKey,
+  getKey,
   model,
 }: {
   sources: Sources
   // Takes an update, not a value: a resolve that finishes later must not undo edits made meanwhile.
   onChange: (update: (current: Sources) => Sources) => void
-  apiKey: string
+  hasKey: boolean
+  // Read when the request starts: the key itself as a prop would re-render the card on every keystroke.
+  getKey: () => string
   model: string
 }) {
   const [busy, setBusy] = useState(false)
@@ -77,7 +80,7 @@ export const SourcesCard = memo(function SourcesCard({
     setError('')
     try {
       const { resolveCompanies } = await providerFor(model)
-      const result = await resolveCompanies(apiKey, model, batch)
+      const result = await resolveCompanies(getKey(), model, batch)
       if (result.ok) {
         const hadFocus = document.activeElement === resolveButton.current
         // Outside an event handler React commits later; render now so focusRow finds the new rows.
@@ -238,13 +241,13 @@ export const SourcesCard = memo(function SourcesCard({
             ref={resolveButton}
             type="button"
             className={css.primary}
-            disabled={!apiKey}
+            disabled={!hasKey}
             aria-disabled={busy || undefined}
             onClick={resolve}
           >
             {busy ? t.sources.resolving : t.sources.resolveButton}
           </button>
-          <span className={css.cost}>{apiKey ? '≈ $0.05' : t.sources.needKey}</span>
+          <span className={css.cost}>{hasKey ? '≈ $0.05' : t.sources.needKey}</span>
         </div>
       )}
 

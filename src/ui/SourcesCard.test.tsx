@@ -26,7 +26,8 @@ function setup(initial: Sources = empty(), apiKey = 'sk-ant-x') {
     return (
       <SourcesCard
         sources={sources}
-        apiKey={apiKey}
+        hasKey={apiKey !== ''}
+        getKey={() => apiKey}
         model="claude-sonnet-5-5"
         onChange={update =>
           setSources(current => {

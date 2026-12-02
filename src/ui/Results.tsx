@@ -24,7 +24,7 @@ export type RunState = {
   message?: string
 }
 
-export function Results({
+export const Results = memo(function Results({
   run,
   tracker,
   stopReady = true,
@@ -140,7 +140,7 @@ export function Results({
       {run.status !== 'running' && jobs.length === 0 && run.status !== 'error' && <p className={css.empty}>{t.results.empty}</p>}
     </section>
   )
-}
+})
 
 const JobCard = memo(function JobCard({
   job,

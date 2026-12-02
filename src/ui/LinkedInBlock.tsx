@@ -29,7 +29,13 @@ export function LinkedInBlock({
   onError: (message: string) => void
 }) {
   const [tab, setTab] = useState<'pdf' | 'paste'>('pdf')
-  const [text, setText] = useState(() => sessionStorage.getItem(TEXT_KEY) ?? '')
+  const [text, setText] = useState(() => {
+    try {
+      return sessionStorage.getItem(TEXT_KEY) ?? ''
+    } catch {
+      return ''
+    }
+  })
   const id = useId()
   const short = text.trim().length < MIN_TEXT
 
@@ -85,7 +91,11 @@ export function LinkedInBlock({
             value={text}
             onChange={e => {
               setText(e.target.value)
-              sessionStorage.setItem(TEXT_KEY, e.target.value)
+              try {
+                sessionStorage.setItem(TEXT_KEY, e.target.value)
+              } catch {
+                // Blocked or full storage: the paste lives until the block unmounts.
+              }
             }}
             placeholder={t.linkedin.pastePlaceholder}
             aria-label={t.linkedin.pasteLabel}

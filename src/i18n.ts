@@ -18,6 +18,11 @@ export const t = lang === 'en' ? en : uk
 
 export function setLang(next: typeof lang) {
   if (next === lang) return
-  localStorage.setItem(KEY, next)
+  try {
+    localStorage.setItem(KEY, next)
+  } catch {
+    // Blocked storage: a reload would come back in the same language, so stay put.
+    return
+  }
   location.reload()
 }

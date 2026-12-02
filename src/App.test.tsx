@@ -181,6 +181,16 @@ test('a key of the other provider is never sent: no check, no search', async () 
   expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
 })
 
+test('a card request sends the key as it is now, the key itself not being a card prop', async () => {
+  localStorage.setItem('hmm:v1:sources', JSON.stringify({ boards: { djinni: true, dou: true }, custom: ['SoftServe'] }))
+  const { requests } = mockApi(json(message([toolUse('report_careers_pages', { results: [] })], 'tool_use')))
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-new')
+  await user.click(screen.getByRole('button', { name: uk.sources.resolveButton }))
+  await vi.waitFor(() => expect(requests).toHaveLength(1))
+  expect(requests[0].headers.get('authorization')).toBe('Bearer sk-ant-new')
+})
+
 test('search end to end: cards, tracker, seen jobs, status from a card', async () => {
   const { requests } = mockApi(searchReplies([job(1, 'Senior React', 91), job(2, 'Frontend Dev', 64)]))
   const user = await renderApp()
@@ -557,6 +567,17 @@ test('a reload keeps the open view, and the badge counts only new jobs', async (
   expect(tab(/Мої вакансії/).textContent).toBe(`${uk.app.tabTracker} 1${uk.app.fresh(1)}`)
   await user.click(tab(uk.app.tabSearch))
   expect(sessionStorage.getItem('hmm:v1:view')).toBe('search')
+})
+
+test('blocked storage (SecurityError on every call): the app still renders and switches views', async () => {
+  for (const method of ['getItem', 'setItem', 'removeItem'] as const)
+    vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    })
+  const user = await renderApp()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(uk.app.heroStart + uk.app.heroAccent)
+  await user.click(tab(/Мої вакансії/))
+  expect(tab(/Мої вакансії/).getAttribute('aria-current')).toBe('page')
 })
 
 test('the blocked run button takes the user to the field that unblocks it', async () => {

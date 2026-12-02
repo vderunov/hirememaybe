@@ -49,6 +49,17 @@ describe('language selection', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
+  test('setLang with blocked storage stays put: a reload would come back in the same language', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { reload })
+    const { setLang } = await fresh()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    })
+    expect(() => setLang('en')).not.toThrow()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   test('setLang to the current language does nothing', async () => {
     const reload = vi.fn()
     vi.stubGlobal('location', { reload })
