@@ -3,7 +3,8 @@ import { estimateCost, type Usage } from './lib/cost.ts'
 
 // What the user's keys spent through this site in this browser, since the first call or the last reset.
 // A list-price estimate from each API response's usage report: the providers' billing APIs need an admin key,
-// so the exact amount is only in their consoles. A request cancelled mid-stream reports no usage and is missed.
+// so the exact amount is only in their consoles. A request cancelled mid-stream is counted only in part:
+// the input Anthropic reported at its start, the searches OpenAI finished.
 
 const KEY = 'hmm:v1:spend'
 

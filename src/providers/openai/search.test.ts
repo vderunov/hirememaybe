@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import type { SearchEvent } from '../../agent/search.ts'
 import type { Criteria } from '../../criteria.ts'
 import { uk } from '../../locales/uk.ts'
@@ -322,6 +322,39 @@ describe('runSearch with OpenAI', () => {
       return new DOMException('aborted', 'AbortError')
     })
     expect(await run('gpt-6.2-sol', controller.signal).promise).toMatchObject({ ok: true, stopped: true })
+  })
+
+  test('a turn cut mid-stream reports no usage: only the searches it finished are counted', async () => {
+    mockApi(streamCut([search('react'), openPage('https://djinni.co/jobs/1/')]), done())
+    const r = run()
+    const result = await r.promise
+    expect(result).toMatchObject({ ok: true, summary: 'Готово.' })
+    expect(result.usage).toEqual({ input: 10, output: 5, cacheWrite: 0, cacheRead: 0, webSearches: 1, webFetches: 1 })
+    expect(r.events.filter(e => e.type === 'usage')).toHaveLength(2)
+  })
+
+  test('a search stopped after a finished web search counts that search', async () => {
+    const controller = new AbortController()
+    const cut = await streamCut([search('react')]).text()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_: unknown, init?: RequestInit) => {
+        const body = new ReadableStream({
+          start(stream) {
+            stream.enqueue(new TextEncoder().encode(cut))
+            init!.signal!.addEventListener('abort', () => stream.error(new DOMException('aborted', 'AbortError')))
+          },
+        })
+        return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+      }),
+    )
+    const r = run('gpt-6.2-sol', controller.signal)
+    await vi.waitFor(() => expect(r.logs().length).toBeGreaterThan(0))
+    controller.abort()
+    const result = await r.promise
+    expect(result).toMatchObject({ ok: true, stopped: true })
+    expect(result.usage).toMatchObject({ input: 0, output: 0, webSearches: 1 })
+    expect(getSpend().usd).toBeGreaterThan(0)
   })
 
   test('stops after 20 turns', async () => {

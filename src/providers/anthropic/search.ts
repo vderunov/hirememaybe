@@ -88,6 +88,11 @@ export async function runSearch({
   const run = newRun(targets, known)
   let usage = emptyUsage()
   let retries = 0
+  const bill = (u: Anthropic.Beta.BetaUsage) => {
+    usage = addUsage(usage, u)
+    spend(model, u)
+    onEvent({ type: 'usage', usage })
+  }
 
   try {
     for (let turn = 0; turn < MAX_TURNS; turn++) {
@@ -111,7 +116,10 @@ export async function runSearch({
       onEvent({ type: 'progress', phase: 'thinking', step: turn + 1 })
       // A block's start arrives as soon as the model begins it; its result can come much later
       // (bot-protected pages time out), so this keeps the user informed during long silences.
-      stream.on('streamEvent', event => {
+      // What a turn cut short had reported so far: its input from message_start. Output arrives only at the end.
+      let partial: Anthropic.Beta.BetaUsage | undefined
+      stream.on('streamEvent', (event, snapshot) => {
+        partial = snapshot.usage
         const phase = event.type === 'content_block_start' ? phaseOf(event.content_block) : null
         if (phase) onEvent({ type: 'progress', phase, step: turn + 1 })
       })
@@ -124,18 +132,17 @@ export async function runSearch({
       } catch (error) {
         // With eager input streaming an unparseable tool input or a dropped connection rejects here, and an
         // overloaded or api error event inside the stream arrives as an APIError the SDK does not retry: retry the turn.
-        // Known gap in the estimate: a turn that fails here may have been billed in part, but its usage arrives
-        // only at the end of the stream, so neither the run's cost nor the spend counter includes it.
+        // A turn that fails or is stopped here is billed in part: count the input it reported when it started.
+        // Still missing from the estimate: its output, and the pages its tools read, which arrive only at the end.
+        if (partial) bill(partial)
         if ((error instanceof Anthropic.APIError && !midStream(error)) || retries++ >= 2) throw error
         onEvent({ type: 'log', text: t.agent.retrying, tone: 'warn' })
         turn--
         continue
       }
 
-      usage = addUsage(usage, message.usage)
-      spend(model, message.usage)
+      bill(message.usage)
       collectPages(message.content, run.pages)
-      onEvent({ type: 'usage', usage })
 
       if (message.stop_reason === 'refusal') return { ok: false as const, usage, message: t.agent.refused }
       if (message.stop_reason === 'pause_turn') {

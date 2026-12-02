@@ -84,7 +84,12 @@ export async function runSearch({
         const phase = phaseOf(event.item)
         if (phase) onEvent({ type: 'progress', phase, step: turn + 1 })
       })
-      stream.on('response.output_item.done', event => logItem(event.item, onEvent))
+      // The items a turn cut short had finished: its usage never arrives, but its searches are billed per call.
+      const finished: Item[] = []
+      stream.on('response.output_item.done', event => {
+        finished.push(event.item)
+        logItem(event.item, onEvent)
+      })
 
       let response: OpenAI.Responses.ParsedResponse<unknown>
       try {
@@ -98,8 +103,13 @@ export async function runSearch({
         // A dropped connection mid-stream, strict tool arguments that do not parse (the SDK parses them), or a
         // server error event inside the stream (an APIError without a status): retry the turn. The SDK already
         // retried any error before the stream started, and a cancel must not be retried.
-        // Known gap in the estimate: a turn that fails here may have been billed in part, but it reports no
-        // usage, so neither the run's cost nor the spend counter includes it.
+        // A turn that fails or is stopped here is billed in part, but reports no usage: only the searches it
+        // finished are counted. Its tokens stay out of the run's cost and the spend counter.
+        if (finished.length) {
+          usage = addUsage(usage, null, countTools(finished))
+          spend(model, { output: finished })
+          onEvent({ type: 'usage', usage })
+        }
         if ((error instanceof OpenAI.APIError && !midStream(error)) || retries++ >= 2) throw error
         onEvent({ type: 'log', text: t.agent.retrying, tone: 'warn' })
         turn--

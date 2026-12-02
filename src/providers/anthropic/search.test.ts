@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import type { SearchEvent } from '../../agent/search.ts'
 import type { Criteria } from '../../criteria.ts'
 import { uk } from '../../locales/uk.ts'
@@ -299,6 +299,47 @@ describe('runSearch', () => {
       summary: uk.agent.stopped,
       stopped: true,
     })
+  })
+
+  // message_start alone: the turn's input is known, its output is not.
+  const startOnly = (usage: Record<string, number>) =>
+    `event: message_start\ndata: ${JSON.stringify({
+      type: 'message_start',
+      message: { ...message([], 'end_turn', { output_tokens: 1, ...usage }), stop_reason: null },
+    })}\n\n`
+
+  test('a search stopped mid-turn counts the input that turn reported at its start', async () => {
+    const controller = new AbortController()
+    const fetchMock = vi.fn(async (_: unknown, init?: RequestInit) => {
+      const body = new ReadableStream({
+        start(stream) {
+          stream.enqueue(new TextEncoder().encode(startOnly({ input_tokens: 1000, cache_read_input_tokens: 2000 })))
+          init!.signal!.addEventListener('abort', () => stream.error(new DOMException('aborted', 'AbortError')))
+        },
+      })
+      return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const r = run('claude-sonnet-5-5', controller.signal)
+    await vi.waitFor(() => expect(r.events.some(e => e.type === 'progress')).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    controller.abort()
+    const result = await r.promise
+    expect(result).toMatchObject({ ok: true, stopped: true })
+    expect(result.usage).toEqual({ input: 1000, output: 1, cacheWrite: 0, cacheRead: 2000, webSearches: 0, webFetches: 0 })
+    expect(r.events.filter(e => e.type === 'usage')).toHaveLength(1)
+    expect(getSpend().usd).toBeGreaterThan(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  test('a turn cut mid-stream is counted in part, then the retried turn in full', async () => {
+    const cut = new Response(startOnly({ input_tokens: 1000 }), { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    mockApi(cut, done())
+    const r = run()
+    const result = await r.promise
+    expect(result).toMatchObject({ ok: true, summary: 'Готово.' })
+    expect(result.usage).toMatchObject({ input: 1010, output: 6 })
+    expect(r.logs()).toEqual([uk.agent.retrying])
   })
 
   test('stops after 20 turns', async () => {
