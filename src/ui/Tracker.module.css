@@ -141,9 +141,11 @@
 }
 
 .row {
-  /* Off-screen rows skip layout and paint: hundreds of tracked jobs open without a long frame. */
+  /* Off-screen rows skip layout and paint: hundreds of tracked jobs open without a long frame.
+     The size is a guess at the content box (row height minus 29px of padding and border), set per
+     width below from measured rows, so the page barely changes height while scrolling. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 92px;
+  contain-intrinsic-size: auto 72px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 130px auto;
   gap: 0 16px;
@@ -174,11 +176,21 @@
     color: var(--muted);
   }
 
-  /* Stacked rows are about twice as tall: a 92px guess made the page grow by half while scrolling. */
+  /* Titles start to wrap beside the date and status columns. */
+  @media (max-width: 860px) {
+    contain-intrinsic-size: auto 100px;
+  }
+
+  /* Stacked: title, dates, actions and the fit toggle each take a line. */
   @media (max-width: 760px) {
     grid-template-columns: 1fr;
     gap: 8px;
-    contain-intrinsic-size: auto 200px;
+    contain-intrinsic-size: auto 165px;
+  }
+
+  /* At 320px company and match wrap onto a second line. */
+  @media (max-width: 340px) {
+    contain-intrinsic-size: auto 225px;
   }
 }
 
@@ -225,12 +237,14 @@
   gap: 2px;
   font: 12px var(--mono);
   color: var(--faint);
-  text-align: right;
+  /* Hugs the right edge of its column, lines start together: the icons stand one under another. */
+  justify-content: end;
+  justify-items: start;
   white-space: nowrap;
 
   @media (max-width: 760px) {
-    text-align: left;
     display: flex;
+    justify-content: start;
     gap: 12px;
   }
 }
@@ -358,6 +372,18 @@
       flex: 1 1 140px;
       width: auto;
     }
+
+    /* At 320px all three do not fit one line (the select is as wide as its longest status), and the
+       delete button wrapped alone. Two even lines instead: the status, then the note and delete buttons. */
+    @media (max-width: 340px) {
+      & select {
+        flex-basis: 100%;
+      }
+
+      & .noteBtn {
+        flex: 1;
+      }
+    }
   }
 
   .empty {
@@ -377,4 +403,10 @@
 .fit {
   grid-column: 1 / -1;
   margin-top: 2px;
+
+  /* The toggle is 44px tall for a finger, its text in the middle: the extra height reaches into
+     the row's padding instead of leaving a gap under the text. */
+  @media (pointer: coarse) {
+    margin: -8px 0 -10px;
+  }
 }
