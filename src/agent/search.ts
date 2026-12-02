@@ -70,7 +70,10 @@ const saveJobs = {
             location: { ...nullableString, description: 'City or country, as written in the vacancy' },
             remote: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
             seniority: { ...nullableString, description: 'junior, middle, senior, lead, ...' },
-            salary: { ...nullableString, description: 'As written, e.g. "$3000–4500"' },
+            salary: {
+              ...nullableString,
+              description: 'Amount as written, e.g. "$3000–4500". null if the page shows no numbers: no placeholders',
+            },
             postedAt: {
               ...nullableString,
               description:

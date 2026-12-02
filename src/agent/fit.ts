@@ -35,10 +35,10 @@ const reportFit = {
   input_schema: {
     type: 'object' as const,
     additionalProperties: false,
-    required: ['found', 'summary', 'items'],
+    // Items before the summary: the model writes the list first, then sums up what it wrote.
+    required: ['found', 'items', 'summary'],
     properties: {
       found: { type: 'boolean', description: 'false if the page could not be read or does not show this vacancy' },
-      summary: { type: 'string', description: `1-2 sentences in ${t.languageName}, starting with the strongest match` },
       items: {
         type: 'array',
         items: {
@@ -53,6 +53,10 @@ const reportFit = {
           },
         },
       },
+      summary: {
+        type: 'string',
+        description: `1-2 sentences in ${t.languageName} that sum up the items above, each with the status it has there`,
+      },
     },
   },
 }
@@ -65,9 +69,11 @@ How to work:
 - List its requirements: technologies, experience, domain, spoken languages, responsibilities. Skip benefits, the company description and generic soft skills such as "team player". At most 20, the most important first. Set nice=true for those the vacancy calls nice to have, a plus or optional.
 - status "have": the profile states it outright. note: the fact from the profile that shows it (years, role, project, a listed skill). Do not infer "have" from years of experience or from what such work usually involves: if the profile does not name it, it is not "have".
 - status "related": the profile shows something close or transferable (a similar tool, a neighbouring domain, fewer years), or only part of a requirement that lists several things. note: what in the profile is close, and in a few words how to mention it when applying. If anything in the profile is close, choose "related" over "new".
-- status "new": nothing in the profile is close. note: empty, or one short neutral hint, for example that the candidate may have it even though the profile does not mention it.
-- summary: 1-2 sentences that agree with the list: start with the strongest "have" items, then name what is "related". Call something new only if its status is "new"; if nothing is, do not mention anything new.
+- status "new": nothing in the profile is close. note: empty, or one short neutral hint, for example "you may have experience with it that the profile does not mention".
+- Spoken languages: a level at or above the one asked for is "have" (CEFR: B1 Intermediate, B2 Upper-Intermediate, C1 Advanced).
+- summary: written after the list and true to it. Start with the strongest "have" items, then name what is "related". Mention each item only with the status it has in the list: never call a "have" item close or related, and never present a "new" item as related or close.
 - Use only facts from the profile: its skills, languages, summary and highlights. Highlights the user added themselves are as true as the rest. Never invent experience.
+- Never describe what the candidate did with a past-tense verb about them ("you worked", "ти працював"): in many languages it shows a gender. Say what they have: "you have experience with…", "у тебе є досвід з…".
 - Tone: calm and encouraging. Never call anything a gap, lack, weakness, mismatch or missing, and never say the candidate does not fit or is not qualified.
 - Write the requirements, notes and summary in ${t.languageName}. ${t.address}
 - If the page cannot be fetched or does not show this vacancy, call report_fit with found=false and an empty list.

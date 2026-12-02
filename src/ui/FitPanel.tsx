@@ -5,6 +5,7 @@ import { FIT_STATUSES, type Fit, profileStamp } from '../fit.ts'
 import { lang, t } from '../i18n.ts'
 import { formatUsd } from '../lib/cost.ts'
 import { shortDate } from '../lib/dates.ts'
+import { keepRange } from '../lib/text.ts'
 import css from './Fit.module.css'
 import { Icon } from './Icon.tsx'
 
@@ -32,16 +33,19 @@ const clock = (ms: number) => {
 // "My experience & this job": opens under a job card or a tracker row, so the user sees what they
 // already bring before opening the vacancy. Strengths come first; what is new is listed calmly and never counted.
 // compact: a quiet text toggle for the tracker, where every row has one.
+// narrow: a search result card, a column a third of the page wide; long groups start folded there.
 export function FitPanel({
   job,
   fit,
   check,
   compact = false,
+  narrow = false,
 }: {
   job: Job
   fit: Fit | undefined
   check: FitCheck
   compact?: boolean
+  narrow?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -94,7 +98,7 @@ export function FitPanel({
     ) : (
       <button type="button" className={quiet ? css.rerun : css.run} onClick={() => start(check.profile as Profile)}>
         {label}
-        <span className={css.cost}>{t.fit.cost(check.cost)}</span>
+        <span className={css.cost}>{t.fit.cost(keepRange(check.cost))}</span>
       </button>
     )
 
@@ -156,7 +160,7 @@ export function FitPanel({
                   {runButton(t.fit.refresh, true)}
                 </div>
               )}
-              <Result fit={fit} id={id} actions={actions} />
+              <Result fit={fit} id={id} actions={actions} narrow={narrow} />
             </>
           ) : (
             <>
@@ -184,7 +188,7 @@ export function FitPanel({
                       {t.fit.again}
                       <span className="sr-only">: {job.title}</span>
                     </button>{' '}
-                    ({t.fit.cost(check.cost)})
+                    ({t.fit.cost(keepRange(check.cost))})
                   </>
                 )}
               </span>
@@ -211,7 +215,11 @@ function Elapsed() {
   return <span className={css.clock}>{clock(now - startedAt)}</span>
 }
 
-function Result({ fit, id, actions }: { fit: Fit; id: string; actions: Actions }) {
+// In a narrow card a group of more than this many items shows the first few and a toggle for the rest.
+const FOLDED = 4
+
+function Result({ fit, id, actions, narrow }: { fit: Fit; id: string; actions: Actions; narrow: boolean }) {
+  const [unfolded, setUnfolded] = useState<string[]>([])
   const have = fit.items.filter(i => i.status === 'have').length
   return (
     <>
@@ -224,8 +232,11 @@ function Result({ fit, id, actions }: { fit: Fit; id: string; actions: Actions }
       )}
       {fit.summary && <p className={css.summary}>{fit.summary}</p>}
       {FIT_STATUSES.map(status => {
-        const items = fit.items.filter(i => i.status === status)
-        if (items.length === 0) return null
+        const all = fit.items.filter(i => i.status === status)
+        if (all.length === 0) return null
+        const foldable = narrow && all.length > FOLDED
+        const open = !foldable || unfolded.includes(status)
+        const items = open ? all : all.slice(0, FOLDED)
         return (
           <div key={status} className={css.group} data-status={status}>
             <p id={`${id}-${status}`} className={css.groupTitle}>
@@ -239,8 +250,11 @@ function Result({ fit, id, actions }: { fit: Fit; id: string; actions: Actions }
                   <li key={item.requirement}>
                     <Icon name={ICONS[status]} />
                     <div>
-                      <span className={css.req}>{item.requirement}</span>
-                      {item.nice && <span className={css.nice}>{t.fit.nice}</span>}
+                      {/* One flex line, so a badge that wraps starts at the left edge, not indented. */}
+                      <span className={css.head}>
+                        <span className={css.req}>{item.requirement}</span>
+                        {item.nice && <span className={css.nice}>{t.fit.nice}</span>}
+                      </span>
                       {note && <p className={css.note}>{note}</p>}
                     </div>
                     {actions && action && (
@@ -253,6 +267,16 @@ function Result({ fit, id, actions }: { fit: Fit; id: string; actions: Actions }
                 )
               })}
             </ul>
+            {foldable && (
+              <button
+                type="button"
+                className={css.more}
+                aria-expanded={open}
+                onClick={() => setUnfolded(u => (open ? u.filter(s => s !== status) : [...u, status]))}
+              >
+                {open ? t.fit.less : t.fit.more(all.length - FOLDED)}
+              </button>
+            )}
             {status === 'new' && actions?.full && <p className={css.hint}>{t.fit.factsFull(LIMITS.highlights)}</p>}
           </div>
         )

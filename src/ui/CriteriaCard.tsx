@@ -30,11 +30,14 @@ export const CriteriaCard = memo(function CriteriaCard({
   onChange,
   apiKey,
   model,
+  onKeyWorks,
 }: {
   criteria: Criteria
   onChange: (patch: Partial<Criteria>) => void
   apiKey: string
   model: string
+  // A document read proves the key works.
+  onKeyWorks: () => void
 }) {
   const [busy, setBusy] = useState<'resume' | 'linkedin' | null>(null)
   const [error, setError] = useState('')
@@ -55,6 +58,7 @@ export const CriteriaCard = memo(function CriteriaCard({
         const added = result.profile.skills.filter(s => !before.has(s.toLowerCase())).length
         setDone({ source: input.source, created: !criteria.profile, added, at: Date.now() })
         onChange({ profile: result.profile })
+        onKeyWorks()
       } else setError(result.message)
     } catch {
       setError(t.moduleFailed)

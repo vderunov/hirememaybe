@@ -6,7 +6,7 @@ export const uk = {
   locale: 'uk',
   languageName: 'Ukrainian',
   address:
-    'In Ukrainian, address the user informally, with "ти" (never "ви"). Do not assume their gender: avoid gendered past-tense forms such as "працював"/"працювала" and say "у тебе є досвід" instead.',
+    'In Ukrainian, address the user informally, with "ти" (never "ви"). Do not assume their gender: avoid gendered past-tense forms such as "працював"/"працювала", "вів", "створив" and say "у тебе є досвід з …" instead, also in hints such as "можливо, у тебе є досвід з …".',
   moduleFailed: 'Не вдалося завантажити модуль. Онови сторінку.',
   storageFull: 'Сховище браузера заповнене — зміни трекера не збережено. Зроби експорт JSON і видали старі вакансії.',
 
@@ -212,7 +212,7 @@ export const uk = {
     needKey: 'Додай API-ключ, щоб порівняти.',
     needProfile: 'Щоб порівняти, додай резюме або профіль LinkedIn у пошуку.',
     checking: 'Агент читає вакансію і порівнює з профілем…',
-    usually: 'Зазвичай це 20–40 секунд.',
+    usually: 'Зазвичай це 30–60 секунд.',
     otherLang: 'Це порівняння зроблено іншою мовою.',
     mine: 'У мене це є',
     mineNote: 'Додано тобою в профіль',
@@ -231,6 +231,8 @@ export const uk = {
     stale: 'Профіль змінився після цього порівняння.',
     refresh: 'Оновити порівняння',
     again: 'Порівняти ще раз',
+    more: (n: number) => `Показати ще ${n}`,
+    less: 'Згорнути',
     checked: (date: string) => `Порівняно ${date}`,
     open: 'Відкрити вакансію ↗',
     unreachable: 'Не вдалося прочитати сторінку вакансії: сайт не відповів або вакансію вже закрито. Спробуй пізніше.',

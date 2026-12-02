@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest'
 import type { Job } from '../agent/search.ts'
 import type { Profile } from '../criteria.ts'
 import { type Fit, profileStamp } from '../fit.ts'
+import { keepRange } from '../lib/text.ts'
 import { uk } from '../locales/uk.ts'
 import { type FitCheck, FitPanel } from './FitPanel.tsx'
 
@@ -72,7 +73,7 @@ test('closed by default; the toggle opens and closes the panel', async () => {
   const panel = screen.getByRole('region', { name: `${uk.fit.toggle}: ${job.title}` })
   expect(toggle().getAttribute('aria-controls')).toBe(panel.id)
   expect(within(panel).getByText(uk.fit.intro)).toBeTruthy()
-  expect(runButton(uk.fit.run).textContent).toContain(uk.fit.cost('$0.02–0.08'))
+  expect(runButton(uk.fit.run).textContent).toContain(uk.fit.cost(keepRange('$0.02–0.08')))
   await open()
   expect(screen.queryByRole('region')).toBeNull()
 })
@@ -258,7 +259,7 @@ test('a current comparison can be made again; an outdated one offers only its up
   const { rerender } = render(<FitPanel job={job} fit={saved()} check={checker({ run })} />)
   await open()
   const again = screen.getByRole('button', { name: `${uk.fit.again}: ${job.title}` })
-  expect(again.parentElement?.textContent).toContain(uk.fit.cost('$0.02–0.08'))
+  expect(again.parentElement?.textContent).toContain(uk.fit.cost(keepRange('$0.02–0.08')))
   await userEvent.click(again)
   expect(run).toHaveBeenCalledWith(job, profile, expect.any(AbortSignal))
 
@@ -268,4 +269,40 @@ test('a current comparison can be made again; an outdated one offers only its up
   expect(screen.queryByRole('button', { name: new RegExp(uk.fit.again) })).toBeNull()
   rerender(<FitPanel job={job} fit={saved()} check={checker({ profile: null })} />)
   expect(screen.queryByRole('button', { name: new RegExp(uk.fit.again) })).toBeNull()
+})
+
+test('in a narrow card a long group starts folded and unfolds on request', async () => {
+  const items = Array.from({ length: 6 }, (_, i) => ({
+    requirement: `Skill ${i}`,
+    nice: false,
+    status: 'have' as const,
+    note: '',
+    mine: false,
+  }))
+  const { rerender } = render(<FitPanel job={job} fit={saved({ items })} check={checker()} narrow />)
+  await open()
+  const list = () => screen.getAllByRole('list')[0]
+  expect(within(list()).getAllByRole('listitem')).toHaveLength(4)
+  // The headline still counts all of them.
+  expect(screen.getByText(uk.fit.headlineBefore, { exact: false }).textContent).toContain('6')
+  const more = screen.getByRole('button', { name: uk.fit.more(2) })
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+  await userEvent.click(more)
+  expect(within(list()).getAllByRole('listitem')).toHaveLength(6)
+  const less = screen.getByRole('button', { name: uk.fit.less })
+  expect(less.getAttribute('aria-expanded')).toBe('true')
+  expect(document.activeElement).toBe(less)
+  await userEvent.click(less)
+  expect(within(list()).getAllByRole('listitem')).toHaveLength(4)
+
+  // Elsewhere there is room: nothing folds.
+  rerender(<FitPanel job={job} fit={saved({ items })} check={checker()} />)
+  expect(within(list()).getAllByRole('listitem')).toHaveLength(6)
+  expect(screen.queryByRole('button', { name: uk.fit.more(2) })).toBeNull()
+})
+
+test('a price range never breaks at its dash', async () => {
+  render(<FitPanel job={job} fit={undefined} check={checker()} />)
+  await open()
+  expect(runButton(uk.fit.run).textContent).toContain('$0.02⁠–⁠0.08')
 })

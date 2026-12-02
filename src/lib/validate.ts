@@ -59,6 +59,12 @@ export function text(v: unknown, max: number) {
   return value.length <= max ? value : `${value.slice(0, max - 1).replace(/[\s,;:–—-]+$/, '')}…`
 }
 
+// A salary has a number in it. "$$$$ (range shown on Djinni)" or "competitive" is the model filling a gap, not data.
+function salary(v: unknown) {
+  const value = text(v, 60)
+  return value && /\d/.test(value) ? value : null
+}
+
 // One vacancy from the model or from an imported file: both are untrusted, so both go through the same caps.
 // Null when the URL is refused or the title or company is missing.
 export function sanitizeJob(raw: unknown) {
@@ -75,7 +81,7 @@ export function sanitizeJob(raw: unknown) {
     location: text(r.location, 80),
     remote: typeof r.remote === 'boolean' ? r.remote : null,
     seniority: text(r.seniority, 30),
-    salary: text(r.salary, 60),
+    salary: salary(r.salary),
     postedAt: parsePosted(r.postedAt),
     matchScore: Math.max(0, Math.min(100, Math.round(Number(r.matchScore) || 0))),
     matchReason: text(r.matchReason, 400) ?? '',

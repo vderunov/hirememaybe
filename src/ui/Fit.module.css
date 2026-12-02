@@ -208,15 +208,20 @@
   font-weight: 600;
 }
 
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
 .nice {
   display: inline-block;
-  margin-left: 8px;
   padding: 0 8px;
   border: 1px solid var(--line-2);
   border-radius: 999px;
   font-size: 11px;
   color: var(--muted);
-  vertical-align: 1px;
 }
 
 .note {
@@ -315,6 +320,21 @@
 /* Quiet: making a current comparison again is rarely needed. */
 .again {
   padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+.more {
+  margin-top: 4px;
+  padding: 4px 0;
   border: 0;
   background: none;
   color: var(--muted);

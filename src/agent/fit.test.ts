@@ -71,8 +71,14 @@ test('reads the vacancy and returns a checked comparison stamped with the profil
   expect(prompt).toContain('<profile>')
   expect(prompt).not.toContain('sources')
   expect(String(body.system)).toContain('Never call anything a gap')
-  // The summary must not call something new that the list puts under "related".
-  expect(String(body.system)).toContain('Call something new only if its status is "new"')
+  // The list comes before the summary, and the summary keeps each item's status.
+  const schema = (tools[1] as { input_schema: { required: string[]; properties: object } }).input_schema
+  expect(schema.required).toEqual(['found', 'items', 'summary'])
+  expect(Object.keys(schema.properties)).toEqual(['found', 'items', 'summary'])
+  expect(String(body.system)).toContain('Mention each item only with the status it has in the list')
+  // No gendered past tense, and language levels by CEFR.
+  expect(String(body.system)).toContain('past-tense verb')
+  expect(String(body.system)).toContain('B2 Upper-Intermediate')
 })
 
 test('continues after pause_turn', async () => {

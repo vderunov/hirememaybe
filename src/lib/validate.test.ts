@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { expect, test } from 'vitest'
 import { uk } from '../locales/uk.ts'
 import { classifySource, parseUrl, sanitizeJob } from './validate.ts'
 
@@ -99,4 +99,14 @@ test('sanitizeJob marks a cut title with an ellipsis and drops the dangling dash
 
 test('a bare IPv4 is refused as an IP, not taken as a company name', () => {
   assert.deepEqual(classifySource('192.168.0.1'), { kind: 'bad', reason: uk.validate.ip })
+})
+
+test('a salary needs a number: placeholders the model writes instead become null', () => {
+  const job = (salary: unknown) => sanitizeJob({ url: 'https://djinni.co/jobs/1', title: 'Dev', company: 'Acme', salary })?.salary
+  expect(job('$3000–4500')).toBe('$3000–4500')
+  expect(job('до $700')).toBe('до $700')
+  expect(job('$$$$ (range shown on Djinni)')).toBeNull()
+  expect(job('$$$')).toBeNull()
+  expect(job('competitive')).toBeNull()
+  expect(job(null)).toBeNull()
 })

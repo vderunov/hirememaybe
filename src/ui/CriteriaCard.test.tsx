@@ -33,6 +33,7 @@ const profile: Profile = {
 
 function setup(initial: Criteria = base(), apiKey = 'sk-ant-x') {
   const changes: Partial<Criteria>[] = []
+  const onKeyWorks = vi.fn()
   let state = initial
   function Harness() {
     const [criteria, setCriteria] = useState(initial)
@@ -41,6 +42,7 @@ function setup(initial: Criteria = base(), apiKey = 'sk-ant-x') {
         criteria={criteria}
         apiKey={apiKey}
         model="claude-sonnet-5-5"
+        onKeyWorks={onKeyWorks}
         onChange={patch => {
           changes.push(patch)
           setCriteria(c => (state = { ...c, ...patch }))
@@ -49,7 +51,7 @@ function setup(initial: Criteria = base(), apiKey = 'sk-ant-x') {
     )
   }
   render(<Harness />)
-  return { changes, state: () => state }
+  return { changes, state: () => state, onKeyWorks }
 }
 
 const modes = () => within(screen.getByRole('group', { name: uk.criteria.modesLabel }))
@@ -203,10 +205,12 @@ test('LinkedIn: pasted text becomes the profile', async () => {
 
 test('after a read, a clear "done" message says what happened and the profile card flashes', async () => {
   mockApi(profileReply(profileData), profileReply({ ...profileData, skills: ['React', 'Docker', 'Go'] }))
-  setup(base({ modes: ['resume', 'linkedin'] }))
+  const { onKeyWorks } = setup(base({ modes: ['resume', 'linkedin'] }))
 
   await userEvent.upload(document.querySelectorAll('input[type=file]')[0] as HTMLInputElement, pdf())
   expect(await screen.findByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume))).toBeTruthy()
+  // A read proves the key works.
+  expect(onKeyWorks).toHaveBeenCalledOnce()
   expect(screen.getByText(uk.criteria.profileCreated(uk.criteria.fromSource.resume)).getAttribute('role')).toBe('status')
   expect(screen.getByText(uk.profile.badge).closest('[data-fresh]')?.getAttribute('data-fresh')).toBe('true')
 

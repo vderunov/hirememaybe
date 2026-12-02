@@ -207,6 +207,9 @@ export function App() {
     if (current.current === checked) setStatus(next)
   }, [apiKey, model])
 
+  // Any answer from the API proves the key works, even if it was never checked in this tab.
+  const keyWorks = useCallback(() => setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s)), [])
+
   // The profile is compared even when resume/LinkedIn is switched off for the search: it is still the user's.
   const fitCheck = useMemo<FitCheck>(
     () => ({
@@ -219,8 +222,7 @@ export function App() {
           const result = await checkFit({ apiKey, model, job, profile, signal })
           if (result.ok) {
             updateTracker(current => setFit(current, job.url, result.fit))
-            // An answer proves the key works, as a search does.
-            setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
+            keyWorks()
           }
           return result
         } catch {
@@ -237,7 +239,7 @@ export function App() {
         updateTracker(current => setFit(current, job.url, next.fit))
       },
     }),
-    [apiKey, model, criteria.profile, updateTracker, setView, updateCriteria],
+    [apiKey, model, criteria.profile, updateTracker, setView, updateCriteria, keyWorks],
   )
 
   const fresh = Object.values(tracker).filter(j => j.status === 'new').length
@@ -332,7 +334,7 @@ export function App() {
                   onForget={forgetKey}
                 />
                 <SourcesCard sources={sources} onChange={updateSources} apiKey={apiKey} model={model} />
-                <CriteriaCard criteria={criteria} onChange={updateCriteria} apiKey={apiKey} model={model} />
+                <CriteriaCard criteria={criteria} onChange={updateCriteria} apiKey={apiKey} model={model} onKeyWorks={keyWorks} />
               </div>
               <RunPanel
                 apiKey={apiKey}

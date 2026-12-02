@@ -215,7 +215,7 @@ const JobCard = memo(function JobCard({
           </select>
         )}
       </div>
-      {tracked && <FitPanel job={job} fit={tracked.fit} check={fitCheck} />}
+      {tracked && <FitPanel job={job} fit={tracked.fit} check={fitCheck} narrow />}
     </article>
   )
 })
