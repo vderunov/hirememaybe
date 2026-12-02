@@ -671,6 +671,30 @@ test('a comparison from the tracker is saved with the job', async () => {
   expect(spent()).toBe(`${uk.spend.label}: ≈ $0.20`)
 })
 
+test('with OpenAI, a job from a file on a site that is not a source is not compared', async () => {
+  seedFit()
+  // A file brought in one job on a source (DOU) and one elsewhere.
+  const tracker = JSON.parse(localStorage.getItem('hmm:v1:tracker')!)
+  tracker.jobs = [
+    { ...tracker.jobs[0], fromFile: true },
+    { ...tracker.jobs[1], url: 'https://jobs.evil.org/vacancies/8', fromFile: true },
+  ]
+  localStorage.setItem('hmm:v1:tracker', JSON.stringify(tracker))
+  localStorage.setItem('hmm:v1:model', 'gpt-6.2-sol')
+  sessionStorage.setItem('hmm:v1:key:openai', 'sk-proj-x')
+  const api = mockApi(apiError(500, 'api_error'))
+  const user = await renderApp()
+  const buttons = screen.getAllByRole('button', { name: new RegExp(uk.fit.toggle) })
+  const evil = buttons.find(
+    b => b.closest('[data-url]')?.getAttribute('data-url') === 'https://jobs.evil.org/vacancies/8',
+  ) as HTMLElement
+  await user.click(evil)
+  const panel = document.getElementById(evil.getAttribute('aria-controls')!) as HTMLElement
+  await user.click(within(panel).getByRole('button', { name: new RegExp(uk.fit.run) }))
+  expect(await within(panel).findByText(uk.fit.untrusted('jobs.evil.org', 'OpenAI'))).toBeTruthy()
+  expect(api.requests).toHaveLength(0)
+})
+
 test('"I have this" adds the fact to the profile and moves the item; the comparison stays current', async () => {
   const url = seedFit()
   const tracker = JSON.parse(localStorage.getItem('hmm:v1:tracker')!)

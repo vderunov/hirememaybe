@@ -24,6 +24,8 @@ export type Tracked = Job & {
   appliedAt: string | null
   updatedAt: string
   fit?: Fit
+  // Came from an imported file, not from a search here: its site may not be one the user chose.
+  fromFile?: true
 }
 
 export type Tracker = Record<string, Tracked>
@@ -33,7 +35,7 @@ const now = () => new Date().toISOString()
 
 export function loadTracker(): Tracker {
   try {
-    return importJobs({}, localStorage.getItem(KEY) ?? '{"jobs":[]}').tracker
+    return importJobs({}, localStorage.getItem(KEY) ?? '{"jobs":[]}', { stored: true }).tracker
   } catch {
     return {}
   }
@@ -50,13 +52,17 @@ export function saveTracker(tracker: Tracker) {
 }
 
 // New jobs start as "new"; jobs already tracked keep the user's status and notes.
-// A tracked job the agent opened again is no longer "may be closed".
+// A tracked job the agent opened again is no longer "may be closed", and one from a file that a search here
+// found too is on a chosen source.
 export function addFound(tracker: Tracker, jobs: Job[]) {
   const next = { ...tracker }
   for (const job of jobs) {
     const known = next[job.url]
     if (!known) next[job.url] = { ...job, status: 'new', note: '', foundAt: now(), appliedAt: null, updatedAt: now() }
-    else if (job.verified && !known.verified) next[job.url] = { ...known, verified: true }
+    else if ((job.verified && !known.verified) || known.fromFile) {
+      const { fromFile: _, ...rest } = known
+      next[job.url] = { ...rest, verified: known.verified || job.verified }
+    }
   }
   return next
 }
@@ -93,7 +99,8 @@ const date = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(
 
 // The file may come from anywhere: validate every field the same way we validate agent output.
 // On conflict the more recently updated copy wins; a copy without a valid date is the oldest.
-export function importJobs(tracker: Tracker, text: string) {
+// stored: this browser's own saved tracker, whose fromFile marks are kept; a file marks every job it adds.
+export function importJobs(tracker: Tracker, text: string, { stored = false } = {}) {
   const data = JSON.parse(text) as { jobs?: unknown } | null
   if (!data || !Array.isArray(data.jobs)) throw new Error(t.tracker.noJobsInFile)
   const next = { ...tracker }
@@ -112,6 +119,8 @@ export function importJobs(tracker: Tracker, text: string) {
     const existing = next[found.url]
     // A comparison costs money: a copy that comes without one keeps the local one.
     const fit = sanitizeFit(raw.fit) ?? existing?.fit
+    // Same URL as a job found here: same site, so the newer copy does not make it less trusted.
+    const fromFile = stored ? raw.fromFile === true : existing ? existing.fromFile === true : true
     const job: Tracked = {
       ...found,
       // Entries saved before this field existed were not flagged; only an explicit false is.
@@ -123,6 +132,7 @@ export function importJobs(tracker: Tracker, text: string) {
       appliedAt: date(raw.appliedAt) ?? (APPLIED.includes(status) ? updatedAt : null),
       updatedAt,
       ...(fit && { fit }),
+      ...(fromFile && { fromFile: true as const }),
     }
     if (!existing) added++
     else if (stamped && existing.updatedAt < stamped) updated++

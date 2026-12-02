@@ -90,6 +90,15 @@ test('isMultiTenant recognizes shared job hosts and their subdomains only', asyn
   expect(isMultiTenant('notlever.co')).toBe(false)
   expect(isMultiTenant('acme.wd3.myworkdayjobs.com')).toBe(true)
   expect(isMultiTenant('jobs.dou.ua')).toBe(true)
+  for (const host of [
+    'jobs.jobvite.com',
+    'wd3.myworkdaysite.com',
+    'join.com',
+    'www.comeet.com',
+    'wellfound.com',
+    'www.linkedin.com',
+  ])
+    expect(isMultiTenant(host)).toBe(true)
 })
 
 test('onTarget: a custom DOU company source accepts only that company, the DOU board accepts all', async () => {
@@ -259,4 +268,19 @@ test('duplicates saved by an older version collapse into the first spelling', ()
     JSON.stringify({ custom: ['https://career.sigma.software', 'career.sigma.software/', 'SoftServe', 'softserve'] }),
   )
   expect(loadSources().custom).toEqual(['https://career.sigma.software', 'SoftServe'])
+})
+
+test('onSources: any chosen source counts, not only the ones the next run covers', async () => {
+  const { onSources, loadSources, RUN_CUSTOM } = await import('./sources.ts')
+  const custom = Array.from({ length: RUN_CUSTOM + 5 }, (_, i) => `company${i}.com`)
+  localStorage.setItem(
+    'hmm:v1:sources',
+    JSON.stringify({ boards: { djinni: true, dou: false }, custom, top50: { on: true, types: [] } }),
+  )
+  const s = loadSources()
+  expect(onSources(s, `https://company${RUN_CUSTOM + 4}.com/jobs/1`)).toBe(true)
+  expect(onSources(s, 'https://djinni.co/jobs/1')).toBe(true)
+  expect(onSources(s, 'https://jobs.dou.ua/companies/softserve/vacancies/1')).toBe(true)
+  expect(onSources(s, 'https://jobs.dou.ua/companies/nobody/vacancies/1')).toBe(false)
+  expect(onSources(s, 'https://evil.example.org/jobs/1')).toBe(false)
 })

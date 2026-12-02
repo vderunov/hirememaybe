@@ -15,6 +15,9 @@ export const PROVIDERS = {
     console: 'Claude Console',
     // The page text comes back, so a listing that links to a vacancy can vouch for it too.
     readsPages: true,
+    // web_fetch opens only URLs that already appear in the conversation, so a page cannot make it build
+    // a URL that carries the profile out.
+    opensAnyUrl: false,
     // USD per web search request; page fetches have no per-request fee.
     searchPrice: 0.01,
     models: [
@@ -64,6 +67,8 @@ export const PROVIDERS = {
     console: 'OpenAI Platform',
     // Only which pages were opened comes back, not their text: fewer vacancies can be verified.
     readsPages: false,
+    // The search tool may open any URL on the allowed domains, including one a page tells the model to build.
+    opensAnyUrl: true,
     // USD per web search call; opening a page found by the search has no per-call fee.
     searchPrice: 0.01,
     // perSearch, perFit and maxCost are scaled from the Claude models at the same token prices;

@@ -88,7 +88,31 @@ test('export then import round-trips', () => {
   t = update(t, 'https://djinni.co/jobs/1', { status: 'offer', note: 'ура' })
   const { tracker, added } = importJobs({}, exportJson(t))
   assert.equal(added, 2)
-  assert.deepEqual(tracker, t)
+  // Everything a file brings in is marked as such; the browser's own storage round-trips as is.
+  assert.deepEqual(tracker, Object.fromEntries(Object.entries(t).map(([url, j]) => [url, { ...j, fromFile: true }])))
+  assert.deepEqual(importJobs({}, exportJson(t), { stored: true }).tracker, t)
+})
+
+test('fromFile: a file marks new jobs, keeps the mark of known ones, storage keeps it, a search clears it', () => {
+  const found = addFound({}, [job('https://jobs.dou.ua/a')])
+  const file = JSON.stringify({
+    jobs: [
+      { ...job('https://jobs.dou.ua/a'), updatedAt: '2999-01-01T00:00:00.000Z', fromFile: false },
+      { ...job('https://evil.example.org/b') },
+      { ...job('https://jobs.dou.ua/c'), fromFile: false },
+    ],
+  })
+  const t = importJobs(found, file).tracker
+  assert.equal(t['https://jobs.dou.ua/a'].fromFile, undefined)
+  assert.equal(t['https://evil.example.org/b'].fromFile, true)
+  assert.equal(t['https://jobs.dou.ua/c'].fromFile, true)
+  // Saved and loaded again: the marks survive, and storage cannot add one that was not there.
+  const reloaded = importJobs({}, JSON.stringify({ jobs: Object.values(t) }), { stored: true }).tracker
+  assert.deepEqual(reloaded, t)
+  // Found by a search here: the mark goes, verification is kept.
+  const searched = addFound(t, [{ ...job('https://jobs.dou.ua/c'), verified: false }])
+  assert.equal(searched['https://jobs.dou.ua/c'].fromFile, undefined)
+  assert.equal(searched['https://jobs.dou.ua/c'].verified, true)
 })
 
 test('import skips invalid entries and sanitizes fields', () => {

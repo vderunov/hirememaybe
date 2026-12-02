@@ -217,6 +217,12 @@ const MULTI_TENANT = [
   'smartrecruiters.com',
   'ashbyhq.com',
   'myworkdayjobs.com',
+  'myworkdaysite.com',
+  'jobvite.com',
+  'join.com',
+  'comeet.com',
+  'wellfound.com',
+  'linkedin.com',
   'github.io',
   'notion.site',
   'google.com',
@@ -236,5 +242,9 @@ export function onTarget(targets: { host: string; url: string; top50?: string[] 
     return job.hostname === t.host && (job.pathname === path || job.pathname.startsWith(`${path}/`))
   })
 }
+
+// On any of the user's sources, not only the ones the next run covers.
+export const onSources = (s: Sources, url: string) =>
+  onTarget([...searchTargets(s).filter(target => target.board || target.top50), ...customTargets(s)], url)
 
 export const allowedDomains = (s: Sources) => [...new Set(searchTargets(s).map(t => t.host))]

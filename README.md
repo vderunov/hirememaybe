@@ -23,7 +23,7 @@ To host your own copy, import the repo into [Vercel](https://vercel.com/new): it
 
 ## Security
 
-Each provider's key lives in `sessionStorage`, or in `localStorage` if you tick "Remember". The Content Security Policy allows requests to `api.anthropic.com` and `api.openai.com` only (built from `src/providers/registry.ts`), and the app refuses to run inside a frame. The agent can only read, and every URL it returns must be http(s), on a domain you selected, and not an IP or private host. Each run stops at about 30 page fetches, 10 searches, 150 jobs or a cost ceiling.
+Each provider's key lives in `sessionStorage`, or in `localStorage` if you tick "Remember". The Content Security Policy allows requests to `api.anthropic.com` and `api.openai.com` only (built from `src/providers/registry.ts`), and the app refuses to run inside a frame. The agent can only read, and every URL it returns must be http(s), on a domain you selected, and not an IP or private host. Each run stops at about 30 page fetches, 10 searches, 150 jobs or a cost ceiling. OpenAI's search can open any URL on an allowed domain, so with OpenAI a job imported from a file is compared with your profile only if its site is one of your sources.
 
 Report vulnerabilities privately through Security → Report a vulnerability on this repository.
 

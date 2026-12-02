@@ -229,6 +229,10 @@ export const uk = {
     cost: (range: string) => `${range} з твого ключа`,
     needKey: 'Спершу додай API-ключ.',
     needProfile: 'Додай резюме або LinkedIn у пошуку.',
+    // A job from an imported file on a site the user did not choose: OpenAI's search could be led to send
+    // the profile elsewhere from there.
+    untrusted: (host: string, provider: string) =>
+      `Ця вакансія з імпортованого файлу, а ${host} немає серед твоїх джерел. Щоб порівняти її через ${provider}, додай ${host} у джерела або вибери Claude.`,
     checking: 'Агент порівнює вакансію з профілем…',
     usually: 'Зазвичай 30–60 секунд.',
     otherLang: 'Порівняння іншою мовою.',

@@ -8,7 +8,7 @@ import { emptyUsage } from './lib/cost.ts'
 import { providerFor } from './providers/load.ts'
 import { PROVIDERS, type ProviderId } from './providers/registry.ts'
 import { keyFor, loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
-import { loadSources, markSearched, type Sources, saveSources, searchTargets } from './sources.ts'
+import { loadSources, markSearched, onSources, type Sources, saveSources, searchTargets } from './sources.ts'
 import { addFound, loadTracker, markVerified, type Status, saveTracker, setFit, type Tracker, update } from './tracker.ts'
 import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
 import { CriteriaCard } from './ui/CriteriaCard.tsx'
@@ -243,6 +243,11 @@ export function App() {
       ready: usableKey !== '',
       cost: modelInfo(model).perFit,
       run: async (job, profile, signal) => {
+        // The comparison sends the profile; a page on a site nobody chose must not get a provider that
+        // opens any URL to carry it out.
+        const provider = PROVIDERS[providerOf(model)]
+        if (provider.opensAnyUrl && trackerRef.current[job.url]?.fromFile && !onSources(sources, job.url))
+          return { ok: false, message: t.fit.untrusted(job.host, provider.label) }
         try {
           const { checkFit } = await providerFor(model)
           const result = await checkFit({ apiKey: usableKey, model, job, profile, signal })
@@ -265,7 +270,7 @@ export function App() {
         updateTracker(current => setFit(current, job.url, next.fit))
       },
     }),
-    [usableKey, model, criteria.profile, updateTracker, setView, updateCriteria, keyWorks],
+    [usableKey, model, sources, criteria.profile, updateTracker, setView, updateCriteria, keyWorks],
   )
 
   const fresh = Object.values(tracker).filter(j => j.status === 'new').length

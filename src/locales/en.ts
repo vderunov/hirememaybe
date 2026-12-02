@@ -222,6 +222,8 @@ export const en: Messages = {
     cost: range => `${range} from your key`,
     needKey: 'Add an API key first.',
     needProfile: 'Add a resume or LinkedIn in Search.',
+    untrusted: (host, provider) =>
+      `This job came from an imported file, and ${host} is not one of your sources. To compare it with ${provider}, add ${host} to your sources or pick Claude.`,
     checking: 'The agent is comparing the job with your profile…',
     usually: 'Usually 30–60 seconds.',
     otherLang: 'This comparison is in another language.',
