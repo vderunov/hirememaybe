@@ -47,7 +47,7 @@ const reply = (content: Record<string, unknown>[], stop = 'tool_use') =>
   json(message([serverToolUse('web_fetch', { url: job.url }), ...(content as never[])], stop))
 
 const check = (model = 'claude-sonnet-5-5', signal = new AbortController().signal) =>
-  checkFit({ apiKey: 'sk-ant-test', model, job, profile, signal })
+  checkFit({ apiKey: 'sk-ant-test', model, job, profile, signal, retryDelay: 0 })
 
 test('reads the vacancy and returns a checked comparison stamped with the profile', async () => {
   const { requests } = mockApi(reply([fetched(), report()]))
@@ -93,11 +93,48 @@ test('Haiku gets the older fetch tool and no server-side fallback', async () => 
   expect(requests[0].body.fallbacks).toBeUndefined()
 })
 
-test('a page nobody read, or one the model says is not the vacancy, gives no comparison', async () => {
+test('a page that did not load is asked for once more; a second failure gives no comparison', async () => {
+  const { requests } = mockApi(reply([fetched(false), report()]), reply([fetched(), report()]))
+  const result = await check()
+  expect(result.ok).toBe(true)
+  expect(requests).toHaveLength(2)
+  // Same conversation: the failed turn, then an error result for its report.
+  const [, assistant, retry] = requests[1].body.messages as { role: string; content: { type: string; is_error?: boolean }[] }[]
+  expect(assistant.role).toBe('assistant')
+  expect(retry.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'toolu_report_fit', is_error: true })
+  // Both attempts are billed, so both are in the cost.
+  const single = await (async () => {
+    mockApi(reply([fetched(), report()]))
+    const r = await check()
+    return r.ok ? r.fit.cost : 0
+  })()
+  expect(result.ok && result.fit.cost).toBeGreaterThan(single)
+
+  const twice = mockApi(reply([fetched(false), report()]))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
+  expect(twice.requests).toHaveLength(2)
+})
+
+test('a failed load without a report is retried with a plain request', async () => {
+  const { requests } = mockApi(reply([fetched(false), text('Не вдалося.')], 'end_turn'), reply([fetched(), report()]))
+  expect((await check()).ok).toBe(true)
+  const last = (requests[1].body.messages as { role: string; content: unknown }[]).at(-1)
+  expect(last).toEqual({ role: 'user', content: expect.stringContaining('could not be fetched') })
+})
+
+test('a page that loaded but is not the vacancy is not retried', async () => {
+  const { requests } = mockApi(reply([fetched(), report({ found: false, items: [] })]))
+  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
+  expect(requests).toHaveLength(1)
+})
+
+test('cancelling during the pause before a retry stops at once', async () => {
   mockApi(reply([fetched(false), report()]))
-  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
-  mockApi(reply([fetched(), report({ found: false, items: [] })]))
-  expect(await check()).toEqual({ ok: false, message: uk.fit.unreachable })
+  const controller = new AbortController()
+  const pending = checkFit({ apiKey: 'k', model: 'claude-sonnet-5-5', job, profile, signal: controller.signal })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  controller.abort()
+  expect(await pending).toEqual({ ok: false, message: uk.fit.stopped })
 })
 
 test('refusal, no report, an empty report and endless pauses are reported', async () => {

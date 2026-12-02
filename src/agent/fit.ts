@@ -8,8 +8,24 @@ import { createClient, describeError, fallbackParams } from './client.ts'
 import type { Job } from './search.ts'
 
 const REPORT = 'report_fit'
-// Each turn is a new request; a few cover a pause_turn or two before the report.
+// Each turn is a new request; a few cover a pause_turn or two and one retry before the report.
 const MAX_TURNS = 4
+// Job sites sometimes refuse a fetch (rate limits, a slow answer). One retry after a short pause usually gets the page.
+const RETRY_NOTE = 'The vacancy page could not be fetched. Fetch it once more, then report.'
+
+// Rejects when the user cancels, so a cancel does not wait out the pause.
+const wait = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer)
+        reject(signal.reason)
+      },
+      { once: true },
+    )
+  })
 
 const reportFit = {
   name: REPORT,
@@ -65,12 +81,14 @@ export async function checkFit({
   job,
   profile,
   signal,
+  retryDelay = 4000,
 }: {
   apiKey: string
   model: string
   job: Pick<Job, 'url' | 'host' | 'title' | 'company'>
   profile: Profile
   signal: AbortSignal
+  retryDelay?: number // ms; tests pass 0
 }) {
   const client = createClient(apiKey)
   const haiku = isHaiku(model)
@@ -94,6 +112,7 @@ export async function checkFit({
   ]
   let usage = emptyUsage()
   let fetched = false
+  let retried = false
   const fail = (message: string) => ({ ok: false as const, message })
 
   try {
@@ -119,6 +138,18 @@ export async function checkFit({
         continue
       }
       const call = message.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use' && b.name === REPORT)
+      // The page never loaded: ask for it once more in the same conversation, after a pause.
+      // A page that loaded but is not this vacancy is not retried: a second fetch would show the same.
+      if (!fetched && !retried) {
+        retried = true
+        messages.push({ role: 'assistant', content: message.content })
+        messages.push({
+          role: 'user',
+          content: call ? [{ type: 'tool_result', tool_use_id: call.id, is_error: true, content: RETRY_NOTE }] : RETRY_NOTE,
+        })
+        await wait(retryDelay, signal)
+        continue
+      }
       if (!call) return fail(t.fit.noAnswer)
       // Checked on our side: a report about a page nobody read would be invented.
       const input = call.input as Record<string, unknown>
