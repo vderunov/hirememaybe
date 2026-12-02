@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <title>hire me, maybe — You chill. The agent scrolls.</title>
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0" stop-color="#ff5e3a"/>
+      <stop offset=".55" stop-color="#ff9a3d"/>
+      <stop offset="1" stop-color="#ffd166"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#8f7bff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#8f7bff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0c0a12"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <g transform="translate(80 80)">
+    <rect width="64" height="64" rx="16" fill="#16131f" stroke="rgb(255 255 255 / 0.08)"/>
+    <text x="32" y="45" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="38" fill="url(#sun)">m?</text>
+    <text x="88" y="43" font-family="Helvetica Neue,Arial,sans-serif" font-size="30" fill="#a59fb3">hire me, maybe</text>
+  </g>
+  <text x="80" y="315" font-family="Iowan Old Style,Palatino,Georgia,serif" font-size="96" fill="#f6f1ea">You chill.</text>
+  <text x="80" y="425" font-family="Iowan Old Style,Palatino,Georgia,serif" font-style="italic" font-size="96" fill="url(#sun)">The agent scrolls.</text>
+  <text x="80" y="530" font-family="Helvetica Neue,Arial,sans-serif" font-size="32" fill="#a59fb3">AI finds jobs on Djinni, DOU and company sites.</text>
+  <text x="80" y="575" font-family="Helvetica Neue,Arial,sans-serif" font-size="24" fill="#8a8499">open-source · MIT · your data stays in your browser</text>
+</svg>
