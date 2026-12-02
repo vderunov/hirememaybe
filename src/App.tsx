@@ -332,9 +332,9 @@ export function App() {
       </a>
       <header className={css.top}>
         <div className={`wrap ${css.bar}`}>
-          <div className={css.logo}>
+          <button type="button" className={css.logo} onClick={() => setView('search')}>
             hire me, <b>maybe</b>
-          </div>
+          </button>
           <nav className={css.tabs}>
             <button type="button" aria-current={view === 'search' ? 'page' : undefined} onClick={() => setView('search')}>
               <span className={css.tabLabel}>{t.app.tabSearch}</span>

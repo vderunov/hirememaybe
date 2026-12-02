@@ -600,6 +600,15 @@ test('switching views opens the new one at its top', async () => {
   expect(document.documentElement.scrollTop).toBe(0)
 })
 
+test('the logo opens search', async () => {
+  const user = await renderApp()
+  await user.click(tab(/Мої вакансії/))
+  document.documentElement.scrollTop = 600
+  await user.click(tab('hire me, maybe'))
+  expect(tab(uk.app.tabSearch).getAttribute('aria-current')).toBe('page')
+  expect(document.documentElement.scrollTop).toBe(0)
+})
+
 test('a reload keeps the open view, and the badge counts only new jobs', async () => {
   const tracked = (n: number, status: string) => ({
     ...job(n, `Job ${n}`, 80),
