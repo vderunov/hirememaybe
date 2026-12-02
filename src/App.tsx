@@ -429,6 +429,10 @@ export function App() {
             GitHub
           </a>{' '}
           ·{' '}
+          <a href="https://www.linkedin.com/in/vderunov/" target="_blank" rel="noopener noreferrer">
+            LinkedIn
+          </a>{' '}
+          ·{' '}
           <a className={css.build} href={`${REPO}/commit/${__COMMIT__}`} target="_blank" rel="noopener noreferrer">
             {__COMMIT__}
           </a>

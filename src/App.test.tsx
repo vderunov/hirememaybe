@@ -60,6 +60,7 @@ test('initial state: no key, search blocked, hero visible', async () => {
   expect(screen.getByText(uk.app.footer)).toBeTruthy()
   expect(screen.getByRole('link', { name: uk.app.source }).getAttribute('href')).toBe('https://github.com/vderunov/hirememaybe')
   expect(screen.getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe('https://github.com/vderunov/hirememaybe')
+  expect(screen.getByRole('link', { name: 'LinkedIn' }).getAttribute('href')).toBe('https://www.linkedin.com/in/vderunov/')
   expect(tab(uk.app.tabSearch).getAttribute('aria-current')).toBe('page')
 })
 
