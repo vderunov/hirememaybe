@@ -1,4 +1,4 @@
-import { type Profile, SENIORITY, sanitizeProfile } from '../criteria.ts'
+import { LIMITS, type Profile, SENIORITY, sanitizeProfile } from '../criteria.ts'
 import { t } from '../i18n.ts'
 import { createClient, describeError, fallbackParams } from './client.ts'
 
@@ -26,7 +26,7 @@ const schema = {
     highlights: {
       type: 'array',
       items: { type: 'string' },
-      description: `Up to 15 short facts from the documents that a vacancy may ask about and the skills list does not show: education, industries and domains, responsibilities, leadership and mentoring, notable projects, certifications. One fact each, a few words with years where given, in ${t.languageName}, e.g. "Fintech, 3 years". No names of people or companies' clients, no contact details.`,
+      description: `Up to ${LIMITS.highlights} short facts from the documents that a vacancy may ask about and the skills list does not show: education, industries and domains, responsibilities, leadership and mentoring, notable projects, certifications. One fact each, a few words with years where given, in ${t.languageName}, e.g. "Fintech, 3 years". No names of people or companies' clients, no contact details.`,
     },
     summary: {
       type: 'string',
@@ -74,7 +74,15 @@ export async function extractProfile(apiKey: string, model: string, input: Profi
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
       return { ok: false as const, message: t.profile.unparsable }
     const sources = [...new Set([...(previous?.sources ?? []), input.source])]
-    return { ok: true as const, profile: sanitizeProfile({ ...parsed, sources }) }
+    // A merge must not lose facts: the model may drop old ones to make room, so any previous fact it left out
+    // is added back after its list, up to the cap. A near-duplicate the user can delete beats a lost fact.
+    const fresh = sanitizeProfile({ ...parsed, sources })
+    const kept = new Set(fresh.highlights.map(h => h.toLowerCase()))
+    const dropped = (previous?.highlights ?? []).filter(h => !kept.has(h.toLowerCase()))
+    return {
+      ok: true as const,
+      profile: { ...fresh, highlights: [...fresh.highlights, ...dropped].slice(0, LIMITS.highlights) },
+    }
   } catch (error) {
     if (error instanceof SyntaxError) return { ok: false as const, message: t.profile.unparsable }
     return { ok: false as const, message: describeError(error) }

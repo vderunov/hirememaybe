@@ -66,6 +66,34 @@ describe('extractProfile', () => {
     expect(ask).toContain('Merge the attached LinkedIn profile into it.')
   })
 
+  test('a merge keeps the facts the model left out, after its own, without case duplicates, up to the cap', async () => {
+    const previous: Profile = {
+      ...extracted,
+      seniority: 'senior',
+      highlights: ['Fintech, 3 роки', 'Jurisprudence studies', 'Remote work'],
+      sources: ['resume'],
+    }
+    mockApi(reply({ ...extracted, highlights: ['fintech, 3 роки', 'Side project'] }))
+    const merged = await extractProfile('k', 'claude-sonnet-5-5', { source: 'linkedin', text: 'x'.repeat(300) }, previous)
+    expect(merged.ok && merged.profile.highlights).toEqual([
+      'fintech, 3 роки',
+      'Side project',
+      'Jurisprudence studies',
+      'Remote work',
+    ])
+
+    const many = Array.from({ length: 18 }, (_, i) => `new ${i}`)
+    mockApi(reply({ ...extracted, highlights: many }))
+    const capped = await extractProfile('k', 'claude-sonnet-5-5', { source: 'linkedin', text: 'x'.repeat(300) }, previous)
+    expect(capped.ok && capped.profile.highlights).toEqual([...many, 'Fintech, 3 роки', 'Jurisprudence studies'])
+  })
+
+  test('the schema allows as many facts as the profile keeps', async () => {
+    const { requests } = mockApi(reply(extracted))
+    await extractProfile('k', 'claude-sonnet-5-5', { source: 'resume', pdf: 'x' }, null)
+    expect((requests[0].body as any).output_config.format.schema.properties.highlights.description).toMatch(/^Up to 20 /)
+  })
+
   test('does not duplicate a source that is already there', async () => {
     mockApi(reply(extracted))
     const previous: Profile = { ...extracted, seniority: 'senior', highlights: [], sources: ['resume'] }
