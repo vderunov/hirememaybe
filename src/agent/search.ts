@@ -199,12 +199,22 @@ export function isVerified(job: Pick<Job, 'url'>, pages: Page[], now = Date.now(
   const url = new URL(job.url)
   const link = `${url.pathname.replace(/\/$/, '')}${url.search}`.toLowerCase()
   const specific = /\d[^/]*\/?$/.test(url.pathname) || /\d/.test(url.search)
+  // On Djinni a path ending in "<id>-<slug>" names the vacancy by its id, and a wrong slug redirects to it.
+  // The model often rewrites the slug: drops a trailing "-", finishes a word the site cut off. So such a link
+  // is matched up to "<id>-". A bare id is not: /jobs/<id> without a slug is a 404. Other sites match in full.
+  const byId = url.hostname !== 'djinni.co' || url.search ? null : /^(.*\/\d+-)[^/]+$/.exec(link)?.[1]
   return pages.some(page => {
     if (!(now - page.retrievedAt <= FRESH_MS)) return false
     const fetched = parseUrl(page.url, { keepQuery: true })
     if (typeof fetched === 'string') return false
     if (fetched.url === job.url) return true
     if (!specific) return false
+    if (byId)
+      return (
+        page.text.includes(`${url.hostname}${byId}`) ||
+        (fetched.host === url.hostname &&
+          (page.text.includes(byId) || new URL(fetched.url).pathname.toLowerCase().startsWith(byId)))
+      )
     return linked(page.text, `${url.hostname}${link}`) || (fetched.host === url.hostname && linked(page.text, link))
   })
 }

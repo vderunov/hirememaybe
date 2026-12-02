@@ -166,6 +166,37 @@ describe('isVerified', () => {
     expect(isVerified(short, [page('https://other.com/list', 'see /jobs/1 now')], now)).toBe(false)
   })
 
+  test('a Djinni link with a rewritten slug is matched by its id', () => {
+    // Real listing links: one slug ends in "-", one is cut off mid-word.
+    const listing = page(
+      'https://djinni.co/jobs/?all_keywords=qa',
+      '(https://djinni.co/jobs/856433-senior-software-development-engineer-in-test-/) (/jobs/852548-qa-engineer-mobile-web-fint/)',
+    )
+    // The model dropped the trailing "-" and finished the cut-off word; both URLs redirect to the vacancy.
+    expect(
+      isVerified({ url: 'https://djinni.co/jobs/856433-senior-software-development-engineer-in-test' }, [listing], now),
+    ).toBe(true)
+    expect(isVerified({ url: 'https://djinni.co/jobs/852548-qa-engineer-mobile-web-fintech' }, [listing], now)).toBe(true)
+    // The vacancy page itself, opened under its own slug.
+    const own = page('https://djinni.co/jobs/852548-qa-engineer-mobile-web-fint/', 'QA Engineer')
+    expect(isVerified({ url: 'https://djinni.co/jobs/852548-qa-engineer-mobile-web-fintech' }, [own], now)).toBe(true)
+
+    // A bare id is a 404 on Djinni, another id is another vacancy, and a relative link on another host is not this one.
+    expect(isVerified({ url: 'https://djinni.co/jobs/852548' }, [listing], now)).toBe(false)
+    expect(isVerified({ url: 'https://djinni.co/jobs/85254-qa-engineer' }, [listing], now)).toBe(false)
+    expect(isVerified({ url: 'https://djinni.co/jobs/52548-qa-engineer' }, [listing], now)).toBe(false)
+    const elsewhere = page('https://jobs.dou.ua/feed', 'see /jobs/852548-qa-engineer-mobile-web-fint/')
+    expect(isVerified({ url: 'https://djinni.co/jobs/852548-qa-engineer' }, [elsewhere], now)).toBe(false)
+    // Other sites, and links with a query, match in full, as before.
+    expect(isVerified({ url: 'https://acme.com/jobs/7-qa' }, [page('https://acme.com/jobs', '/jobs/7-dev')], now)).toBe(false)
+    expect(isVerified({ url: 'https://djinni.co/jobs/7-qa?ref=1' }, [page('https://djinni.co/jobs', '/jobs/7-dev')], now)).toBe(
+      false,
+    )
+    const tracked = { url: 'https://acme.com/jobs/7-qa?ref=1' }
+    expect(isVerified(tracked, [page('https://acme.com/jobs', '/jobs/7-qa?ref=2')], now)).toBe(false)
+    expect(isVerified(tracked, [page('https://acme.com/jobs', 'see /jobs/7-qa?ref=1')], now)).toBe(true)
+  })
+
   test('stale pages and pages without the job do not count', () => {
     const job = { url: 'https://acme.com/jobs/1' }
     const fourDaysAgo = now - 4 * 24 * 60 * 60 * 1000
