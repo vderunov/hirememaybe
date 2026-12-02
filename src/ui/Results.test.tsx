@@ -305,3 +305,22 @@ test('a job whose page does not name the employer says so', () => {
   setup(run({ jobs: [job('https://jobs.dou.ua/1', { company: '' })] }))
   expect(screen.getByText(uk.results.noCompany)).toBeTruthy()
 })
+
+test('skipped tracked jobs: "no new jobs" with their count instead of "nothing found", and a note above found ones', () => {
+  setup(run({ skipped: 15 }))
+  expect(screen.getByText(uk.results.noNew(15))).toBeTruthy()
+  expect(screen.queryByText(uk.results.empty)).toBeNull()
+
+  cleanup()
+  // The agent was asked to skip, but the app saw none on its pages (always so with OpenAI).
+  setup(run({ skipped: 0 }))
+  expect(screen.getByText(uk.results.noNew(0))).toBeTruthy()
+
+  cleanup()
+  setup(run({ skipped: 3, jobs: [job('https://djinni.co/jobs/1')] }))
+  expect(screen.getByText(uk.results.skipped(3))).toBeTruthy()
+
+  cleanup()
+  setup(run({ status: 'running', skipped: 0 }))
+  expect(screen.queryByText(uk.results.noNew(0))).toBeNull()
+})

@@ -2,6 +2,7 @@ import type { Job } from './agent/search.ts'
 import { type Fit, sanitizeFit } from './fit.ts'
 import { t } from './i18n.ts'
 import { sanitizeJob } from './lib/validate.ts'
+import { onTarget } from './sources.ts'
 
 export const STATUSES = [
   { id: 'new', label: t.statuses.new },
@@ -53,19 +54,30 @@ export function saveTracker(tracker: Tracker) {
 
 // New jobs start as "new"; jobs already tracked keep the user's status and notes.
 // A tracked job the agent opened again is no longer "may be closed", and one from a file that a search here
-// found too is on a chosen source.
+// found too is on a chosen source. Its match is the latest search's: the request may have changed since.
 export function addFound(tracker: Tracker, jobs: Job[]) {
   const next = { ...tracker }
   for (const job of jobs) {
     const known = next[job.url]
     if (!known) next[job.url] = { ...job, status: 'new', note: '', foundAt: now(), appliedAt: null, updatedAt: now() }
-    else if ((job.verified && !known.verified) || known.fromFile) {
+    else {
       const { fromFile: _, ...rest } = known
-      next[job.url] = { ...rest, verified: known.verified || job.verified }
+      // 0 means the model gave no score: the earlier match stays.
+      const match = job.matchScore ? { matchScore: job.matchScore, matchReason: job.matchReason } : {}
+      next[job.url] = { ...rest, ...match, verified: known.verified || job.verified }
     }
   }
   return next
 }
+
+// What the next search should not study again: tracked jobs on the sources it covers, the newest 100.
+// A job that may be closed or that came from a file is left out, so finding it again still verifies it.
+export const knownUrls = (tracker: Tracker, targets: Parameters<typeof onTarget>[0]) =>
+  Object.values(tracker)
+    .filter(job => job.verified && !job.fromFile && onTarget(targets, job.url))
+    .sort((a, b) => b.foundAt.localeCompare(a.foundAt))
+    .slice(0, 100)
+    .map(job => job.url)
 
 // Jobs the agent saved first and opened later in the same run: no longer "may be closed".
 export function markVerified(tracker: Tracker, urls: string[]) {

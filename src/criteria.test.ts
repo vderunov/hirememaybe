@@ -1,5 +1,13 @@
 import { expect, test, vi } from 'vitest'
-import { type Criteria, hasCriteria, loadCriteria, type Profile, saveCriteria } from './criteria.ts'
+import {
+  type Criteria,
+  hasCriteria,
+  loadCriteria,
+  type Profile,
+  rememberSearch,
+  sameAsLastSearch,
+  saveCriteria,
+} from './criteria.ts'
 
 const profile: Profile = {
   title: 'Frontend Developer',
@@ -133,4 +141,15 @@ test('sanitizeProfile keeps facts from the experience, capped; missing ones beco
   const highlights = sanitizeProfile({ highlights: [...Array.from({ length: 30 }, (_, i) => `f${i}`), 5] }).highlights
   expect(highlights).toHaveLength(20)
   expect(sanitizeProfile({ highlights: ['y'.repeat(300)] }).highlights[0]).toHaveLength(120)
+})
+
+test('sameAsLastSearch: true only for the request the last finished search had', () => {
+  const react: Criteria = { modes: ['keywords'], keywords: ['React'], prompt: 'remote only', profile: null }
+  expect(sameAsLastSearch(react)).toBe(false)
+  rememberSearch(react)
+  expect(sameAsLastSearch(react)).toBe(true)
+  // The prompt mode is off, so its text is not part of the request.
+  expect(sameAsLastSearch({ ...react, prompt: 'Kyiv office' })).toBe(true)
+  expect(sameAsLastSearch({ ...react, keywords: ['Node'] })).toBe(false)
+  expect(sameAsLastSearch({ ...react, modes: ['keywords', 'prompt'] })).toBe(false)
 })

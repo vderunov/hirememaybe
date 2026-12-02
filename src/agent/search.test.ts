@@ -236,6 +236,16 @@ describe('recheck at the end of a run', () => {
     recheck(run, e => events.push(e))
     expect(events).toEqual([])
   })
+
+  test('counts the known jobs the agent met on a page and left alone', () => {
+    const run = newRun(on('jobs.dou.ua'), ['https://jobs.dou.ua/v/1', 'https://jobs.dou.ua/v/2', 'https://jobs.dou.ua/v/3'])
+    // A listing links to the first two; the agent saved the second again anyway; the third was not met at all.
+    run.pages.push({ ...page('https://jobs.dou.ua/vacancies'), text: 'href="/v/1" href="/v/2"' })
+    saveJobs({ jobs: [vacancy('https://jobs.dou.ua/v/2')] }, run, () => {})
+    const events: SearchEvent[] = []
+    recheck(run, e => events.push(e))
+    expect(events).toEqual([{ type: 'known', count: 1 }])
+  })
 })
 
 test('citedSources keeps http(s) pages once each, names untitled ones by host and stops at 8', () => {

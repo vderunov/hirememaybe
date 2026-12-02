@@ -15,6 +15,8 @@ export type RunState = {
   status: 'running' | 'done' | 'error'
   jobs: Job[]
   seen: string[] // jobs that were already in the tracker before this run
+  // Tracked jobs the agent met and left alone. Undefined when it was not asked to skip any.
+  skipped?: number
   log: { text: string; tone?: 'ok' | 'warn' }[]
   usage: Usage
   model: string
@@ -49,6 +51,15 @@ export const Results = memo(function Results({
   )
   const seen = useMemo(() => new Set(run.seen), [run.seen])
   const cost = estimateCost(run.usage, run.model)
+  const nothing = jobs.length === 0 && run.status === 'done'
+  // Skipped jobs are not in the list, so say they exist: "nothing found" alone would read as a failed search.
+  const note = nothing
+    ? run.skipped === undefined
+      ? t.results.empty
+      : t.results.noNew(run.skipped)
+    : run.status !== 'running' && run.skipped
+      ? t.results.skipped(run.skipped)
+      : null
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll to the bottom whenever a log line is added
   useEffect(() => {
@@ -124,6 +135,7 @@ export const Results = memo(function Results({
         </p>
       )}
 
+      {note && <p className={css.empty}>{note}</p>}
       {jobs.length > 0 && (
         <div className={css.jobs}>
           {jobs.map(job => (
@@ -138,7 +150,6 @@ export const Results = memo(function Results({
           ))}
         </div>
       )}
-      {run.status !== 'running' && jobs.length === 0 && run.status !== 'error' && <p className={css.empty}>{t.results.empty}</p>}
     </section>
   )
 })

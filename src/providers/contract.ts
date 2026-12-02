@@ -16,6 +16,8 @@ export type Provider = {
     model: string
     criteria: Criteria
     sources: Sources
+    // Vacancies already in the tracker: the agent skips them.
+    known: string[]
     signal: AbortSignal
     onEvent: (event: SearchEvent) => void
   }): Promise<{ ok: true; usage: Usage; summary: string; sources?: Source[]; stopped?: boolean } | (Fail & { usage: Usage })>

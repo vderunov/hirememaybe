@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import css from './App.module.css'
 import { backupDue, keepStorage, loadBackup } from './backup.ts'
-import { type Criteria, loadCriteria, saveCriteria } from './criteria.ts'
+import { type Criteria, loadCriteria, rememberSearch, sameAsLastSearch, saveCriteria } from './criteria.ts'
 import { confirmFact } from './fit.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
@@ -9,7 +9,17 @@ import { providerFor } from './providers/load.ts'
 import { PROVIDERS, type ProviderId } from './providers/registry.ts'
 import { keyFor, loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
 import { loadSources, markSearched, onSources, type Sources, saveSources, searchTargets } from './sources.ts'
-import { addFound, loadTracker, markVerified, type Status, saveTracker, setFit, type Tracker, update } from './tracker.ts'
+import {
+  addFound,
+  knownUrls,
+  loadTracker,
+  markVerified,
+  type Status,
+  saveTracker,
+  setFit,
+  type Tracker,
+  update,
+} from './tracker.ts'
 import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
 import { CriteriaCard } from './ui/CriteriaCard.tsx'
 import type { FitCheck } from './ui/FitPanel.tsx'
@@ -121,7 +131,10 @@ export function App() {
   const startSearch = useCallback(async () => {
     abort.current?.abort()
     // The custom sources this run covers; once it finishes they go to the back of the rotation.
-    const covered = searchTargets(sources).flatMap(target => target.keys)
+    const targets = searchTargets(sources)
+    const covered = targets.flatMap(target => target.keys)
+    // Only when the request is the one the last search had: after a change the tracked jobs are weighed again.
+    const known = sameAsLastSearch(criteria) ? knownUrls(trackerRef.current, targets) : []
     const controller = new AbortController()
     abort.current = controller
     startedAt.current = Date.now()
@@ -132,6 +145,7 @@ export function App() {
       status: 'running',
       jobs: [],
       seen: [],
+      skipped: known.length ? 0 : undefined,
       log: [{ text: t.app.preparing }],
       usage: emptyUsage(),
       // The cost is priced with the model that ran, even if the user picks another one afterwards.
@@ -147,6 +161,7 @@ export function App() {
         model,
         criteria,
         sources,
+        known,
         signal: controller.signal,
         onEvent: event => {
           if (event.type === 'jobs') {
@@ -162,6 +177,8 @@ export function App() {
             const verified = new Set(urls)
             updateTracker(t => markVerified(t, urls))
             setRun(r => r && { ...r, jobs: r.jobs.map(j => (verified.has(j.url) ? { ...j, verified: true } : j)) })
+          } else if (event.type === 'known') {
+            setRun(r => r && { ...r, skipped: event.count })
           } else {
             setRun(r => r && { ...r, usage: event.usage })
           }
@@ -169,7 +186,10 @@ export function App() {
       })
       // A search that got answers proves the key works, even if it was never checked in this tab.
       if (result.ok) setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
-      if (result.ok && !('stopped' in result)) updateSources(s => markSearched(s, covered))
+      if (result.ok && !('stopped' in result)) {
+        updateSources(s => markSearched(s, covered))
+        rememberSearch(criteria)
+      }
       setRun(
         r =>
           r &&

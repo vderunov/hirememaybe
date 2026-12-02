@@ -49,7 +49,7 @@ const empty = () => new Response('', { status: 200, headers: { 'content-type': '
 
 function run(model = 'gpt-6.2-sol', signal = new AbortController().signal) {
   const events: SearchEvent[] = []
-  const promise = runSearch({ apiKey: 'k', model, criteria, sources, signal, onEvent: e => events.push(e) })
+  const promise = runSearch({ apiKey: 'k', model, criteria, sources, known: [], signal, onEvent: e => events.push(e) })
   return { events, promise, logs: () => events.flatMap(e => (e.type === 'log' ? [e.text] : [])) }
 }
 

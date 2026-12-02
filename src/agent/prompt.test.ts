@@ -69,6 +69,14 @@ describe('userMessage', () => {
     expect(msg).not.toContain('Build search URLs')
   })
 
+  test('lists the tracked vacancies to skip, and says nothing about them when there are none', () => {
+    const msg = userMessage(criteria({ keywords: ['React'] }), sources(), '2026-12-01', ['https://djinni.co/jobs/1'])
+    expect(msg).toContain('## Already in my tracker')
+    expect(msg).toContain('Do not open their pages and do not save them again')
+    expect(msg.endsWith('- https://djinni.co/jobs/1')).toBe(true)
+    expect(userMessage(criteria({ keywords: ['React'] }), sources(), '2026-12-01')).not.toContain('tracker')
+  })
+
   test('without a query, boards get their home URL and the agent builds search URLs itself', () => {
     const msg = userMessage(criteria({ modes: ['prompt'], prompt: '  Middle React, remote  ' }), sources(), '2026-12-01')
     expect(msg).toContain('My request in my own words:\n<request>\nMiddle React, remote\n</request>')

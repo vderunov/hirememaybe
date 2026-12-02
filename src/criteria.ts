@@ -113,4 +113,25 @@ export const activeKeywords = (c: Criteria) => (c.modes.includes('keywords') ? c
 export const activeProfile = (c: Criteria) => (c.modes.includes('resume') || c.modes.includes('linkedin') ? c.profile : null)
 export const activePrompt = (c: Criteria) => (c.modes.includes('prompt') ? c.prompt.trim() : '')
 
+// What the last finished search was asked for. The same request again means the tracked jobs were already
+// weighed against it, so the agent may skip them; after a change they deserve a fresh look.
+const SEARCHED = 'hmm:v1:searched'
+const asked = (c: Criteria) => JSON.stringify([activeKeywords(c), activeProfile(c), activePrompt(c)])
+
+export function sameAsLastSearch(c: Criteria) {
+  try {
+    return localStorage.getItem(SEARCHED) === asked(c)
+  } catch {
+    return false
+  }
+}
+
+export function rememberSearch(c: Criteria) {
+  try {
+    localStorage.setItem(SEARCHED, asked(c))
+  } catch {
+    // Not remembered: the next search looks at every job again, as if the request had changed.
+  }
+}
+
 export const hasCriteria = (c: Criteria) => activeKeywords(c).length > 0 || activeProfile(c) !== null || activePrompt(c) !== ''

@@ -283,6 +283,53 @@ test('the run cost stays priced with the model that ran when another model is pi
   expect(cost()).toContain('≈ $0.10')
 })
 
+test('a second search asks the agent to skip the tracked job and says it is already in the tracker', async () => {
+  const saved = job(1, 'Senior React', 91)
+  const fetch = (url: string, data: string) => [
+    { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_fetch', input: { url } },
+    {
+      type: 'web_fetch_tool_result',
+      tool_use_id: 'srvtoolu_1',
+      content: {
+        type: 'web_fetch_result',
+        url,
+        retrieved_at: new Date().toISOString(),
+        content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data } },
+      },
+    },
+  ]
+  const first = mockApi(body =>
+    (body.messages as unknown[]).length === 1
+      ? sse(message([...fetch(saved.url, 'Senior React'), toolUse('save_jobs', { jobs: [saved] })], 'tool_use'))
+      : sse(message([text('Готово.')])),
+  )
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
+  await user.click(runButton())
+  expect(await screen.findByText('Готово.')).toBeTruthy()
+  expect(JSON.stringify(first.requests[0].body.messages)).not.toContain('Already in my tracker')
+
+  // The second search sees the job in a listing and leaves it alone.
+  const second = mockApi(() =>
+    sse(message([...fetch('https://jobs.dou.ua/vacancies/?search=React', `<a href="${saved.url}/">`), text('Нового немає.')])),
+  )
+  await user.click(runButton())
+  expect(await screen.findByText(uk.results.noNew(1))).toBeTruthy()
+  const asked = JSON.stringify(second.requests[0].body.messages)
+  expect(asked).toContain('## Already in my tracker')
+  expect(asked).toContain(`- ${saved.url}`)
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs).toHaveLength(1)
+
+  // Other keywords: the tracked job may fit them, so the agent is not told to skip it.
+  const third = mockApi(() => sse(message([text('Нічого.')])))
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'Node{Enter}')
+  await user.click(runButton())
+  expect(await screen.findByText(uk.results.empty)).toBeTruthy()
+  expect(JSON.stringify(third.requests[0].body.messages)).not.toContain('Already in my tracker')
+})
+
 test('a tracked job that may be closed is verified when a later search opens its page', async () => {
   const saved = job(1, 'Senior React', 91)
   const fetched = [

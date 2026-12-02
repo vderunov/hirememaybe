@@ -203,6 +203,8 @@ export const en: Messages = {
     },
     step: n => `step ${n}`,
     empty: 'Nothing found. Try other keywords or sources.',
+    noNew: n => `No new jobs. ${n ? `Already in your tracker: ${n}.` : 'Try other keywords or sources.'}`,
+    skipped: n => `The agent skipped jobs already in your tracker: ${n}.`,
     match: n => `Match ${n}%`,
     noMatch: 'Match not rated',
     seen: 'seen before',

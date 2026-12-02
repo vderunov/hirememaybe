@@ -32,6 +32,8 @@ export type SearchEvent =
   | { type: 'progress'; phase: Phase; step: number }
   // Jobs saved earlier in the run whose page the agent opened later: they are verified after all.
   | { type: 'verified'; urls: string[] }
+  // Jobs already in the tracker that the agent met on this run's pages and left alone, as asked.
+  | { type: 'known'; count: number }
 
 const nullableString = { anyOf: [{ type: 'string' }, { type: 'null' }] }
 
@@ -134,8 +136,10 @@ export function shorten(text: string, max: number) {
 // A page the provider fetched in this run: its text, lower-cased with collapsed spaces, and when it was retrieved.
 export type Page = { url: string; text: string; retrievedAt: number }
 
-export const newRun = (targets: { host: string; url: string }[]) => ({
+// known: URLs already in the tracker, which the agent was asked to skip.
+export const newRun = (targets: { host: string; url: string }[], known: string[] = []) => ({
   targets,
+  known,
   seen: new Set<string>(),
   pages: [] as Page[],
   saved: [] as Job[],
@@ -168,11 +172,16 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
 // At the end of a run, however it ended: the agent often opens a vacancy page after saving it.
 export function recheck(run: Run, onEvent: (event: SearchEvent) => void) {
   const urls = run.saved.filter(job => !job.verified && isVerified(job, run.pages)).map(job => job.url)
-  if (urls.length === 0) return
-  const verified = new Set(urls)
-  run.saved = run.saved.map(job => (verified.has(job.url) ? { ...job, verified: true } : job))
-  onEvent({ type: 'verified', urls })
-  onEvent({ type: 'log', text: t.agent.rechecked(urls.length), tone: 'ok' })
+  if (urls.length) {
+    const verified = new Set(urls)
+    run.saved = run.saved.map(job => (verified.has(job.url) ? { ...job, verified: true } : job))
+    onEvent({ type: 'verified', urls })
+    onEvent({ type: 'log', text: t.agent.rechecked(urls.length), tone: 'ok' })
+  }
+  // Known jobs that were on a page of this run and were not saved again: the user is told how many, so a run
+  // that found nothing new does not read as a failed one.
+  const count = run.known.filter(url => !run.seen.has(url) && isVerified({ url }, run.pages)).length
+  if (count) onEvent({ type: 'known', count })
 }
 
 // Checked on our side, not trusted from the model: a fresh page from this run must be the vacancy itself,

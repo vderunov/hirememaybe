@@ -5,6 +5,7 @@ import {
   exportCsv,
   exportJson,
   importJobs,
+  knownUrls,
   loadTracker,
   markVerified,
   remove,
@@ -49,6 +50,37 @@ test('a tracked job found again verified is no longer "may be closed"; status an
   expect(t['https://jobs.dou.ua/a']).toEqual({ ...before, verified: true })
   // Found again but not opened: a verified entry stays verified.
   expect(addFound(t, [{ ...job('https://jobs.dou.ua/a'), verified: false }])['https://jobs.dou.ua/a'].verified).toBe(true)
+})
+
+test('a tracked job found again takes the new match; status, note, dates and the rest stay', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-11-01T10:00:00Z'))
+  let t = addFound({}, [{ ...job('https://jobs.dou.ua/a'), matchReason: 'React, як ти хотів.' }])
+  t = update(t, 'https://jobs.dou.ua/a', { status: 'applied', note: 'HR Олена' })
+  const before = t['https://jobs.dou.ua/a']
+
+  vi.setSystemTime(new Date('2026-12-02T10:00:00Z'))
+  t = addFound(t, [{ ...job('https://jobs.dou.ua/a'), title: 'Renamed', matchScore: 45, matchReason: 'Node тут лише частково.' }])
+  expect(t['https://jobs.dou.ua/a']).toEqual({ ...before, matchScore: 45, matchReason: 'Node тут лише частково.' })
+  expect(before.foundAt).toBe('2026-11-01T10:00:00.000Z')
+
+  // A job saved without a score does not erase the match it had.
+  t = addFound(t, [{ ...job('https://jobs.dou.ua/a'), matchScore: 0, matchReason: '' }])
+  expect(t['https://jobs.dou.ua/a']).toEqual({ ...before, matchScore: 45, matchReason: 'Node тут лише частково.' })
+})
+
+test('a new match does not change how "may be closed" and "from a file" are cleared', () => {
+  const file = JSON.stringify({ jobs: [{ ...job('https://jobs.dou.ua/a'), verified: false, updatedAt: '2026-11-01T10:00:00Z' }] })
+  let t = importJobs({}, file).tracker
+  expect(t['https://jobs.dou.ua/a']).toMatchObject({ fromFile: true, verified: false, matchScore: 80 })
+  // Found here but not opened: on a chosen source now, still may be closed.
+  t = addFound(t, [{ ...job('https://jobs.dou.ua/a'), verified: false, matchScore: 60 }])
+  expect(t['https://jobs.dou.ua/a']).toMatchObject({ verified: false, matchScore: 60 })
+  expect('fromFile' in t['https://jobs.dou.ua/a']).toBe(false)
+  t = addFound(t, [{ ...job('https://jobs.dou.ua/a'), matchScore: 70 }])
+  expect(t['https://jobs.dou.ua/a']).toMatchObject({ verified: true, matchScore: 70 })
+  // The same URL twice in one batch stays one entry.
+  expect(Object.keys(addFound(t, [job('https://jobs.dou.ua/a'), job('https://jobs.dou.ua/a')]))).toHaveLength(1)
 })
 
 test('markVerified clears "may be closed" on known jobs and ignores unknown URLs', () => {
@@ -331,4 +363,27 @@ test('a comparison survives export and import; a broken one is dropped', () => {
   assert.deepEqual(importJobs({}, exportJson(t)).tracker['https://jobs.dou.ua/a'].fit, fit)
   const broken = JSON.stringify({ jobs: [{ ...job('https://jobs.dou.ua/b'), fit: { items: 'all of them' } }] })
   assert.equal('fit' in importJobs({}, broken).tracker['https://jobs.dou.ua/b'], false)
+})
+
+test("knownUrls: checked jobs on the run's sources, newest first; unverified and imported ones stay searchable", () => {
+  const at = (url: string, foundAt: string, patch = {}) => ({ [url]: { ...addFound({}, [job(url)])[url], foundAt, ...patch } })
+  const tracker = {
+    ...at('https://djinni.co/jobs/1', '2026-11-01T00:00:00.000Z'),
+    ...at('https://djinni.co/jobs/2', '2026-11-20T00:00:00.000Z', { status: 'rejected' as const }),
+    ...at('https://djinni.co/jobs/3', '2026-11-25T00:00:00.000Z', { verified: false }),
+    ...at('https://djinni.co/jobs/4', '2026-11-26T00:00:00.000Z', { fromFile: true as const }),
+    ...at('https://jobs.dou.ua/v/5', '2026-11-27T00:00:00.000Z'),
+  }
+  expect(knownUrls(tracker, [{ host: 'djinni.co', url: 'https://djinni.co' }])).toEqual([
+    'https://djinni.co/jobs/2',
+    'https://djinni.co/jobs/1',
+  ])
+})
+
+test('knownUrls stops at 100', () => {
+  const tracker = addFound(
+    {},
+    Array.from({ length: 120 }, (_, i) => job(`https://djinni.co/jobs/${i}`)),
+  )
+  expect(knownUrls(tracker, [{ host: 'djinni.co', url: 'https://djinni.co' }])).toHaveLength(100)
 })

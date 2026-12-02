@@ -32,6 +32,7 @@ export async function runSearch({
   model,
   criteria,
   sources,
+  known,
   signal,
   onEvent,
 }: {
@@ -39,6 +40,7 @@ export async function runSearch({
   model: string
   criteria: Criteria
   sources: Sources
+  known: string[]
   signal: AbortSignal
   onEvent: (event: SearchEvent) => void
 }) {
@@ -52,9 +54,9 @@ export async function runSearch({
   // Stable instructions go first as a developer message: the cached prefix of every turn.
   const input: OpenAI.Responses.ResponseInputItem[] = [
     { role: 'developer', content: SYSTEM },
-    { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10)) },
+    { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10), known) },
   ]
-  const run = newRun(targets)
+  const run = newRun(targets, known)
   let usage = emptyUsage()
   let retries = 0
 
