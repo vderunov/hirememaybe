@@ -304,6 +304,11 @@ a[aria-disabled="true"] {
   margin-top: 12px;
 }
 
+.sure {
+  /* biome-ignore lint/complexity/noImportantStyles: must beat the global .ghost hover colour */
+  color: var(--rose) !important;
+}
+
 .facts,
 .skills,
 .summary {

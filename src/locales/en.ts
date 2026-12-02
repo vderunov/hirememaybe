@@ -145,6 +145,8 @@ export const en: Messages = {
     years: n => `${n} ${n === 1 ? 'year' : 'years'} of experience`,
     edit: 'Edit',
     remove: 'Remove profile',
+    sure: 'Sure?',
+    sureHint: 'Press again to remove the profile and your edits in it',
     title: 'Role',
     titleBlank: 'Enter a role',
     seniority: 'Level',

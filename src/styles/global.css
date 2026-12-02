@@ -28,6 +28,11 @@ html {
   width: 100%;
 }
 
+/* Focused by script after a view change, only so screen readers start there: no ring around the whole page. */
+#main:focus {
+  outline: none;
+}
+
 body {
   font: 15px / 1.5 var(--sans);
   color: var(--text);

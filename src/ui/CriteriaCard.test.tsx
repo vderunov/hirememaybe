@@ -199,6 +199,8 @@ test('profile card: edit and remove', async () => {
   )
   await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: uk.profile.edit })))
   await userEvent.click(screen.getByRole('button', { name: uk.profile.remove }))
+  expect(state().profile).not.toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: `${uk.profile.sure} ${uk.profile.sureHint}` }))
   expect(state().profile).toBeNull()
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: uk.criteria.title }))
 })
@@ -216,15 +218,30 @@ test('API error while reading a document is shown', async () => {
   expect(state().profile).toBeNull()
 })
 
-test('a non-PDF file is rejected before any request', async () => {
+test('a non-PDF file is rejected before any request, with the error under the resume', async () => {
   const { fetchMock } = mockApi(profileReply(profileData))
-  setup()
+  setup(base({ modes: ['resume', 'prompt'] }))
   await userEvent.upload(
     document.querySelector('input[type=file]') as HTMLInputElement,
     new File(['hello'], 'cv.pdf', { type: 'application/pdf' }),
   )
-  expect((await screen.findByRole('alert')).textContent).toBe(uk.pdf.notPdf)
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(uk.pdf.notPdf)
   expect(fetchMock).not.toHaveBeenCalled()
+  // Next to the drop zone it is about, not after the request field below it.
+  const request = screen.getByLabelText(uk.criteria.prompt)
+  expect(alert.compareDocumentPosition(request) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('an error with the LinkedIn PDF is shown under LinkedIn, not under the resume', async () => {
+  mockApi(profileReply(profileData))
+  setup(base({ modes: ['resume', 'linkedin'] }))
+  const [resume, linkedin] = document.querySelectorAll('input[type=file]')
+  await userEvent.upload(linkedin as HTMLInputElement, new File(['hello'], 'Profile.pdf', { type: 'application/pdf' }))
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(uk.pdf.notPdf)
+  expect(resume.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(linkedin.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 test('module load failure is shown', async () => {

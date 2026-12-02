@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { uk } from './locales/uk.ts'
 import { apiError, json, message, mockApi, sse, text, toolUse } from './test/api.ts'
+import { CLEAR_PHRASE } from './ui/TrackerView.tsx'
 
 beforeEach(() => {
   // jsdom lacks these scrolling APIs.
@@ -143,7 +144,7 @@ test('remember and forget the key', async () => {
   expect(pill(uk.app.keyPill.empty)).toBeTruthy()
 })
 
-test('switching providers keeps a key for each and picks the provider’s default model', async () => {
+test('switching providers keeps a key and the last model for each', async () => {
   const user = await renderApp()
   await user.type(keyInput(), 'sk-ant-x')
   await user.click(screen.getByRole('button', { name: 'OpenAI' }))
@@ -153,10 +154,19 @@ test('switching providers keeps a key for each and picks the provider’s defaul
   expect(localStorage.getItem('hmm:v1:model')).toBe('gpt-6.2-sol')
 
   await user.type(keyInput(), 'sk-proj-y')
+  const model = () => (screen.getByRole('combobox', { name: new RegExp(uk.key.model) }) as HTMLSelectElement).value
+  await user.selectOptions(screen.getByRole('combobox', { name: new RegExp(uk.key.model) }), 'gpt-6-luna')
   await user.click(screen.getByRole('button', { name: 'Claude' }))
   expect(keyInput().value).toBe('sk-ant-x')
   expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
   expect(sessionStorage.getItem('hmm:v1:key:openai')).toBe('sk-proj-y')
+  // Claude was never given a model, so it gets its default; OpenAI gets back the one picked there.
+  expect(model()).toBe('claude-sonnet-5-5')
+  await user.selectOptions(screen.getByRole('combobox', { name: new RegExp(uk.key.model) }), 'claude-opus-5-5')
+  await user.click(screen.getByRole('button', { name: 'OpenAI' }))
+  expect(model()).toBe('gpt-6-luna')
+  await user.click(screen.getByRole('button', { name: 'Claude' }))
+  expect(model()).toBe('claude-opus-5-5')
 })
 
 test('a key pasted under the wrong provider moves with the switch', async () => {
@@ -230,6 +240,44 @@ test('search end to end: cards, tracker, seen jobs, status from a card', async (
 
   await user.click(tab(uk.app.tabSearch))
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(uk.app.heroStart + uk.app.heroAccent)
+})
+
+test('clearing the tracker also clears the finished search results', async () => {
+  mockApi(searchReplies([job(1, 'Senior React', 91)]))
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
+  await user.click(runButton())
+  expect(await screen.findByText('Готово.')).toBeTruthy()
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+
+  await user.click(tab(/Мої вакансії/))
+  await user.click(screen.getByRole('button', { name: uk.tracker.clearAll }))
+  await user.type(screen.getByRole('textbox', { name: `${uk.tracker.clearType} ${CLEAR_PHRASE}` }), `${CLEAR_PHRASE}{Enter}`)
+  await user.click(tab(uk.app.tabSearch))
+  expect(screen.queryAllByRole('article')).toHaveLength(0)
+  expect(screen.queryByText('Готово.')).toBeNull()
+})
+
+test('a search still running keeps its results when the tracker is emptied', async () => {
+  // The first turn saves a job; the second never answers, so the search stays running.
+  mockApi(body =>
+    (body.messages as unknown[]).length === 1
+      ? sse(message([toolUse('save_jobs', { jobs: [job(1, 'Senior React', 91)] })], 'tool_use'))
+      : new Promise<never>(() => {}),
+  )
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
+  await user.click(runButton())
+  expect(await screen.findByRole('article')).toBeTruthy()
+
+  await user.click(tab(/Мої вакансії/))
+  await user.click(screen.getByRole('button', { name: uk.tracker.clearAll }))
+  await user.type(screen.getByRole('textbox', { name: `${uk.tracker.clearType} ${CLEAR_PHRASE}` }), `${CLEAR_PHRASE}{Enter}`)
+  await user.click(tab(uk.app.tabSearch))
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  expect(runButton().textContent).toBe(uk.run.stop)
 })
 
 test('a job whose page the agent opens after saving it loses "may be closed" in the card and the tracker; others keep it', async () => {

@@ -22,6 +22,8 @@ export const ProfileCard = memo(function ProfileCard({
   onEditing?: (editing: boolean) => void
 }) {
   const [editing, setEditing] = useState(false)
+  // Removing loses the profile and every edit in it: the first press asks, the second removes.
+  const [confirming, setConfirming] = useState(false)
   const [draft, setDraft] = useState(profile)
   // Edited as plain lines: a fact may contain commas, so a chip input would split it.
   const [facts, setFacts] = useState('')
@@ -40,8 +42,10 @@ export const ProfileCard = memo(function ProfileCard({
   }, [editing, onEditing])
 
   if (!editing) {
+    const { seniority } = profile
     const facts = [
-      profile.seniority && profile.seniority[0].toUpperCase() + profile.seniority.slice(1),
+      // "Senior · Senior QA Engineer": the level is left out when the title already names it.
+      seniority && !new RegExp(`\\b${seniority}\\b`, 'i').test(profile.title) && seniority[0].toUpperCase() + seniority.slice(1),
       profile.title,
       profile.years != null && t.profile.years(profile.years),
       profile.location,
@@ -69,8 +73,21 @@ export const ProfileCard = memo(function ProfileCard({
           >
             {t.profile.edit}
           </button>
-          <button type="button" className="ghost" onClick={onRemove} aria-label={t.profile.remove} disabled={locked}>
-            ✕
+          <button
+            type="button"
+            className={`ghost ${confirming ? css.sure : ''}`}
+            onClick={() => (confirming ? onRemove() : setConfirming(true))}
+            onBlur={() => setConfirming(false)}
+            aria-label={confirming ? undefined : t.profile.remove}
+            disabled={locked}
+          >
+            {confirming ? (
+              <>
+                {t.profile.sure} <span className="sr-only">{t.profile.sureHint}</span>
+              </>
+            ) : (
+              '✕'
+            )}
           </button>
         </div>
         <p className={css.facts}>{facts.join(' · ')}</p>

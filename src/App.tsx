@@ -7,7 +7,7 @@ import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
 import { providerFor } from './providers/load.ts'
 import { PROVIDERS, type ProviderId } from './providers/registry.ts'
-import { keyFor, loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
+import { keyFor, lastModel, loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
 import { loadSources, markSearched, onSources, type Sources, saveSources, searchTargets } from './sources.ts'
 import {
   addFound,
@@ -93,6 +93,8 @@ export function App() {
     const next = fn(prev)
     // The first saved job is the moment the tracker starts to hold something worth keeping.
     if (Object.keys(prev).length === 0 && Object.keys(next).length > 0) keepStorage()
+    // Emptied (Clear all, or the last job deleted): the finished search's cards would point at nothing.
+    if (Object.keys(prev).length > 0 && Object.keys(next).length === 0) setRun(r => (r?.status === 'running' ? r : null))
     trackerRef.current = next
     setTracker(next)
     const saved = saveTracker(next)
@@ -237,12 +239,12 @@ export function App() {
     setStatus(s => (s.kind === 'empty' ? s : { kind: 'unchecked' }))
   }, [])
 
-  // Each provider keeps its own key; switching shows the next provider's key and its default model.
+  // Each provider keeps its own key; switching shows the next provider's key and the model last used with it.
   // A key passed along was pasted under the wrong provider: it moves to the next one.
   const updateProvider = useCallback(
     (next: ProviderId, moved?: string) => {
       current.current = null
-      const nextModel = PROVIDERS[next].models[0].id
+      const nextModel = lastModel(next)
       if (moved !== undefined) {
         saveKey(providerOf(model), '', remember)
         saveKey(next, moved, remember)

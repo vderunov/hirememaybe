@@ -44,7 +44,8 @@ export const CriteriaCard = memo(function CriteriaCard({
   onKeyWorks: () => void
 }) {
   const [busy, setBusy] = useState<'resume' | 'linkedin' | null>(null)
-  const [error, setError] = useState('')
+  // Shown under the block it came from, not at the end of the card.
+  const [error, setError] = useState<{ source: ProfileInput['source']; text: string } | null>(null)
   // The profile form is open: a read now would be merged into the profile the form is about to overwrite.
   const [editing, setEditing] = useState(false)
   // What the last successful read did, shown under the drop zone and as a flash on the profile card.
@@ -60,7 +61,7 @@ export const CriteriaCard = memo(function CriteriaCard({
 
   const read = async (input: ProfileInput) => {
     setBusy(input.source)
-    setError('')
+    setError(null)
     setDone(null)
     try {
       const previous = criteria.profile
@@ -76,22 +77,22 @@ export const CriteriaCard = memo(function CriteriaCard({
         setDone({ source: input.source, kind, added, at: Date.now() })
         onChange({ profile: result.profile })
         onKeyWorks()
-      } else setError(result.message)
+      } else setError({ source: input.source, text: result.message })
     } catch {
-      setError(t.moduleFailed)
+      setError({ source: input.source, text: t.moduleFailed })
     } finally {
       setBusy(null)
     }
   }
 
-  const docProps = {
+  const docProps = (source: ProfileInput['source']) => ({
     disabled: !hasKey || busy !== null || editing,
     needKey: !hasKey,
     onError: (message: string) => {
-      setError(message)
+      setError({ source, text: message })
       setDone(null)
     },
-  }
+  })
 
   return (
     <section className="card" aria-labelledby={`${id}-title`} data-step="criteria">
@@ -181,9 +182,10 @@ export const CriteriaCard = memo(function CriteriaCard({
             label={criteria.profile?.sources.includes('resume') ? t.criteria.resumeNew : t.criteria.resumeDrop}
             busy={busy === 'resume'}
             onPdf={pdf => read({ source: 'resume', pdf })}
-            {...docProps}
+            {...docProps('resume')}
           />
           <Done done={done?.source === 'resume' ? done : null} />
+          {error?.source === 'resume' && <DocError text={error.text} />}
           <p className="note">{t.criteria.resumeNote}</p>
         </div>
       )}
@@ -194,9 +196,10 @@ export const CriteriaCard = memo(function CriteriaCard({
             busy={busy === 'linkedin'}
             again={criteria.profile?.sources.includes('linkedin') ?? false}
             onInput={read}
-            {...docProps}
+            {...docProps('linkedin')}
           />
           <Done done={done?.source === 'linkedin' ? done : null} />
+          {error?.source === 'linkedin' && <DocError text={error.text} />}
         </div>
       )}
 
@@ -216,15 +219,17 @@ export const CriteriaCard = memo(function CriteriaCard({
           />
         </div>
       )}
-
-      {error && (
-        <p className={css.error} role="alert">
-          {error}
-        </p>
-      )}
     </section>
   )
 })
+
+function DocError({ text }: { text: string }) {
+  return (
+    <p className={css.error} role="alert">
+      {text}
+    </p>
+  )
+}
 
 // Always mounted: a status region that appears together with its text is often not announced.
 type DoneKind = 'created' | 'replaced' | 'updated'

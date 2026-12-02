@@ -58,10 +58,24 @@ test('view: null years is left out', () => {
   expect(screen.getByText('Frontend Developer')).toBeTruthy()
 })
 
-test('remove', async () => {
+test('remove asks once more; leaving the button cancels', async () => {
   const { onRemove } = setup()
   await userEvent.click(screen.getByRole('button', { name: uk.profile.remove }))
+  expect(onRemove).not.toHaveBeenCalled()
+  // Focus moves away: the question is withdrawn and the next press asks again.
+  await userEvent.tab()
+  expect(screen.queryByText(uk.profile.sure, { exact: false })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.remove }))
+  await userEvent.click(screen.getByRole('button', { name: `${uk.profile.sure} ${uk.profile.sureHint}` }))
   expect(onRemove).toHaveBeenCalledOnce()
+})
+
+test('the level is not repeated when the title already names it', () => {
+  setup({ ...profile, title: 'Senior QA Automation Engineer' })
+  expect(screen.getByText(`Senior QA Automation Engineer · ${uk.profile.years(6)} · Київ · English B2`)).toBeTruthy()
+  // A word that only contains the level is not the level.
+  setup({ ...profile, seniority: 'lead', title: 'Leading Engineer' })
+  expect(screen.getByText(`Lead · Leading Engineer · ${uk.profile.years(6)} · Київ · English B2`)).toBeTruthy()
 })
 
 test('edit and save: trims, clears empty location and years, edits chips and summary', async () => {

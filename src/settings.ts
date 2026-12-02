@@ -75,7 +75,14 @@ export function saveKey(provider: ProviderId, apiKey: string, remember: boolean)
 export function saveModel(model: ModelId) {
   try {
     localStorage.setItem(MODEL, model)
+    localStorage.setItem(`${MODEL}:${providerOf(model)}`, model)
   } catch {
     // Blocked storage: the choice lasts until reload.
   }
+}
+
+// The model last chosen with this provider, or its first one.
+export function lastModel(provider: ProviderId) {
+  const saved = modelInfo(read(`${MODEL}:${provider}`) ?? '')
+  return saved.provider === provider ? saved.id : PROVIDERS[provider].models[0].id
 }

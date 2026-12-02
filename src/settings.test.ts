@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { keyFor, loadKey, loadSettings, MODELS, providerOf, providerOfKey, saveKey, saveModel } from './settings.ts'
+import { keyFor, lastModel, loadKey, loadSettings, MODELS, providerOf, providerOfKey, saveKey, saveModel } from './settings.ts'
 
 const CLAUDE = 'hmm:v1:key:anthropic'
 const OPENAI = 'hmm:v1:key:openai'
@@ -64,6 +64,16 @@ test('model choice is saved; unknown stored model falls back to the default', ()
   expect(loadSettings().model).toBe('claude-haiku-5-5')
   localStorage.setItem('hmm:v1:model', 'gpt-whatever')
   expect(loadSettings().model).toBe('claude-sonnet-5-5')
+})
+
+test('each provider remembers its last model; nothing saved or another provider’s model gives the default', () => {
+  expect(lastModel('openai')).toBe('gpt-6.2-sol')
+  saveModel('gpt-6-luna')
+  saveModel('claude-opus-5-5')
+  expect(lastModel('openai')).toBe('gpt-6-luna')
+  expect(lastModel('anthropic')).toBe('claude-opus-5-5')
+  localStorage.setItem('hmm:v1:model:openai', 'claude-haiku-5-5')
+  expect(lastModel('openai')).toBe('gpt-6.2-sol')
 })
 
 test('providerOf and providerOfKey', () => {
