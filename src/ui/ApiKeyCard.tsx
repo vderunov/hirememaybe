@@ -52,10 +52,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
         </div>
       </div>
 
-      <p id={`${id}-provider`} className={css.hint}>
-        {t.key.provider}
-      </p>
-      <fieldset className={css.providers} aria-labelledby={`${id}-provider`}>
+      <fieldset className={css.providers} aria-label={t.key.provider}>
         {PROVIDER_IDS.map(p => (
           <button key={p} type="button" aria-pressed={p === provider} onClick={() => p !== provider && onProvider(p)}>
             {PROVIDERS[p].label}

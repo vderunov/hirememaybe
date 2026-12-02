@@ -116,8 +116,8 @@ test('plural-aware strings pick the right Ukrainian form', () => {
 })
 
 test('unconfirmed company names: singular uses її, plural їх', () => {
-  expect(uk.run.unconfirmed(1)).toBe('1 назву компанії не підтверджено — її пропущу.')
-  expect(uk.run.unconfirmed(3)).toBe('3 назви компаній не підтверджено — їх пропущу.')
+  expect(uk.run.unconfirmed(1)).toBe('1 назву компанії не підтверджено, пропущу її.')
+  expect(uk.run.unconfirmed(3)).toBe('3 назви компаній не підтверджено, пропущу їх.')
 })
 
 test('profile read results in both languages', () => {
