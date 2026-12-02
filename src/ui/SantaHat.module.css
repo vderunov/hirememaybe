@@ -1,38 +1,52 @@
 /* Sits on the top-left corner of the heading, which is where its first letter is.
-   Sized in em, so it scales with the heading. Only transform and opacity move: compositor only.
-   Reduced motion is handled globally: the hat then just sits still. */
+   Sized in em, so it scales with the heading. Only transform and opacity move.
+   Reduced motion is handled globally: the hat then just sits still.
+
+   Measured in Chrome, each of these puts the animation back on the main thread (a style
+   recalculation on every frame, forever), so keep all three:
+   - the moving boxes are HTML, not the <svg> itself;
+   - one animation per box: the outer one lands once, the inner one nods;
+   - angles are written out, no var() inside keyframes. */
 .hat {
-  --tilt: -16deg;
   position: absolute;
   left: -0.17em;
   top: -0.3em;
   width: 0.62em;
   pointer-events: none;
   transform-origin: 40% 85%;
-  transform: rotate(var(--tilt));
-  /* Lands once, then nods every few seconds. */
-  animation:
-    land 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards,
-    nod 7s ease-in-out 1s infinite;
+  animation: land 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards;
+
+  & span {
+    display: block;
+    transform-origin: 40% 85%;
+    transform: rotate(-16deg);
+    animation: nod 7s ease-in-out 1s infinite;
+  }
+
+  & svg {
+    display: block;
+    width: 100%;
+  }
 }
 
 @keyframes land {
   from {
     opacity: 0;
-    transform: translateY(-0.5em) rotate(-40deg);
+    transform: translateY(-0.5em) rotate(-24deg);
   }
 }
 
+/* Still most of the time, a short nod near the end of each cycle. */
 @keyframes nod {
   0%,
   80%,
   100% {
-    transform: rotate(var(--tilt));
+    transform: rotate(-16deg);
   }
   86% {
-    transform: rotate(calc(var(--tilt) - 6deg));
+    transform: rotate(-22deg);
   }
   93% {
-    transform: rotate(calc(var(--tilt) + 3deg));
+    transform: rotate(-13deg);
   }
 }
