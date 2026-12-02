@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { SYSTEM, userMessage } from '../../agent/prompt.ts'
+import { searchSystem, userMessage } from '../../agent/prompt.ts'
 import { finalSummary, overLimit, type Page, SAVE_JOBS, type SearchEvent, saveJobs } from '../../agent/search.ts'
 import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
@@ -14,6 +14,11 @@ const saveJobsTool = {
   eager_input_streaming: true,
   input_schema: SAVE_JOBS.schema,
 }
+
+// Claude's per-request tool limits are reset on every response; the agent should carry on, not stop.
+const SYSTEM = searchSystem([
+  'Each of your responses can open only about 10 pages. If a fetch fails with max_uses_exceeded, call save_jobs with what you have so far (an empty list is fine): the limit resets on your next response, so you can go on with the remaining sources.',
+])
 
 const MAX_TURNS = 20
 const TASK_BUDGET = 200_000

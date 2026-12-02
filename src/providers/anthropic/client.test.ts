@@ -16,12 +16,12 @@ describe('checkKey', () => {
 
   test.each([
     [401, 'authentication_error', uk.errors.auth],
-    [402, 'billing_error', uk.errors.payment],
-    [403, 'permission_error', uk.errors.permission],
+    [402, 'billing_error', uk.errors.payment('Claude Console')],
+    [403, 'permission_error', uk.errors.permission('Claude Console')],
     [404, 'not_found_error', uk.errors.notFound],
     [429, 'rate_limit_error', uk.errors.rateLimit],
-    [500, 'api_error', uk.errors.overloaded],
-    [529, 'overloaded_error', uk.errors.overloaded],
+    [500, 'api_error', uk.errors.overloaded('Claude')],
+    [529, 'overloaded_error', uk.errors.overloaded('Claude')],
     [400, 'invalid_request_error', uk.errors.api(400, 'error')],
   ])('maps HTTP %i to a readable message', async (status, type, text) => {
     mockApi(apiError(status, type))
@@ -30,7 +30,10 @@ describe('checkKey', () => {
 
   test('network failure', async () => {
     mockApi(new TypeError('Failed to fetch'))
-    expect(await checkKey('sk-ant-x', 'claude-sonnet-5-5')).toEqual({ ok: false, message: uk.errors.connection })
+    expect(await checkKey('sk-ant-x', 'claude-sonnet-5-5')).toEqual({
+      ok: false,
+      message: uk.errors.connection('api.anthropic.com'),
+    })
   }, 15_000)
 })
 

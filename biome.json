@@ -24,7 +24,8 @@
           "level": "error",
           "options": {
             "paths": {
-              "@anthropic-ai/sdk": "Only src/providers/anthropic talks to the Claude API: go through providerFor() in src/providers/load.ts."
+              "@anthropic-ai/sdk": "Only src/providers/anthropic talks to the Claude API: go through providerFor() in src/providers/load.ts.",
+              "openai": "Only src/providers/openai talks to the OpenAI API: go through providerFor() in src/providers/load.ts."
             }
           }
         }
@@ -70,7 +71,31 @@
       "linter": {
         "rules": {
           "style": {
-            "noRestrictedImports": "off"
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "openai": "Only src/providers/openai talks to the OpenAI API: go through providerFor() in src/providers/load.ts."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/providers/openai/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@anthropic-ai/sdk": "Only src/providers/anthropic talks to the Claude API: go through providerFor() in src/providers/load.ts."
+                }
+              }
+            }
           }
         }
       }

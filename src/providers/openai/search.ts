@@ -1,0 +1,175 @@
+import OpenAI from 'openai'
+import { searchSystem, userMessage } from '../../agent/prompt.ts'
+import { finalSummary, overLimit, type Page, type Phase, SAVE_JOBS, type SearchEvent, saveJobs } from '../../agent/search.ts'
+import type { Criteria } from '../../criteria.ts'
+import { t } from '../../i18n.ts'
+import { emptyUsage } from '../../lib/cost.ts'
+import { allowedDomains, type Sources, searchTargets } from '../../sources.ts'
+import { addUsage, createClient, describeError, refused } from './client.ts'
+
+type Item = OpenAI.Responses.ResponseOutputItem
+
+// The app sees which pages the search tool opened, not their text: only an opened vacancy page vouches for it.
+const SYSTEM = searchSystem([
+  'Web search opens pages for you. Before you save a vacancy, open its own page whenever you can: a vacancy counts as checked only if its page was opened in this run.',
+])
+
+const MAX_TURNS = 20
+// Tool calls per request. The per-run limits are enforced in overLimit from the calls counted in each response.
+const MAX_TOOL_CALLS = 14
+
+export async function runSearch({
+  apiKey,
+  model,
+  criteria,
+  sources,
+  signal,
+  onEvent,
+}: {
+  apiKey: string
+  model: string
+  criteria: Criteria
+  sources: Sources
+  signal: AbortSignal
+  onEvent: (event: SearchEvent) => void
+}) {
+  const client = createClient(apiKey)
+  const targets = searchTargets(sources)
+  const tools: OpenAI.Responses.Tool[] = [
+    { type: 'web_search', filters: { allowed_domains: allowedDomains(sources) } },
+    { type: 'function', name: SAVE_JOBS.name, description: SAVE_JOBS.description, parameters: SAVE_JOBS.schema, strict: true },
+  ]
+  // Stable instructions go first as a developer message: the cached prefix of every turn.
+  const input: OpenAI.Responses.ResponseInputItem[] = [
+    { role: 'developer', content: SYSTEM },
+    { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10)) },
+  ]
+  const seen = new Set<string>()
+  const pages: Page[] = []
+  let usage = emptyUsage()
+  let retries = 0
+
+  try {
+    for (let turn = 0; turn < MAX_TURNS; turn++) {
+      if (overLimit(usage, seen.size, model)) return { ok: true as const, usage, summary: t.agent.limitReached }
+      // Nothing is stored on OpenAI's side: each turn resends the whole conversation, reasoning included.
+      const stream = client.responses.stream(
+        {
+          model,
+          input,
+          tools,
+          store: false,
+          reasoning: { effort: 'medium' },
+          max_output_tokens: 16_000,
+          max_tool_calls: MAX_TOOL_CALLS,
+        },
+        { signal },
+      )
+      onEvent({ type: 'progress', phase: 'thinking', step: turn + 1 })
+      stream.on('response.output_item.added', event => {
+        const phase = phaseOf(event.item)
+        if (phase) onEvent({ type: 'progress', phase, step: turn + 1 })
+      })
+      stream.on('response.output_item.done', event => logItem(event.item, onEvent))
+
+      let response: OpenAI.Responses.ParsedResponse<unknown>
+      try {
+        response = await stream.finalResponse()
+        retries = 0
+      } catch (error) {
+        // A dropped connection mid-stream, or strict tool arguments that do not parse (the SDK parses them),
+        // reject with a plain error: retry the turn. API errors are not retried here.
+        if (error instanceof OpenAI.APIError || retries++ >= 2) throw error
+        onEvent({ type: 'log', text: t.agent.retrying, tone: 'warn' })
+        turn--
+        continue
+      }
+
+      const output = response.output
+      usage = addUsage(usage, response.usage, countTools(output))
+      collectPages(output, pages)
+      onEvent({ type: 'usage', usage })
+
+      if (response.status === 'failed') return { ok: false as const, usage, message: describeFailure(response) }
+      if (refused(output)) return { ok: false as const, usage, message: t.agent.refused }
+
+      const calls = output.filter(item => item.type === 'function_call')
+      if (calls.length === 0) {
+        // Only the text after the last tool activity: earlier messages are the model's running notes.
+        const lastTool = output.findLastIndex(item => item.type !== 'message' && item.type !== 'reasoning')
+        const summary = output
+          .slice(lastTool + 1)
+          .flatMap(item => (item.type === 'message' ? item.content : []))
+          .flatMap(c => (c.type === 'output_text' ? [c.text.trim()] : []))
+          .join('\n\n')
+        return { ok: true as const, usage, summary: finalSummary(summary) }
+      }
+      if (response.status === 'incomplete') return { ok: false as const, usage, message: t.agent.cutOff }
+
+      input.push(...(output as OpenAI.Responses.ResponseInputItem[]))
+      for (const call of calls) {
+        if (call.name !== SAVE_JOBS.name) {
+          input.push({ type: 'function_call_output', call_id: call.call_id, output: 'Unknown tool' })
+          continue
+        }
+        input.push({
+          type: 'function_call_output',
+          call_id: call.call_id,
+          output: saveJobs(call.parsed_arguments, { targets, seen, pages }, onEvent),
+        })
+      }
+    }
+    return { ok: true as const, usage, summary: t.agent.turnLimit }
+  } catch (error) {
+    if (error instanceof OpenAI.APIUserAbortError || signal.aborted)
+      return { ok: true as const, usage, summary: t.agent.stopped, stopped: true }
+    return { ok: false as const, usage, message: describeError(error) }
+  }
+}
+
+function phaseOf(item: { type: string }): Phase | null {
+  if (item.type === 'reasoning') return 'thinking'
+  if (item.type === 'web_search_call') return 'searching'
+  if (item.type === 'function_call') return 'saving'
+  if (item.type === 'message') return 'writing'
+  return null
+}
+
+const actionOf = (item: Item) => (item.type === 'web_search_call' ? item.action : undefined)
+
+// Billed searches and opened pages, for the per-run limits and the cost estimate.
+function countTools(output: Item[]) {
+  const actions = output.map(actionOf)
+  return {
+    searches: actions.filter(a => a?.type === 'search').length,
+    fetches: actions.filter(a => a?.type === 'open_page').length,
+  }
+}
+
+// A page the web search tool opened in this run was fetched live, so a job at exactly that URL counts as seen.
+// The tool does not return the page text, so a listing that links to a job cannot vouch for it.
+function collectPages(output: Item[], pages: Page[]) {
+  for (const item of output) {
+    const action = actionOf(item)
+    if (item.type !== 'web_search_call' || item.status !== 'completed' || action?.type !== 'open_page' || !action.url) continue
+    pages.push({ url: action.url, text: '', retrievedAt: Date.now() })
+  }
+}
+
+function logItem(item: Item, onEvent: (e: SearchEvent) => void) {
+  if (item.type !== 'web_search_call') return
+  if (item.status === 'failed') {
+    onEvent({ type: 'log', text: t.agent.searchFailed(item.status), tone: 'warn' })
+    return
+  }
+  const action = item.action
+  const query = action?.type === 'search' ? (action.query ?? action.queries?.join(' · ')) : undefined
+  if (query) onEvent({ type: 'log', text: t.agent.searching(query) })
+  if (action?.type === 'open_page' && action.url)
+    onEvent({ type: 'log', text: t.agent.opening(action.url.replace(/^https?:\/\//, '').slice(0, 90)) })
+}
+
+function describeFailure(response: OpenAI.Responses.ParsedResponse<unknown>) {
+  const detail = response.error?.message
+  return t.errors.api(undefined, typeof detail === 'string' ? detail.slice(0, 200) : undefined)
+}

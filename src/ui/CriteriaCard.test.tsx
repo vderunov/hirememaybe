@@ -165,7 +165,7 @@ test('API error while reading a document is shown', async () => {
   mockApi(apiError(402, 'billing_error'))
   const { state } = setup()
   await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
-  expect((await screen.findByRole('alert')).textContent).toBe(uk.errors.payment)
+  expect((await screen.findByRole('alert')).textContent).toBe(uk.errors.payment('Claude Console'))
   expect(state().profile).toBeNull()
 })
 

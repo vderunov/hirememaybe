@@ -1,0 +1,60 @@
+import OpenAI from 'openai'
+import { t } from '../../i18n.ts'
+import type { Usage } from '../../lib/cost.ts'
+import { PROVIDERS } from '../registry.ts'
+
+const { label, host, console } = PROVIDERS.openai
+
+// The user brings their own key, so calling the API straight from the browser is intended here.
+export const createClient = (apiKey: string) => new OpenAI({ apiKey, dangerouslyAllowBrowser: true })
+
+// Free check: fetching model info costs no tokens but proves the key works and has access to the model.
+export async function checkKey(apiKey: string, model: string) {
+  try {
+    await createClient(apiKey).models.retrieve(model)
+    return { ok: true as const }
+  } catch (error) {
+    return { ok: false as const, message: describeError(error) }
+  }
+}
+
+export function describeError(error: unknown) {
+  if (error instanceof OpenAI.AuthenticationError) return t.errors.auth
+  // OpenAI reports an empty balance as 429 with this code, not as a payment error.
+  if (error instanceof OpenAI.RateLimitError)
+    return error.code === 'insufficient_quota' ? t.errors.payment(console) : t.errors.rateLimit
+  if (error instanceof OpenAI.PermissionDeniedError) return t.errors.permission(console)
+  if (error instanceof OpenAI.NotFoundError) return t.errors.notFound
+  if (error instanceof OpenAI.APIConnectionError) return t.errors.connection(host)
+  if (error instanceof OpenAI.InternalServerError) return t.errors.overloaded(label)
+  if (error instanceof OpenAI.APIError) {
+    const detail = (error.error as { message?: unknown } | undefined)?.message
+    return t.errors.api(error.status, typeof detail === 'string' ? detail.slice(0, 200) : undefined)
+  }
+  return t.errors.unknown
+}
+
+// A safety refusal comes back as a refusal part inside a message, not as a stop reason.
+export const refused = (output: OpenAI.Responses.ResponseOutputItem[]) =>
+  output.some(item => item.type === 'message' && item.content.some(c => c.type === 'refusal'))
+
+type ApiUsage = {
+  input_tokens: number
+  output_tokens: number
+  input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number } | null
+}
+
+// input_tokens includes the cached and the cache-written tokens; Usage keeps the three apart.
+// Web searches and opened pages are not in the usage report: the search loop counts them from the output.
+export function addUsage(sum: Usage, u: ApiUsage | null | undefined, tools = { searches: 0, fetches: 0 }) {
+  const cached = u?.input_tokens_details?.cached_tokens ?? 0
+  const written = u?.input_tokens_details?.cache_write_tokens ?? 0
+  return {
+    input: sum.input + (u ? u.input_tokens - cached - written : 0),
+    output: sum.output + (u?.output_tokens ?? 0),
+    cacheWrite: sum.cacheWrite + written,
+    cacheRead: sum.cacheRead + cached,
+    webSearches: sum.webSearches + tools.searches,
+    webFetches: sum.webFetches + tools.fetches,
+  }
+}

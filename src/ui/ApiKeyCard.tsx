@@ -1,6 +1,7 @@
 import { memo, useId, useState } from 'react'
 import { t } from '../i18n.ts'
-import { MODELS, type ModelId } from '../settings.ts'
+import { PROVIDER_IDS, PROVIDERS, type ProviderId } from '../providers/registry.ts'
+import { MODELS, type ModelId, providerOf, providerOfKey } from '../settings.ts'
 import css from './ApiKeyCard.module.css'
 import { Icon } from './Icon.tsx'
 
@@ -14,6 +15,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
   onKey,
   onRemember,
   onModel,
+  onProvider,
   onCheck,
   onForget,
 }: {
@@ -24,6 +26,8 @@ export const ApiKeyCard = memo(function ApiKeyCard({
   onKey: (apiKey: string) => void
   onRemember: (remember: boolean) => void
   onModel: (model: ModelId) => void
+  // With a key: the key pasted here belongs to that provider, so it moves along.
+  onProvider: (provider: ProviderId, key?: string) => void
   onCheck: () => void
   onForget: () => void
 }) {
@@ -31,7 +35,12 @@ export const ApiKeyCard = memo(function ApiKeyCard({
   // A cleared key hides the field again, so the next key pasted in is not shown in clear text.
   if (!apiKey && visible) setVisible(false)
   const id = useId()
-  const looksWrong = apiKey !== '' && !apiKey.startsWith('sk-ant-')
+  const provider = providerOf(model)
+  const info = PROVIDERS[provider]
+  // A key that matches another provider better: offer to switch rather than switching under the user.
+  const keyProvider = apiKey ? providerOfKey(apiKey) : provider
+  const other = keyProvider !== provider && keyProvider !== null ? keyProvider : null
+  const looksWrong = keyProvider === null
 
   return (
     <section className="card" aria-labelledby={`${id}-title`} data-step="key">
@@ -43,8 +52,19 @@ export const ApiKeyCard = memo(function ApiKeyCard({
         </div>
       </div>
 
+      <p id={`${id}-provider`} className={css.hint}>
+        {t.key.provider}
+      </p>
+      <fieldset className={css.providers} aria-labelledby={`${id}-provider`}>
+        {PROVIDER_IDS.map(p => (
+          <button key={p} type="button" aria-pressed={p === provider} onClick={() => p !== provider && onProvider(p)}>
+            {PROVIDERS[p].label}
+          </button>
+        ))}
+      </fieldset>
+
       <label className="lbl" htmlFor={`${id}-key`}>
-        API key
+        {t.key.label(info.label)}
       </label>
       <form
         className={`field ${status.kind === 'error' ? css.bad : ''} ${status.kind === 'ok' ? css.good : ''}`}
@@ -58,7 +78,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
           type={visible ? 'text' : 'password'}
           value={apiKey}
           onChange={e => onKey(e.target.value.trim())}
-          placeholder="sk-ant-…"
+          placeholder={`${info.keyPrefix}…`}
           autoComplete="off"
           spellCheck={false}
           aria-describedby={`${id}-status`}
@@ -76,7 +96,15 @@ export const ApiKeyCard = memo(function ApiKeyCard({
       <p id={`${id}-status`} className={css.status} role="status" data-kind={status.kind}>
         {status.kind === 'ok' && t.key.works}
         {status.kind === 'error' && status.message}
-        {status.kind === 'unchecked' && (looksWrong ? t.key.looksWrong : '')}
+        {status.kind === 'unchecked' && looksWrong && t.key.looksWrong(info.label, info.keyPrefix)}
+        {status.kind !== 'checking' && other && (
+          <>
+            {t.key.looksLike(PROVIDERS[other].label)}{' '}
+            <button type="button" className={css.link} onClick={() => onProvider(other, apiKey)}>
+              {t.key.switchTo(PROVIDERS[other].label)}
+            </button>
+          </>
+        )}
       </p>
 
       <div className="row">
@@ -100,7 +128,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
         <label className="check">
           {t.key.model}
           <select value={model} onChange={e => onModel(e.target.value as ModelId)}>
-            {MODELS.map(m => (
+            {MODELS.filter(m => m.provider === provider).map(m => (
               <option key={m.id} value={m.id}>
                 {m.label} — {t.models[m.note]}
               </option>
@@ -109,9 +137,10 @@ export const ApiKeyCard = memo(function ApiKeyCard({
         </label>
       </div>
 
+      {!info.readsPages && <p className="note">{t.key.pagesHidden(info.label)}</p>}
       <p className="note">
-        <Icon name="lock" /> {t.key.privacy} ·{' '}
-        <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">
+        <Icon name="lock" /> {t.key.privacy(info.host)} ·{' '}
+        <a href={info.keysUrl} target="_blank" rel="noopener noreferrer">
           {t.key.createKey}
         </a>
       </p>

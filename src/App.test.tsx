@@ -24,7 +24,7 @@ async function renderApp() {
   return userEvent.setup()
 }
 
-const keyInput = () => screen.getByLabelText('API key') as HTMLInputElement
+const keyInput = () => screen.getByLabelText(/^API ключ/) as HTMLInputElement
 const pill = (text: string) => screen.getByText(text, { selector: 'span' })
 const tab = (name: RegExp | string) => screen.getByRole('button', { name })
 const runButton = () => within(screen.getByRole('complementary')).getByRole('button')
@@ -115,14 +115,40 @@ test('changing the model resets a checked key; with no key it stays empty', asyn
 test('remember and forget the key', async () => {
   const user = await renderApp()
   await user.type(keyInput(), 'sk-ant-x')
-  expect(sessionStorage.getItem('hmm:v1:apiKey')).toBe('sk-ant-x')
+  expect(sessionStorage.getItem('hmm:v1:key:anthropic')).toBe('sk-ant-x')
   await user.click(screen.getByLabelText(uk.key.remember))
-  expect(localStorage.getItem('hmm:v1:apiKey')).toBe('sk-ant-x')
-  expect(sessionStorage.getItem('hmm:v1:apiKey')).toBeNull()
+  expect(localStorage.getItem('hmm:v1:key:anthropic')).toBe('sk-ant-x')
+  expect(sessionStorage.getItem('hmm:v1:key:anthropic')).toBeNull()
   await user.click(screen.getByRole('button', { name: uk.key.forget }))
   expect(keyInput().value).toBe('')
-  expect(localStorage.getItem('hmm:v1:apiKey')).toBeNull()
+  expect(localStorage.getItem('hmm:v1:key:anthropic')).toBeNull()
   expect(pill(uk.app.keyPill.empty)).toBeTruthy()
+})
+
+test('switching providers keeps a key for each and picks the provider’s default model', async () => {
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.click(screen.getByRole('button', { name: 'OpenAI' }))
+  expect(keyInput().value).toBe('')
+  expect(pill(uk.app.keyPill.empty)).toBeTruthy()
+  expect((screen.getByRole('combobox', { name: new RegExp(uk.key.model) }) as HTMLSelectElement).value).toBe('gpt-6.2-sol')
+  expect(localStorage.getItem('hmm:v1:model')).toBe('gpt-6.2-sol')
+
+  await user.type(keyInput(), 'sk-proj-y')
+  await user.click(screen.getByRole('button', { name: 'Claude' }))
+  expect(keyInput().value).toBe('sk-ant-x')
+  expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
+  expect(sessionStorage.getItem('hmm:v1:key:openai')).toBe('sk-proj-y')
+})
+
+test('a key pasted under the wrong provider moves with the switch', async () => {
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-proj-y')
+  await user.click(screen.getByRole('button', { name: uk.key.switchTo('OpenAI') }))
+  expect(screen.getByRole('button', { name: 'OpenAI' }).getAttribute('aria-pressed')).toBe('true')
+  expect(keyInput().value).toBe('sk-proj-y')
+  expect(sessionStorage.getItem('hmm:v1:key:anthropic')).toBeNull()
+  expect(sessionStorage.getItem('hmm:v1:key:openai')).toBe('sk-proj-y')
 })
 
 test('search end to end: cards, tracker, seen jobs, status from a card', async () => {

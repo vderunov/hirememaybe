@@ -123,6 +123,9 @@ describe('resolveCompanies', () => {
 
   test('API errors are described', async () => {
     mockApi(apiError(402, 'billing_error'))
-    expect(await resolveCompanies('k', 'claude-sonnet-5-5', ['A'])).toEqual({ ok: false, message: uk.errors.payment })
+    expect(await resolveCompanies('k', 'claude-sonnet-5-5', ['A'])).toEqual({
+      ok: false,
+      message: uk.errors.payment('Claude Console'),
+    })
   })
 })

@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest'
-import { loadSettings, MODELS, saveKey, saveModel } from './settings.ts'
+import { loadKey, loadSettings, MODELS, providerOf, providerOfKey, saveKey, saveModel } from './settings.ts'
+
+const CLAUDE = 'hmm:v1:key:anthropic'
+const OPENAI = 'hmm:v1:key:openai'
 
 test('defaults: no key, not remembered, Sonnet 5.5', () => {
   expect(loadSettings()).toEqual({ apiKey: '', remember: false, model: 'claude-sonnet-5-5' })
@@ -7,29 +10,53 @@ test('defaults: no key, not remembered, Sonnet 5.5', () => {
 })
 
 test('key goes to sessionStorage unless remembered', () => {
-  saveKey('sk-ant-1', false)
-  expect(sessionStorage.getItem('hmm:v1:apiKey')).toBe('sk-ant-1')
-  expect(localStorage.getItem('hmm:v1:apiKey')).toBeNull()
+  saveKey('anthropic', 'sk-ant-1', false)
+  expect(sessionStorage.getItem(CLAUDE)).toBe('sk-ant-1')
+  expect(localStorage.getItem(CLAUDE)).toBeNull()
   expect(loadSettings()).toMatchObject({ apiKey: 'sk-ant-1', remember: false })
 })
 
-test('remembered key moves to localStorage and back', () => {
-  saveKey('sk-ant-1', true)
-  expect(localStorage.getItem('hmm:v1:apiKey')).toBe('sk-ant-1')
-  expect(sessionStorage.getItem('hmm:v1:apiKey')).toBeNull()
+test('"remember" moves every provider’s key to localStorage and back', () => {
+  saveKey('openai', 'sk-proj-1', false)
+  saveKey('anthropic', 'sk-ant-1', true)
+  expect(localStorage.getItem(CLAUDE)).toBe('sk-ant-1')
+  expect(localStorage.getItem(OPENAI)).toBe('sk-proj-1')
+  expect(sessionStorage.getItem(OPENAI)).toBeNull()
   expect(loadSettings()).toMatchObject({ apiKey: 'sk-ant-1', remember: true })
 
-  saveKey('sk-ant-1', false)
-  expect(localStorage.getItem('hmm:v1:apiKey')).toBeNull()
-  expect(sessionStorage.getItem('hmm:v1:apiKey')).toBe('sk-ant-1')
+  saveKey('anthropic', 'sk-ant-1', false)
+  expect(localStorage.getItem(CLAUDE)).toBeNull()
+  expect(localStorage.getItem(OPENAI)).toBeNull()
+  expect(sessionStorage.getItem(CLAUDE)).toBe('sk-ant-1')
+  expect(sessionStorage.getItem(OPENAI)).toBe('sk-proj-1')
 })
 
-test('an empty key clears both storages', () => {
-  saveKey('sk-ant-1', true)
-  saveKey('', true)
-  expect(localStorage.getItem('hmm:v1:apiKey')).toBeNull()
-  expect(sessionStorage.getItem('hmm:v1:apiKey')).toBeNull()
-  expect(loadSettings().apiKey).toBe('')
+test('each provider keeps its own key; the model picks which one loads', () => {
+  saveKey('anthropic', 'sk-ant-1', false)
+  saveKey('openai', 'sk-proj-1', false)
+  expect(loadKey('anthropic')).toBe('sk-ant-1')
+  expect(loadKey('openai')).toBe('sk-proj-1')
+  saveModel('gpt-6.2-sol')
+  expect(loadSettings()).toMatchObject({ apiKey: 'sk-proj-1', model: 'gpt-6.2-sol' })
+})
+
+test('an empty key clears it from both storages, and only that provider’s', () => {
+  saveKey('openai', 'sk-proj-1', true)
+  saveKey('anthropic', 'sk-ant-1', true)
+  saveKey('anthropic', '', true)
+  expect(localStorage.getItem(CLAUDE)).toBeNull()
+  expect(sessionStorage.getItem(CLAUDE)).toBeNull()
+  expect(loadKey('openai')).toBe('sk-proj-1')
+})
+
+test.each([
+  ['localStorage', localStorage],
+  ['sessionStorage', sessionStorage],
+])('the key saved before OpenAI (in %s) becomes the Claude key, in the same storage', (_, storage) => {
+  storage.setItem('hmm:v1:apiKey', 'sk-ant-old')
+  expect(loadSettings().apiKey).toBe('sk-ant-old')
+  expect(storage.getItem(CLAUDE)).toBe('sk-ant-old')
+  expect(storage.getItem('hmm:v1:apiKey')).toBeNull()
 })
 
 test('model choice is saved; unknown stored model falls back to the default', () => {
@@ -37,4 +64,13 @@ test('model choice is saved; unknown stored model falls back to the default', ()
   expect(loadSettings().model).toBe('claude-haiku-5-5')
   localStorage.setItem('hmm:v1:model', 'gpt-whatever')
   expect(loadSettings().model).toBe('claude-sonnet-5-5')
+})
+
+test('providerOf and providerOfKey', () => {
+  expect(providerOf('gpt-6-luna')).toBe('openai')
+  expect(providerOf('claude-opus-5-5')).toBe('anthropic')
+  expect(providerOfKey('sk-ant-api03-x')).toBe('anthropic')
+  expect(providerOfKey('sk-proj-x')).toBe('openai')
+  expect(providerOfKey('sk-x')).toBe('openai')
+  expect(providerOfKey('AIza-x')).toBeNull()
 })

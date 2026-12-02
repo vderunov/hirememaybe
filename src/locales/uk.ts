@@ -27,22 +27,33 @@ export const uk = {
   },
 
   key: {
-    title: 'Твій Claude API ключ',
+    title: 'Твій API ключ',
     stored: 'Ключ не зберігається у нас: він лишається у твоєму браузері.',
+    provider: 'Пошук працює на Claude або OpenAI: обери, чий ключ у тебе є.',
+    label: (provider: string) => `API ключ ${provider}`,
     show: 'Показати',
     hide: 'Сховати',
     check: 'Перевірити',
     checking: 'Перевіряю…',
     works: '✓ Ключ працює',
-    looksWrong: 'Ключі Claude зазвичай починаються з sk-ant-',
+    looksWrong: (provider: string, prefix: string) => `Ключі ${provider} зазвичай починаються з ${prefix}`,
+    looksLike: (provider: string) => `Схоже, це ключ ${provider}.`,
+    switchTo: (provider: string) => `Перемкнути на ${provider}`,
     remember: 'Запамʼятати на цьому пристрої',
     forget: 'Забути ключ',
     model: 'Модель',
-    privacy: 'Ключ іде лише на api.anthropic.com',
+    privacy: (host: string) => `Ключ іде лише на ${host}`,
+    pagesHidden: (provider: string) =>
+      `${provider} не показує агенту текст сторінок, тож частіше не може перевірити, чи вакансія ще відкрита.`,
     createKey: 'створити ключ з лімітом ↗',
   },
 
-  models: { recommended: 'рекомендовано', precise: 'точніше, дорожче', cheapest: 'найдешевше, для порівнянь менш точна' },
+  models: {
+    recommended: 'рекомендовано',
+    balanced: 'дешевше, трохи менш точна',
+    precise: 'точніше, дорожче',
+    cheapest: 'найдешевше, для порівнянь менш точна',
+  },
 
   sources: {
     title: 'Де шукаємо',
@@ -261,12 +272,12 @@ export const uk = {
 
   errors: {
     auth: 'Ключ недійсний. Перевір, чи скопійовано його повністю.',
-    payment: 'На акаунті закінчились кошти. Поповни баланс у Claude Console.',
-    permission: 'Цей ключ не має доступу. Перевір налаштування workspace у Claude Console.',
+    payment: (console: string) => `На акаунті закінчились кошти. Поповни баланс у ${console}.`,
+    permission: (console: string) => `Цей ключ не має доступу. Перевір налаштування у ${console}.`,
     notFound: 'Ця модель недоступна для твого ключа. Обери іншу.',
     rateLimit: 'Забагато запитів. Спробуй за хвилину.',
-    overloaded: 'Claude зараз перевантажений або недоступний. Спробуй за кілька хвилин.',
-    connection: 'Немає зʼєднання з api.anthropic.com. Перевір інтернет.',
+    overloaded: (provider: string) => `${provider} зараз перевантажений або недоступний. Спробуй за кілька хвилин.`,
+    connection: (host: string) => `Немає зʼєднання з ${host}. Перевір інтернет.`,
     api: (status?: number, detail?: string) =>
       `Помилка API${status ? ` (${status})` : ''}${detail ? `: ${detail}` : ''}. Спробуй ще раз.`,
     unknown: 'Щось пішло не так. Спробуй ще раз.',

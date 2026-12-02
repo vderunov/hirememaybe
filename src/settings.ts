@@ -1,4 +1,4 @@
-import { PROVIDER_IDS, PROVIDERS } from './providers/registry.ts'
+import { PROVIDER_IDS, PROVIDERS, type ProviderId } from './providers/registry.ts'
 
 // Every model of every provider, each tagged with its provider: the model choice also picks the provider.
 export const MODELS = PROVIDER_IDS.flatMap(provider => PROVIDERS[provider].models.map(m => ({ ...m, provider })))
@@ -8,22 +8,46 @@ export type ModelId = (typeof MODELS)[number]['id']
 // Unknown ids (old storage, tests) fall back to the default model.
 export const modelInfo = (id: string) => MODELS.find(m => m.id === id) ?? MODELS[0]
 
-const KEY = 'hmm:v1:apiKey'
+export const providerOf = (model: string) => modelInfo(model).provider
+
+// The provider whose key prefix matches longest ("sk-ant-" beats "sk-"), or null.
+export function providerOfKey(apiKey: string) {
+  const matches = PROVIDER_IDS.filter(id => apiKey.startsWith(PROVIDERS[id].keyPrefix))
+  return matches.sort((a, b) => PROVIDERS[b].keyPrefix.length - PROVIDERS[a].keyPrefix.length)[0] ?? null
+}
+
+// One key per provider, so switching providers keeps both. Before OpenAI there was one key, always Claude's.
+const keyName = (provider: ProviderId) => `hmm:v1:key:${provider}`
+const LEGACY_KEY = 'hmm:v1:apiKey'
 const REMEMBER = 'hmm:v1:remember'
 const MODEL = 'hmm:v1:model'
 
+const read = (name: string) => localStorage.getItem(name) ?? sessionStorage.getItem(name)
+
+export const loadKey = (provider: ProviderId) => read(keyName(provider)) ?? ''
+
 export function loadSettings() {
+  const legacy = read(LEGACY_KEY)
+  if (legacy !== null) {
+    const storage = localStorage.getItem(LEGACY_KEY) !== null ? localStorage : sessionStorage
+    storage.setItem(keyName('anthropic'), legacy)
+    storage.removeItem(LEGACY_KEY)
+  }
   const remember = localStorage.getItem(REMEMBER) === '1'
-  const apiKey = (remember ? localStorage : sessionStorage).getItem(KEY) ?? ''
   const model = modelInfo(localStorage.getItem(MODEL) ?? '').id
-  return { apiKey, remember, model }
+  return { apiKey: loadKey(providerOf(model)), remember, model }
 }
 
-export function saveKey(apiKey: string, remember: boolean) {
-  localStorage.removeItem(KEY)
-  sessionStorage.removeItem(KEY)
+// Saves one provider's key; "remember" moves every provider's key to the matching storage.
+export function saveKey(provider: ProviderId, apiKey: string, remember: boolean) {
   localStorage.setItem(REMEMBER, remember ? '1' : '0')
-  if (apiKey) (remember ? localStorage : sessionStorage).setItem(KEY, apiKey)
+  const storage = remember ? localStorage : sessionStorage
+  for (const id of PROVIDER_IDS) {
+    const value = id === provider ? apiKey : loadKey(id)
+    localStorage.removeItem(keyName(id))
+    sessionStorage.removeItem(keyName(id))
+    if (value) storage.setItem(keyName(id), value)
+  }
 }
 
 export function saveModel(model: ModelId) {

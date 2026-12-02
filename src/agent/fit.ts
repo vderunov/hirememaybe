@@ -57,10 +57,13 @@ export const REPORT_FIT = {
 }
 
 // Shown to someone deciding whether to apply: the tone rules matter as much as the facts.
-export const FIT_SYSTEM = `You compare one job vacancy with a candidate's profile, to show the candidate what they already bring to it. This is information, not a verdict: nobody matches every requirement, and vacancies list wishes, not hard limits.
+// `open` says how this provider's tools open a page, e.g. "with web_fetch".
+export const fitSystem = (
+  open: string,
+) => `You compare one job vacancy with a candidate's profile, to show the candidate what they already bring to it. This is information, not a verdict: nobody matches every requirement, and vacancies list wishes, not hard limits.
 
 How to work:
-- Open the vacancy URL with web_fetch and read only that page.
+- Open the vacancy URL ${open} and read only that page.
 - List its requirements: technologies, experience, domain, spoken languages, responsibilities. Skip benefits, the company description and generic soft skills such as "team player". At most 20, the most important first. Set nice=true for those the vacancy calls nice to have, a plus or optional.
 - status "have": the profile states it outright. note: the fact from the profile that shows it (years, role, project, a listed skill). Do not infer "have" from years of experience or from what such work usually involves: if the profile does not name it, it is not "have".
 - status "related": the profile shows something close or transferable (a similar tool, a neighbouring domain, fewer years), or only part of a requirement that lists several things. note: what in the profile is close, and in a few words how to mention it when applying. If anything in the profile is close, choose "related" over "new".

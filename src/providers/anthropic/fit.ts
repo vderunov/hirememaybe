@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { FIT_SYSTEM, fitFromReport, fitRequest, REPORT_FIT, RETRY_NOTE, wait } from '../../agent/fit.ts'
+import { fitFromReport, fitRequest, fitSystem, REPORT_FIT, RETRY_NOTE, wait } from '../../agent/fit.ts'
 import type { Job } from '../../agent/search.ts'
 import type { Profile } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
@@ -15,6 +15,7 @@ const reportTool = {
 
 // Each turn is a new request; a few cover a pause_turn or two and one retry before the report.
 const MAX_TURNS = 4
+const SYSTEM = fitSystem('with web_fetch')
 
 export async function checkFit({
   apiKey,
@@ -55,7 +56,7 @@ export async function checkFit({
         {
           model,
           max_tokens: 16_000,
-          system: FIT_SYSTEM,
+          system: SYSTEM,
           tools,
           messages,
           output_config: { effort: 'low' },

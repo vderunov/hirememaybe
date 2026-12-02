@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import type { Criteria, Profile } from '../criteria.ts'
 import type { Sources } from '../sources.ts'
-import { SYSTEM, searchQuery, userMessage } from './prompt.ts'
+import { searchQuery, searchSystem, userMessage } from './prompt.ts'
+
+const SYSTEM = searchSystem()
 
 const profile: Profile = {
   title: 'Frontend Developer',
@@ -129,9 +131,10 @@ test('Top-50 source: one DOU feed per company in this batch, company names witho
   expect(all.match(/feeds\/\?search=/g)).toHaveLength(20) // one rotation batch, not all 49
 })
 
-test('the system prompt tells the agent to continue after max_uses_exceeded', () => {
-  expect(SYSTEM).toContain('max_uses_exceeded')
-  expect(SYSTEM).toContain('call save_jobs with what you have so far')
+test('provider notes join the how-to-work list, before the closing summary rule', () => {
+  const prompt = searchSystem(['Note one.', 'Note two.'])
+  expect(prompt).toContain('per source.\n- Note one.\n- Note two.\n- When all sources are done')
+  expect(SYSTEM).toContain('per source.\n- When all sources are done')
 })
 
 test('keywords are preferences, not a strict filter', () => {

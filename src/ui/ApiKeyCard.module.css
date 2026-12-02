@@ -1,3 +1,30 @@
+.hint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.providers {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+
+  & button {
+    border: 1px solid var(--line);
+    background: none;
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  & button[aria-pressed="true"] {
+    color: var(--text);
+    border-color: rgb(255 154 61 / 0.5);
+    background: rgb(255 154 61 / 0.08);
+  }
+}
+
 .good {
   border-color: rgb(94 230 176 / 0.5);
 }

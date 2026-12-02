@@ -57,6 +57,8 @@ describe('runSearch', () => {
     expect(body.fallbacks).toBe('default')
     expect(requests[0].headers.get('anthropic-beta')).toBe('task-budgets-2026-03-13,server-side-fallback-2026-07-01')
     expect(body.messages[0].content).toContain('Keywords: React')
+    // Claude's per-response tool limit resets, so the agent is told to carry on after max_uses_exceeded.
+    expect(body.system).toContain('If a fetch fails with max_uses_exceeded, call save_jobs with what you have so far')
   })
 
   test('Haiku uses the basic web tools and no fallback', async () => {

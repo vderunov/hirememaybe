@@ -6,7 +6,8 @@ import { confirmFact } from './fit.ts'
 import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
 import { providerFor } from './providers/load.ts'
-import { loadSettings, type ModelId, modelInfo, saveKey, saveModel } from './settings.ts'
+import { PROVIDERS, type ProviderId } from './providers/registry.ts'
+import { loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
 import { loadSources, markSearched, type Sources, saveSources, searchTargets } from './sources.ts'
 import { addFound, loadTracker, type Status, saveTracker, setFit, type Tracker, update } from './tracker.ts'
 import { ApiKeyCard, type KeyStatus } from './ui/ApiKeyCard.tsx'
@@ -163,18 +164,18 @@ export function App() {
     (value: string) => {
       current.current = null
       setApiKey(value)
-      saveKey(value, remember)
+      saveKey(providerOf(model), value, remember)
       setStatus({ kind: value ? 'unchecked' : 'empty' })
     },
-    [remember],
+    [model, remember],
   )
 
   const updateRemember = useCallback(
     (value: boolean) => {
       setRemember(value)
-      saveKey(apiKey, value)
+      saveKey(providerOf(model), apiKey, value)
     },
-    [apiKey],
+    [model, apiKey],
   )
 
   const updateModel = useCallback((value: ModelId) => {
@@ -183,6 +184,25 @@ export function App() {
     saveModel(value)
     setStatus(s => (s.kind === 'empty' ? s : { kind: 'unchecked' }))
   }, [])
+
+  // Each provider keeps its own key; switching shows the next provider's key and its default model.
+  // A key passed along was pasted under the wrong provider: it moves to the next one.
+  const updateProvider = useCallback(
+    (next: ProviderId, moved?: string) => {
+      current.current = null
+      const nextModel = PROVIDERS[next].models[0].id
+      if (moved !== undefined) {
+        saveKey(providerOf(model), '', remember)
+        saveKey(next, moved, remember)
+      }
+      const key = loadKey(next)
+      setModel(nextModel)
+      saveModel(nextModel)
+      setApiKey(key)
+      setStatus({ kind: key ? 'unchecked' : 'empty' })
+    },
+    [model, remember],
+  )
 
   const forgetKey = useCallback(() => updateKey(''), [updateKey])
 
@@ -331,6 +351,7 @@ export function App() {
                   onKey={updateKey}
                   onRemember={updateRemember}
                   onModel={updateModel}
+                  onProvider={updateProvider}
                   onCheck={check}
                   onForget={forgetKey}
                 />

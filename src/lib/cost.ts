@@ -13,7 +13,7 @@ export type Usage = {
 
 export const emptyUsage = () => ({ input: 0, output: 0, cacheWrite: 0, cacheRead: 0, webSearches: 0, webFetches: 0 })
 
-// List-price estimate in USD: cache writes 1.25x input, cache reads 0.1x input, web search at the provider's price.
+// List-price estimate in USD: cache writes 1.25x input, cache reads and web search at the model's and provider's prices.
 // A refusal fallback can bill part of a run at another model's price, so this is an estimate.
 export function estimateCost(usage: Usage, modelId: string) {
   const m = modelInfo(modelId)
@@ -21,7 +21,7 @@ export function estimateCost(usage: Usage, modelId: string) {
   return (
     usage.input * perToken(m.input) +
     usage.cacheWrite * perToken(m.input) * 1.25 +
-    usage.cacheRead * perToken(m.input) * 0.1 +
+    usage.cacheRead * perToken(m.cachedInput) +
     usage.output * perToken(m.output) +
     usage.webSearches * PROVIDERS[m.provider].searchPrice
   )

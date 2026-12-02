@@ -71,6 +71,7 @@ test('reads the vacancy and returns a checked comparison stamped with the profil
   expect(prompt).toContain('<profile>')
   expect(prompt).not.toContain('sources')
   expect(String(body.system)).toContain('Never call anything a gap')
+  expect(String(body.system)).toContain('Open the vacancy URL with web_fetch and read only that page.')
   // The list comes before the summary, and the summary keeps each item's status.
   const schema = (tools[1] as { input_schema: { required: string[]; properties: object } }).input_schema
   expect(schema.required).toEqual(['found', 'items', 'summary'])
