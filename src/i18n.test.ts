@@ -167,4 +167,6 @@ test('Top-50 company count agrees with the number', () => {
 test('completion announcement in both languages', () => {
   expect(uk.results.announceDone(2)).toBe('Пошук завершено: знайдено 2 вакансії.')
   expect(en.results.announceDone(1)).toBe('Search finished: 1 job found.')
+  expect(uk.results.announceStopped(5)).toBe('Пошук зупинено: знайдено 5 вакансій.')
+  expect(en.results.announceStopped(2)).toBe('Search stopped: 2 jobs found.')
 })

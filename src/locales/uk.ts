@@ -201,6 +201,7 @@ export const uk = {
     stop: 'Зупинити',
     working: 'агент працює…',
     announceDone: (n: number) => `Пошук завершено: знайдено ${n} ${jobs(n)}.`,
+    announceStopped: (n: number) => `Пошук зупинено: знайдено ${n} ${jobs(n)}.`,
     phases: {
       thinking: 'агент думає…',
       searching: 'агент шукає в інтернеті…',

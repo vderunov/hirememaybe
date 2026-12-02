@@ -116,7 +116,7 @@ export const Results = memo(function Results({
       )}
       {/* Always present, so screen readers notice when the completion text appears. */}
       <p className="sr-only" role="status">
-        {run.status === 'done' ? t.results.announceDone(jobs.length) : ''}
+        {run.status === 'done' ? (run.stopped ? t.results.announceStopped : t.results.announceDone)(jobs.length) : ''}
       </p>
       {run.summary && (
         <p className={css.summary}>

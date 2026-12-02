@@ -194,6 +194,7 @@ export const en: Messages = {
     stop: 'Stop',
     working: 'agent is working…',
     announceDone: n => `Search finished: ${n} ${jobs(n)} found.`,
+    announceStopped: n => `Search stopped: ${n} ${jobs(n)} found.`,
     phases: {
       thinking: 'agent is thinking…',
       searching: 'agent is searching the web…',

@@ -295,6 +295,17 @@ test('completion is announced to screen readers; errors as alerts', () => {
     />,
   )
   expect(live.textContent).toBe(uk.results.announceDone(1))
+  // A search the user stopped is not announced as finished.
+  rerender(
+    <Results
+      run={run({ status: 'done', stopped: true, jobs: [job('https://jobs.dou.ua/1')] })}
+      tracker={{}}
+      fitCheck={noFit}
+      onStop={vi.fn()}
+      onStatus={vi.fn()}
+    />,
+  )
+  expect(live.textContent).toBe(uk.results.announceStopped(1))
   rerender(
     <Results run={run({ status: 'error', message: 'Boom' })} tracker={{}} fitCheck={noFit} onStop={vi.fn()} onStatus={vi.fn()} />,
   )
