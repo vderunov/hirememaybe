@@ -5,14 +5,16 @@ import { lang, t } from '../i18n.ts'
 import { classifySource } from '../lib/validate.ts'
 import { providerFor } from '../providers/load.ts'
 import {
-  BOARDS,
+  type BOARDS,
   COMPANY_TYPES,
+  MAIN_BOARDS,
   MAX_CUSTOM,
   type Resolution,
   type Sources,
   sourceKey,
   top50Companies,
   unresolvedNames,
+  WEB3_BOARDS,
 } from '../sources.ts'
 import { ChipInput } from './ChipInput.tsx'
 import { BoardLogo } from './Logos.tsx'
@@ -53,6 +55,11 @@ export const SourcesCard = memo(function SourcesCard({
     return input.kind === 'bad' ? [{ value, reason: input.reason }] : []
   })
   const names = sources.custom.filter(v => classifySource(v).kind === 'name' && sources.resolved[v])
+  const web3On = WEB3_BOARDS.filter(b => sources.boards[b.id]).length
+  const mainOn = sources.top50.on || MAIN_BOARDS.some(b => sources.boards[b.id])
+  // Open at first only for someone who already uses a web3 board; afterwards it follows the user's clicks,
+  // so switching the last board off does not snap the section shut.
+  const [web3Open, setWeb3Open] = useState(web3On > 0)
 
   const list = useRef<HTMLUListElement>(null)
   const resolveButton = useRef<HTMLButtonElement>(null)
@@ -113,27 +120,8 @@ export const SourcesCard = memo(function SourcesCard({
       </div>
 
       <div className={css.boards}>
-        {BOARDS.map(b => (
-          <label key={b.id} className={css.board}>
-            <span className={css.mark} data-board={b.id}>
-              <BoardLogo id={b.id} />
-            </span>
-            <span>
-              <b>{b.label}</b>
-              <small>{b.sub}</small>
-            </span>
-            <span className="spacer" />
-            <input
-              type="checkbox"
-              role="switch"
-              checked={sources.boards[b.id]}
-              aria-checked={sources.boards[b.id]}
-              onChange={e => {
-                const on = e.target.checked
-                onChange(s => ({ ...s, boards: { ...s.boards, [b.id]: on } }))
-              }}
-            />
-          </label>
+        {MAIN_BOARDS.map(b => (
+          <BoardSwitch key={b.id} board={b} sources={sources} onChange={onChange} />
         ))}
       </div>
 
@@ -195,6 +183,39 @@ export const SourcesCard = memo(function SourcesCard({
           </div>
         )}
       </div>
+
+      <details className={css.web3} open={web3Open} onToggle={e => setWeb3Open(e.currentTarget.open)}>
+        <summary>
+          <span>
+            <b>{t.sources.web3Title}</b>
+            <small>{t.sources.web3Sub}</small>
+          </span>
+          {web3On > 0 && <span className={css.web3Count}>{t.sources.web3On(web3On)}</span>}
+        </summary>
+        <div className={css.boards}>
+          {WEB3_BOARDS.map(b => (
+            <BoardSwitch key={b.id} board={b} sources={sources} onChange={onChange} />
+          ))}
+        </div>
+        {web3On > 0 && mainOn && (
+          <div className={css.web3Shared}>
+            <p>{t.sources.web3Shared}</p>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() =>
+                onChange(s => ({
+                  ...s,
+                  boards: { ...s.boards, ...Object.fromEntries(MAIN_BOARDS.map(b => [b.id, false])) },
+                  top50: { ...s.top50, on: false },
+                }))
+              }
+            >
+              {t.sources.web3Only}
+            </button>
+          </div>
+        )}
+      </details>
 
       <label className="lbl" htmlFor={`${id}-custom`}>
         {t.sources.custom}
@@ -312,3 +333,36 @@ export const SourcesCard = memo(function SourcesCard({
     </section>
   )
 })
+
+function BoardSwitch({
+  board,
+  sources,
+  onChange,
+}: {
+  board: (typeof BOARDS)[number]
+  sources: Sources
+  onChange: (update: (current: Sources) => Sources) => void
+}) {
+  return (
+    <label className={css.board}>
+      <span className={css.mark} data-board={board.id}>
+        <BoardLogo id={board.id} />
+      </span>
+      <span>
+        <b>{board.label}</b>
+        <small>{board.sub}</small>
+      </span>
+      <span className="spacer" />
+      <input
+        type="checkbox"
+        role="switch"
+        checked={sources.boards[board.id]}
+        aria-checked={sources.boards[board.id]}
+        onChange={e => {
+          const on = e.target.checked
+          onChange(s => ({ ...s, boards: { ...s.boards, [board.id]: on } }))
+        }}
+      />
+    </label>
+  )
+}

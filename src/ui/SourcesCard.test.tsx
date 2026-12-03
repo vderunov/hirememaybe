@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 const empty = (): Sources => ({
-  boards: { djinni: true, dou: true },
+  boards: { djinni: true, dou: true, solana: false, web3career: false },
   custom: [],
   resolved: {},
   lastSearched: {},
@@ -52,9 +52,9 @@ test('board switches toggle each board', async () => {
   const [djinni, dou] = screen.getAllByRole('switch') as HTMLInputElement[]
   expect(djinni.checked && dou.checked).toBe(true)
   await userEvent.click(djinni)
-  expect(last().boards).toEqual({ djinni: false, dou: true })
+  expect(last().boards).toEqual({ djinni: false, dou: true, solana: false, web3career: false })
   await userEvent.click(screen.getByText('DOU', { selector: 'b' }))
-  expect(last().boards).toEqual({ djinni: false, dou: false })
+  expect(last().boards).toEqual({ djinni: false, dou: false, solana: false, web3career: false })
 })
 
 test('mixed list: tags each chip and lists invalid sources with reasons', async () => {
@@ -297,4 +297,48 @@ test('the same page written another way is a duplicate', async () => {
   await userEvent.type(input(), 'Career.Sigma.Software/{Enter}')
   expect(last().custom).toEqual(['https://career.sigma.software'])
   expect(screen.getByText('1 / 100')).toBeTruthy()
+})
+
+const web3Section = () => screen.getByText(uk.sources.web3Title).closest('details')!
+
+test('web3 section: collapsed by default, opens on click, counts the boards that are on', async () => {
+  const { last } = setup()
+  const details = web3Section()
+  expect(details.open).toBe(false)
+  await userEvent.click(screen.getByText(uk.sources.web3Title))
+  expect(details.open).toBe(true)
+  expect(screen.queryByText(uk.sources.web3On(1))).toBeNull()
+  await userEvent.click(within(details).getByText('Solana Jobs', { selector: 'b' }))
+  expect(last().boards).toEqual({ djinni: true, dou: true, solana: true, web3career: false })
+  expect(screen.getByText(uk.sources.web3On(1))).toBeTruthy()
+  // Switching the last web3 board off leaves the section open under the user's hand.
+  await userEvent.click(within(details).getByText('Solana Jobs', { selector: 'b' }))
+  expect(last().boards.solana).toBe(false)
+  expect(details.open).toBe(true)
+})
+
+test('web3 section starts open when a web3 board is on', () => {
+  setup({ ...empty(), boards: { djinni: false, dou: false, solana: false, web3career: true } })
+  expect(web3Section().open).toBe(true)
+  expect(screen.getByText(uk.sources.web3On(1))).toBeTruthy()
+  // Nothing else is on, so there is no budget warning.
+  expect(screen.queryByText(uk.sources.web3Shared)).toBeNull()
+})
+
+test('"web3 only" turns off Djinni, DOU and Top-50 and leaves the web3 boards on', async () => {
+  const { last } = setup({
+    ...empty(),
+    boards: { djinni: true, dou: true, solana: true, web3career: true },
+    top50: { on: true, types: ['product'] },
+  })
+  expect(screen.getByText(uk.sources.web3On(2))).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: uk.sources.web3Only }))
+  expect(last().boards).toEqual({ djinni: false, dou: false, solana: true, web3career: true })
+  expect(last().top50).toEqual({ on: false, types: ['product'] })
+  expect(screen.queryByText(uk.sources.web3Shared)).toBeNull()
+})
+
+test('the warning shows when only Top-50 shares the budget', () => {
+  setup({ ...empty(), boards: { djinni: false, dou: false, solana: true, web3career: false }, top50: { on: true, types: [] } })
+  expect(screen.getByText(uk.sources.web3Shared)).toBeTruthy()
 })

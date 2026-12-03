@@ -561,7 +561,12 @@ test('the language toggle saves the choice and reloads into it', async () => {
 test('source changes are saved', async () => {
   const user = await renderApp()
   await user.click(screen.getAllByRole('switch')[1])
-  expect(JSON.parse(localStorage.getItem('hmm:v1:sources')!).boards).toEqual({ djinni: true, dou: false })
+  expect(JSON.parse(localStorage.getItem('hmm:v1:sources')!).boards).toEqual({
+    djinni: true,
+    dou: false,
+    solana: false,
+    web3career: false,
+  })
 })
 
 test('changing a status in the tracker tab is saved', async () => {

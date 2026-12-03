@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { allowedDomains, BOARDS, loadSources, type Sources, saveSources, searchTargets, unresolvedNames } from './sources.ts'
 
 const base: Sources = {
-  boards: { djinni: true, dou: true },
+  boards: { djinni: true, dou: true, solana: false, web3career: false },
   custom: [],
   resolved: {},
   lastSearched: {},
@@ -17,7 +17,7 @@ test('save and load; partial saved boards merge with defaults', () => {
   saveSources({ ...base, custom: ['SoftServe'] })
   expect(loadSources().custom).toEqual(['SoftServe'])
   localStorage.setItem('hmm:v1:sources', '{"boards":{"dou":false}}')
-  expect(loadSources().boards).toEqual({ djinni: true, dou: false })
+  expect(loadSources().boards).toEqual({ djinni: true, dou: false, solana: false, web3career: false })
 })
 
 test('corrupt storage falls back to defaults', () => {
@@ -60,7 +60,7 @@ test('unresolvedNames: only names without a resolution', () => {
 
 test('searchTargets: enabled boards, valid URLs and confirmed companies only', () => {
   const s: Sources = {
-    boards: { djinni: false, dou: true },
+    boards: { djinni: false, dou: true, solana: false, web3career: false },
     custom: ['macpaw.com/careers', 'http://192.168.0.1', 'SoftServe', 'EPAM', 'Nowhere', 'Pending'],
     resolved: {
       SoftServe: {
@@ -140,7 +140,7 @@ test('loadSources re-validates everything read from storage', () => {
     }),
   )
   const s = loadSources()
-  expect(s.boards).toEqual({ djinni: true, dou: false })
+  expect(s.boards).toEqual({ djinni: true, dou: false, solana: false, web3career: false })
   expect(s.custom).toEqual(['Acme', 'Bad', 'Mismatch', 'Gone'])
   expect(s.resolved).toEqual({
     Acme: { status: 'found', company: 'A'.repeat(80), url: 'https://acme.com/jobs', host: 'acme.com', confirmed: false },
@@ -162,7 +162,7 @@ test('loadSources caps custom sources at 100 and survives null or odd shapes', (
 
 const many = (n: number): Sources => ({
   ...base,
-  boards: { djinni: true, dou: false },
+  boards: { djinni: true, dou: false, solana: false, web3career: false },
   custom: Array.from({ length: n }, (_, i) => `c${i}.com`),
 })
 
@@ -235,7 +235,11 @@ test('Top-50: companies with a DOU page, filtered by type; a search target that 
   expect(product.map(c => c.slug)).toEqual(productSlugs)
 
   expect(searchTargets({ ...base, top50: { on: false, types: [] } }).some(t => t.top50)).toBe(false)
-  const only = { ...base, boards: { djinni: false, dou: false }, top50: { on: true, types: ['product' as const] } }
+  const only = {
+    ...base,
+    boards: { djinni: false, dou: false, solana: false, web3career: false },
+    top50: { on: true, types: ['product' as const] },
+  }
   const [target] = searchTargets(only)
   expect(target).toMatchObject({ host: 'jobs.dou.ua', top50: productSlugs })
   expect(allowedDomains(only)).toEqual(['jobs.dou.ua'])
@@ -252,7 +256,11 @@ test('Top-50: companies with a DOU page, filtered by type; a search target that 
 
 test('Top-50 rotates 20 companies per search; the label says so; keys are remembered across loads', async () => {
   const { markSearched } = await import('./sources.ts')
-  const s: Sources = { ...base, boards: { djinni: false, dou: false }, top50: { on: true, types: [] } }
+  const s: Sources = {
+    ...base,
+    boards: { djinni: false, dou: false, solana: false, web3career: false },
+    top50: { on: true, types: [] },
+  }
   const [first] = searchTargets(s)
   expect(first.companies).toHaveLength(20)
   expect(first.companies!.map(c => c.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21])
@@ -281,7 +289,11 @@ test('onSources: any chosen source counts, not only the ones the next run covers
   const custom = Array.from({ length: RUN_CUSTOM + 5 }, (_, i) => `company${i}.com`)
   localStorage.setItem(
     'hmm:v1:sources',
-    JSON.stringify({ boards: { djinni: true, dou: false }, custom, top50: { on: true, types: [] } }),
+    JSON.stringify({
+      boards: { djinni: true, dou: false, solana: false, web3career: false },
+      custom,
+      top50: { on: true, types: [] },
+    }),
   )
   const s = loadSources()
   expect(onSources(s, `https://company${RUN_CUSTOM + 4}.com/jobs/1`)).toBe(true)
@@ -289,4 +301,29 @@ test('onSources: any chosen source counts, not only the ones the next run covers
   expect(onSources(s, 'https://jobs.dou.ua/companies/softserve/vacancies/1')).toBe(true)
   expect(onSources(s, 'https://jobs.dou.ua/companies/nobody/vacancies/1')).toBe(false)
   expect(onSources(s, 'https://evil.example.org/jobs/1')).toBe(false)
+})
+
+test('web3 board URLs: at most 2 queries; web3.career by tag page with the latest jobs as a fallback', () => {
+  const solana = BOARDS.find(b => b.id === 'solana')!
+  const web3 = BOARDS.find(b => b.id === 'web3career')!
+  expect(solana.searchUrls(['React Native', 'C#', 'Rust'])).toEqual([
+    'https://jobs.solana.com/jobs?q=React%20Native',
+    'https://jobs.solana.com/jobs?q=C%23',
+  ])
+  expect(web3.searchUrls(['React Native', '  Front-End!  ', 'Rust'])).toEqual([
+    'https://web3.career/react-native-jobs',
+    'https://web3.career/front-end-jobs',
+    'https://web3.career/',
+  ])
+  // A query with no letters or digits makes no tag page, only the fallback.
+  expect(web3.searchUrls(['дизайнер'])).toEqual(['https://web3.career/'])
+})
+
+test('web3 boards are off by default: the targets and allowed domains stay Djinni and DOU', () => {
+  const s = loadSources()
+  expect(searchTargets(s).map(t => t.host)).toEqual(['djinni.co', 'jobs.dou.ua'])
+  expect(allowedDomains(s)).toEqual(['djinni.co', 'jobs.dou.ua'])
+  const on: Sources = { ...s, boards: { ...s.boards, solana: true, web3career: true } }
+  expect(searchTargets(on).map(t => t.board)).toEqual(['djinni', 'dou', 'solana', 'web3career'])
+  expect(allowedDomains(on)).toEqual(['djinni.co', 'jobs.dou.ua', 'jobs.solana.com', 'web3.career'])
 })

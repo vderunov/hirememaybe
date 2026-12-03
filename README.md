@@ -1,6 +1,6 @@
 # hire me, maybe
 
-An open-source AI agent that looks for IT jobs on Djinni, DOU and company career sites. Give it keywords, a resume, your LinkedIn profile or a plain request, and it collects matching jobs into a tracker.
+An open-source AI agent that looks for IT jobs on Djinni, DOU and company career sites, and optionally on the Web3 boards Solana Jobs and web3.career. Give it keywords, a resume, your LinkedIn profile or a plain request, and it collects matching jobs into a tracker.
 
 **Try it: [hirememaybe-app.vercel.app](https://hirememaybe-app.vercel.app)**
 

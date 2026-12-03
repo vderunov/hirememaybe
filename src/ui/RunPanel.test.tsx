@@ -14,7 +14,7 @@ const criteria = (patch: Partial<Criteria> = {}): Criteria => ({
   ...patch,
 })
 const sources = (patch: Partial<Sources> = {}): Sources => ({
-  boards: { djinni: true, dou: true },
+  boards: { djinni: true, dou: true, solana: false, web3career: false },
   custom: [],
   resolved: {},
   lastSearched: {},
@@ -53,7 +53,11 @@ test('ready: shows summary and starts the search', async () => {
 
 test.each([
   ['no key', { apiKey: '' }, uk.run.needKey],
-  ['no sources', { sources: sources({ boards: { djinni: false, dou: false } }) }, uk.run.needSource],
+  [
+    'no sources',
+    { sources: sources({ boards: { djinni: false, dou: false, solana: false, web3career: false } }) },
+    uk.run.needSource,
+  ],
   ['no criteria', { criteria: criteria({ keywords: [] }) }, uk.run.needCriteria],
 ])('blocked when %s', (_, props, text) => {
   const { onRun } = setup(props)
@@ -65,7 +69,7 @@ test.each([
 })
 
 test('lists no sources as a dash', () => {
-  setup({ sources: sources({ boards: { djinni: false, dou: false } }) })
+  setup({ sources: sources({ boards: { djinni: false, dou: false, solana: false, web3career: false } }) })
   expect(screen.getByText('—')).toBeTruthy()
 })
 
@@ -88,7 +92,7 @@ test('includes custom URLs and confirmed companies, and joins all modes', () => 
       },
     }),
     sources: sources({
-      boards: { djinni: false, dou: true },
+      boards: { djinni: false, dou: true, solana: false, web3career: false },
       custom: ['macpaw.com/careers', 'SoftServe'],
       resolved: {
         SoftServe: {

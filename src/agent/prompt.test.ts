@@ -27,7 +27,7 @@ const criteria = (patch: Partial<Criteria> = {}): Criteria => ({
 })
 
 const sources = (patch: Partial<Sources> = {}): Sources => ({
-  boards: { djinni: true, dou: true },
+  boards: { djinni: true, dou: true, solana: false, web3career: false },
   custom: [],
   resolved: {},
   lastSearched: {},
@@ -125,7 +125,7 @@ describe('userMessage', () => {
     const msg = userMessage(
       criteria({ modes: ['keywords', 'prompt'], keywords: ['Go'], prompt: '   ' }),
       sources({
-        boards: { djinni: false, dou: true },
+        boards: { djinni: false, dou: true, solana: false, web3career: false },
         custom: ['https://career.sigma.software/', 'SoftServe', 'Unconfirmed', 'http://192.168.0.1'],
         resolved: {
           SoftServe: {
@@ -156,7 +156,11 @@ test('system prompt asks for text in the UI language and treats pages as data', 
 })
 
 test('Top-50 source: one DOU feed per company in this batch, company names without "Ukraine"', () => {
-  const s = { ...sources(), boards: { djinni: false, dou: false }, top50: { on: true, types: ['product' as const] } }
+  const s = {
+    ...sources(),
+    boards: { djinni: false, dou: false, solana: false, web3career: false },
+    top50: { on: true, types: ['product' as const] },
+  }
   const msg = userMessage(criteria({ keywords: ['React'] }), s, '2026-12-01')
   expect(msg).toContain('DOU Top-50 employers: only vacancies of these companies count')
   expect(msg).toContain('Ajax Systems (#3): https://jobs.dou.ua/vacancies/feeds/?search=Ajax%20Systems')
@@ -188,4 +192,26 @@ test('the search prompt: strict exclusions, Djinni dates, no repeated pages, no 
   expect(SYSTEM).toContain('Djinni listing pages show no dates')
   expect(SYSTEM).toContain('Never open the same URL twice')
   expect(SYSTEM).toContain('a requirement of the vacancy that I do not list is new for me, never mine')
+})
+
+describe('web3 boards', () => {
+  test('off by default: the message names no web3 board', () => {
+    const msg = userMessage(criteria({ keywords: ['React'] }), sources(), '2026-12-01')
+    expect(msg).not.toMatch(/solana|web3\.career/)
+    expect(msg).toContain(
+      '- Djinni: https://djinni.co/jobs/?all_keywords=React&search_type=full-text , https://djinni.co/jobs/\n',
+    )
+  })
+
+  test('when on: their URLs and a how-to note for each', () => {
+    const s = sources({ boards: { djinni: false, dou: false, solana: true, web3career: true } })
+    const msg = userMessage(criteria({ keywords: ['React', 'Rust', 'Go'] }), s, '2026-12-01')
+    expect(msg).toContain(
+      '- Solana Jobs: https://jobs.solana.com/jobs?q=React , https://jobs.solana.com/jobs?q=Rust (its vacancy pages link',
+    )
+    expect(msg).toContain('save the jobs.solana.com vacancy URL')
+    expect(msg).toContain(
+      '- web3.career: https://web3.career/react-jobs , https://web3.career/rust-jobs , https://web3.career/ (a tag page',
+    )
+  })
 })

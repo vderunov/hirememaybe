@@ -2,6 +2,14 @@ import { TOP50 } from './data/top50.ts'
 import { t } from './i18n.ts'
 import { classifySource, parseUrl } from './lib/validate.ts'
 
+const WEB3_QUERIES = 2
+// "React Native" -> "react-native", the way web3.career names its tag pages.
+const web3Tag = (query: string) =>
+  query
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
 // searchUrls are starting points for the agent. web_fetch may only open URLs that appear in the conversation,
 // so we put ready-made search URLs into the prompt. Verify formats on real runs and adjust here.
 export const BOARDS = [
@@ -10,6 +18,7 @@ export const BOARDS = [
     label: 'Djinni',
     host: 'djinni.co',
     sub: `djinni.co · ${t.sources.boardSub}`,
+    group: 'main',
     // One URL per query: all_keywords needs every word, so "Data Analyst BI Analyst" would find almost nothing.
     searchUrls: (queries: string[]) => [
       ...queries.map(q => `https://djinni.co/jobs/?all_keywords=${encodeURIComponent(q)}&search_type=full-text`),
@@ -21,6 +30,7 @@ export const BOARDS = [
     label: 'DOU',
     host: 'jobs.dou.ua',
     sub: `jobs.dou.ua · ${t.sources.boardSub}`,
+    group: 'main',
     // The RSS feed is compact, so it costs far fewer tokens than the HTML page.
     // descr=1 searches the description too: without it DOU matches titles only, and "Playwright" finds nothing.
     // A feed per query, and the HTML page for the first one only: the agent opens it when a feed is empty.
@@ -29,9 +39,40 @@ export const BOARDS = [
       `https://jobs.dou.ua/vacancies/?search=${encodeURIComponent(queries[0])}&descr=1`,
     ],
   },
+  // Web3 boards are off by default and sit in a collapsed section. They take fewer queries: the page budget is
+  // shared with Djinni and DOU, which need vacancy pages opened for their dates.
+  {
+    id: 'solana',
+    label: 'Solana Jobs',
+    host: 'jobs.solana.com',
+    sub: `jobs.solana.com · ${t.sources.boardSub}`,
+    group: 'web3',
+    // A Getro board: ?q= filters on the server. One page shows 20 vacancies and ?page= is ignored, so narrow queries.
+    searchUrls: (queries: string[]) =>
+      queries.slice(0, WEB3_QUERIES).map(q => `https://jobs.solana.com/jobs?q=${encodeURIComponent(q)}`),
+  },
+  {
+    id: 'web3career',
+    label: 'web3.career',
+    host: 'web3.career',
+    sub: `web3.career · ${t.sources.boardSub}`,
+    group: 'web3',
+    // No text search (?search= is ignored): tag pages like /react-jobs. An unknown tag is a 404,
+    // so the latest-jobs page comes last as a fallback.
+    searchUrls: (queries: string[]) => [
+      ...queries
+        .slice(0, WEB3_QUERIES)
+        .map(web3Tag)
+        .filter(Boolean)
+        .map(tag => `https://web3.career/${tag}-jobs`),
+      'https://web3.career/',
+    ],
+  },
 ] as const
 
-type BoardId = (typeof BOARDS)[number]['id']
+export type BoardId = (typeof BOARDS)[number]['id']
+export const MAIN_BOARDS = BOARDS.filter(b => b.group === 'main')
+export const WEB3_BOARDS = BOARDS.filter(b => b.group === 'web3')
 
 export const MAX_CUSTOM = 100
 
@@ -62,7 +103,7 @@ export const COMPANY_TYPES = ['product', 'service', 'hybrid', 'outstaff'] as con
 
 const KEY = 'hmm:v1:sources'
 const empty: Sources = {
-  boards: { djinni: true, dou: true },
+  boards: { djinni: true, dou: true, solana: false, web3career: false },
   custom: [],
   resolved: {},
   lastSearched: {},

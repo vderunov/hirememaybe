@@ -22,7 +22,7 @@ import { runSearch } from './search.ts'
 
 const criteria: Criteria = { modes: ['keywords'], keywords: ['React'], prompt: '', profile: null }
 const sources: Sources = {
-  boards: { djinni: true, dou: true },
+  boards: { djinni: true, dou: true, solana: false, web3career: false },
   custom: ['https://career.sigma.software'],
   resolved: {},
   lastSearched: {},

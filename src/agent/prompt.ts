@@ -1,9 +1,17 @@
 import { activeKeywords, activeProfile, activePrompt, type Criteria, LIMITS } from '../criteria.ts'
 import { t } from '../i18n.ts'
-import { BOARDS, type Sources, searchTargets } from '../sources.ts'
+import { BOARDS, type BoardId, type Sources, searchTargets } from '../sources.ts'
 
 // DOU's search needs every word to match, and vacancy titles say "EPAM", not "EPAM Ukraine".
 const feedName = (name: string) => name.replace(/\s+(Ukraine|Україна)$/i, '')
+
+// How-to lines for a board, sent only when it is on: the system prompt, and so every default search, stays the same.
+const BOARD_NOTES: Partial<Record<BoardId, string>> = {
+  solana:
+    "its vacancy pages link to the employer's application form on another site: save the jobs.solana.com vacancy URL, not that link",
+  web3career:
+    'a tag page that does not exist returns "404": then use the latest-jobs page. Listings show each vacancy\'s age, the vacancy page its date',
+}
 
 // Stable text only: it is the cached prefix of every turn. Per-run data goes into the user message.
 // `notes` are how-to-work lines about one provider's tools.
@@ -81,7 +89,8 @@ export function userMessage(c: Criteria, s: Sources, today: string, known: strin
     const board = BOARDS.find(b => b.id === target.board)
     if (board) {
       const urls = queries.length ? board.searchUrls(queries) : [target.url]
-      lines.push(`- ${target.label}: ${urls.join(' , ')}`)
+      const note = BOARD_NOTES[board.id]
+      lines.push(`- ${target.label}: ${urls.join(' , ')}${note ? ` (${note})` : ''}`)
     } else if (target.companies) {
       // One DOU feed per company: searching the feed by company name lists that company's vacancies
       // (DOU's company filter does not work in feeds, and company pages show only some vacancies).

@@ -249,6 +249,86 @@
   }
 }
 
+.web3 {
+  margin: -8px 0 20px;
+  border: 1px dashed var(--line-2);
+  border-radius: 14px;
+
+  & summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 14px;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::before {
+      content: "▸";
+      color: var(--faint);
+      font-size: 16px;
+      line-height: 1;
+      transition: transform 0.2s;
+    }
+
+    & small {
+      display: block;
+      color: var(--faint);
+      font-size: 12px;
+    }
+  }
+
+  &[open] summary::before {
+    transform: rotate(90deg);
+  }
+
+  & .boards {
+    margin: 0;
+    padding: 0 14px 14px;
+  }
+
+  /* Cards nested in the section have less room: on the narrowest phones they would cross its border. */
+  @media (max-width: 400px) {
+    & .boards {
+      padding: 0 8px 8px;
+    }
+
+    & .board {
+      padding: 10px;
+      gap: 10px;
+    }
+  }
+}
+
+.web3Count {
+  flex: none;
+  white-space: nowrap;
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(255 154 61 / 0.15);
+  color: var(--sun);
+  font-size: 12px;
+}
+
+.web3Shared {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 14px 14px;
+  font-size: 13px;
+  color: var(--muted);
+
+  & p {
+    flex: 1 1 240px;
+  }
+}
+
 .types {
   display: flex;
   flex-wrap: wrap;

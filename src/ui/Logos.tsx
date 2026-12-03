@@ -1,3 +1,5 @@
+import type { BoardId } from '../sources.ts'
+
 // Brand marks drawn inline: no image requests, a few hundred bytes each. Decorative: the name is always
 // next to them, so they are hidden from screen readers.
 
@@ -18,7 +20,7 @@ export function ProviderLogo({ id }: { id: keyof typeof PROVIDER }) {
 }
 
 // Traced from each board's own favicon, in its colours. Sized by the box they sit in.
-export function BoardLogo({ id }: { id: 'djinni' | 'dou' }) {
+export function BoardLogo({ id }: { id: BoardId }) {
   if (id === 'djinni')
     return (
       <svg width="100%" height="100%" viewBox="0 0 196 196" aria-hidden="true">
@@ -32,6 +34,36 @@ export function BoardLogo({ id }: { id: 'djinni' | 'dou' }) {
           <circle cx="117" cy="46" r="11" />
           <circle cx="155" cy="117" r="11" />
         </g>
+      </svg>
+    )
+  // Three slanted bars in Solana's purple-to-green gradient.
+  if (id === 'solana')
+    return (
+      <svg width="100%" height="100%" viewBox="0 0 36 36" aria-hidden="true">
+        <defs>
+          <linearGradient id="sol-g" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stopColor="#9945ff" />
+            <stop offset="1" stopColor="#14f195" />
+          </linearGradient>
+        </defs>
+        <rect width="36" height="36" fill="#000" />
+        <path d="M11 8h17l-3 4H8ZM8 16h17l3 4H11ZM11 24h17l-3 4H8Z" fill="url(#sol-g)" />
+      </svg>
+    )
+  // web3.career's crystal ball.
+  if (id === 'web3career')
+    return (
+      <svg width="100%" height="100%" viewBox="0 0 36 36" aria-hidden="true">
+        <defs>
+          <radialGradient id="w3c-g" cx="0.38" cy="0.35" r="0.7">
+            <stop offset="0" stopColor="#f3c6ff" />
+            <stop offset="0.45" stopColor="#b44fe0" />
+            <stop offset="1" stopColor="#5a1a86" />
+          </radialGradient>
+        </defs>
+        <rect width="36" height="36" fill="#1c1030" />
+        <circle cx="18" cy="16" r="10" fill="url(#w3c-g)" />
+        <path d="M11 27q7-3 14 0l1 3H10Z" fill="#e0a526" />
       </svg>
     )
   return (
