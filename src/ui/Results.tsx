@@ -78,9 +78,11 @@ export const Results = memo(function Results({
     <section className={css.results} aria-labelledby="results-title">
       <div className={css.head}>
         <h2 id="results-title">
-          {/* "Found 0 jobs" over an error read as an empty but successful search. */}
+          {/* "Found 0 jobs" over an error read as an empty but successful search, and mid-run as a finished one. */}
           {run.status === 'error' && jobs.length === 0 ? (
             t.results.failed
+          ) : run.status === 'running' && jobs.length === 0 ? (
+            t.results.searching
           ) : (
             <>
               {t.results.foundBefore}

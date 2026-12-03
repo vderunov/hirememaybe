@@ -63,6 +63,8 @@ test('running: log, working cursor, stop button, no empty message', async () => 
   expect(within(log).getByText('c').dataset.tone).toBe('warn')
   expect(progress()!.textContent).toContain(uk.results.working)
   expect(screen.queryByText(uk.results.empty)).toBeNull()
+  // No "found 0" while the agent is still looking.
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(uk.results.searching)
   expect(Element.prototype.scrollTo).toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: uk.results.stop }))
   expect(onStop).toHaveBeenCalledOnce()
@@ -109,6 +111,11 @@ test('error: shows the message instead of the empty state', () => {
 
 test('an error after some jobs were saved keeps the count in the heading', () => {
   setup(run({ status: 'error', message: 'Boom', jobs: [job('https://jobs.dou.ua/1')] }))
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${uk.results.foundBefore}1${uk.results.foundAfter(1)}`)
+})
+
+test('a running search with saved jobs shows the live count', () => {
+  setup(run({ status: 'running', jobs: [job('https://jobs.dou.ua/1')] }))
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${uk.results.foundBefore}1${uk.results.foundAfter(1)}`)
 })
 

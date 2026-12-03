@@ -207,6 +207,7 @@ export const uk = {
 
   results: {
     failed: 'Пошук не вдався',
+    searching: 'Шукаю вакансії…',
     foundBefore: 'Знайдено ',
     foundAfter: (n: number) => ` ${jobs(n)}`,
     tokens: 'токенів',
