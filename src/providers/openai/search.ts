@@ -4,6 +4,7 @@ import {
   citedSources,
   finalSummary,
   limitHit,
+  logUrl,
   newRun,
   type Page,
   PER_RUN,
@@ -17,6 +18,7 @@ import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
 import { allowedDomains, type Sources, searchTargets } from '../../sources.ts'
+import { PROVIDERS } from '../registry.ts'
 import { actionOf, addUsage, asInput, countTools, createClient, describeError, MAX_OUTPUT, refused, spend } from './client.ts'
 
 type Item = OpenAI.Responses.ResponseOutputItem
@@ -57,7 +59,7 @@ export async function runSearch({
     { role: 'developer', content: SYSTEM },
     { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10), known) },
   ]
-  const run = newRun(targets, known)
+  const run = newRun(targets, known, PROVIDERS.openai.readsPages)
   let usage = emptyUsage()
   let retries = 0
 
@@ -206,8 +208,7 @@ function logItem(item: Item, onEvent: (e: SearchEvent) => void) {
   const action = item.action
   const query = action?.type === 'search' ? (action.query ?? action.queries?.join(' · ')) : undefined
   if (query) onEvent({ type: 'log', text: t.agent.searching(query) })
-  if (action?.type === 'open_page' && action.url)
-    onEvent({ type: 'log', text: t.agent.opening(action.url.replace(/^https?:\/\//, '').slice(0, 90)) })
+  if (action?.type === 'open_page' && action.url) onEvent({ type: 'log', text: t.agent.opening(logUrl(action.url)) })
 }
 
 function describeFailure(response: OpenAI.Responses.ParsedResponse<unknown>) {

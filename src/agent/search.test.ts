@@ -4,7 +4,9 @@ import { uk } from '../locales/uk.ts'
 import {
   acceptJobs,
   citedSources,
+  finalSummary,
   isVerified,
+  logUrl,
   newRun,
   recheck,
   SAVE_JOBS,
@@ -124,6 +126,30 @@ describe('acceptJobs on multi-tenant job hosts', () => {
     )
     expect(jobs.map(j => j.host)).toEqual(['acme.bamboohr.com'])
   })
+})
+
+test('finalSummary ends a long text at its last whole sentence that fits', () => {
+  expect(finalSummary('  **Found** two jobs.  ')).toBe('Found two jobs.')
+  const sentence = 'I saved a vacancy that fits your profile well. '
+  const long = sentence.repeat(20)
+  const cut = finalSummary(long)
+  expect(cut.length).toBeLessThanOrEqual(600)
+  expect(cut).toMatch(/well\.$/)
+  expect(long.startsWith(cut)).toBe(true)
+  // A sentence ending exactly at the limit is kept whole; a dot inside a word ("v2.5") is not an end.
+  expect(finalSummary(`${'a'.repeat(599)}. Next sentence.`)).toBe(`${'a'.repeat(599)}.`)
+  expect(finalSummary(`Short. ${'a'.repeat(400)}.${'b'.repeat(300)}`)).toMatch(/…$/)
+  // No sentence end in the second half: back to a word cut with "…".
+  const words = `Short. ${'word '.repeat(200)}`
+  expect(finalSummary(words)).toMatch(/word…$/)
+})
+
+test('logUrl drops the scheme and shows escaped spaces as spaces, but not escaped query marks', () => {
+  expect(logUrl('https://djinni.co/jobs/?all_keywords=Sales%20Manager')).toBe('djinni.co/jobs/?all_keywords=Sales Manager')
+  expect(logUrl('https://jobs.dou.ua/vacancies/?search=C%2B%2B%26Go')).toBe('jobs.dou.ua/vacancies/?search=C%2B%2B%26Go')
+  expect(logUrl('http://jobs.dou.ua/?search=%D0%BF%D1%80%D0%BE%D0%B4%D0%B0%D0%B6%D1%96')).toBe('jobs.dou.ua/?search=продажі')
+  expect(logUrl('https://djinni.co/?q=%E0%A4')).toBe('djinni.co/?q=%E0%A4')
+  expect(logUrl(`https://djinni.co/${'x'.repeat(200)}`)).toHaveLength(90)
 })
 
 test('shorten cuts at a word boundary and marks the cut', async () => {
@@ -255,6 +281,22 @@ describe('recheck at the end of a run', () => {
     expect(run.saved.map(j => j.url)).toEqual(['https://jobs.dou.ua/v/1', 'https://jobs.dou.ua/v/2'])
     expect(run.seen.size).toBe(150)
     expect(saveJobs({ jobs }, run, () => {})).toBe('Saved 0. The job limit for this run is reached.')
+  })
+
+  test('with a provider that reads pages, a job no page vouches for loses its date', () => {
+    const dated = (url: string) => ({ ...vacancy(url), postedAt: '2026-12-02' })
+    const jobs = [dated('https://jobs.dou.ua/v/1'), dated('https://jobs.dou.ua/v/2')]
+    const reads = newRun(on('jobs.dou.ua'), [], true)
+    reads.pages.push(page('https://jobs.dou.ua/v/1'))
+    saveJobs({ jobs }, reads, () => {})
+    expect(reads.saved.map(j => [j.verified, j.postedAt])).toEqual([
+      [true, '2026-12-02'],
+      [false, null],
+    ])
+    // A provider that reports only which pages it opened leaves most jobs unconfirmed: their dates stay.
+    const blind = newRun(on('jobs.dou.ua'))
+    saveJobs({ jobs }, blind, () => {})
+    expect(blind.saved.map(j => j.postedAt)).toEqual(['2026-12-02', '2026-12-02'])
   })
 
   test('a job saved before its page was opened is verified at the end', () => {

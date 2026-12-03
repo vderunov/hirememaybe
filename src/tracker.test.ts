@@ -8,6 +8,7 @@ import {
   knownUrls,
   loadTracker,
   markVerified,
+  refound,
   remove,
   saveTracker,
   setFit,
@@ -439,4 +440,24 @@ test('sortJobs: the newest day first, then the best match; CSV and JSON keep tha
       .map(r => r.split(',')[2]),
   ).toEqual(order)
   expect(JSON.parse(exportJson(tracker)).jobs.map((j: { url: string }) => j.url)).toEqual(order)
+})
+
+test('a job found again keeps the date it was tracked with, unless this run confirmed a new one', () => {
+  const tracked = { verified: false, postedAt: '2026-11-22' }
+  expect(refound(tracked, { verified: false, postedAt: '2026-12-02' })).toEqual({ verified: false, postedAt: '2026-11-22' })
+  expect(refound(tracked, { verified: true, postedAt: '2026-11-23' })).toEqual({ verified: true, postedAt: '2026-11-23' })
+  // Confirmed now, but with no date: the tracked one stays.
+  expect(refound(tracked, { verified: true, postedAt: null })).toEqual({ verified: true, postedAt: '2026-11-22' })
+  // Confirmed before: stays confirmed and keeps its date.
+  expect(refound({ verified: true, postedAt: '2026-11-22' }, { verified: false, postedAt: '2026-12-02' })).toEqual({
+    verified: true,
+    postedAt: '2026-11-22',
+  })
+  // The tracker had no date: the new one fills it.
+  expect(refound({ verified: true, postedAt: null }, { verified: false, postedAt: '2026-12-02' }).postedAt).toBe('2026-12-02')
+
+  const t = addFound(addFound({}, [{ ...job('https://jobs.dou.ua/a'), verified: false, postedAt: '2026-11-22' }]), [
+    { ...job('https://jobs.dou.ua/a'), verified: false, postedAt: '2026-12-02' },
+  ])
+  expect(t['https://jobs.dou.ua/a'].postedAt).toBe('2026-11-22')
 })

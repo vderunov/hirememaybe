@@ -4,6 +4,7 @@ import {
   citedSources,
   finalSummary,
   limitHit,
+  logUrl,
   newRun,
   type Page,
   PER_RUN,
@@ -16,6 +17,7 @@ import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
 import { allowedDomains, type Sources, searchTargets } from '../../sources.ts'
+import { PROVIDERS } from '../registry.ts'
 import { addUsage, createClient, describeError, fallbackParams, spend } from './client.ts'
 
 const saveJobsTool = {
@@ -75,7 +77,7 @@ export async function runSearch({
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10), known) },
   ]
-  const run = newRun(targets, known)
+  const run = newRun(targets, known, PROVIDERS.anthropic.readsPages)
   let usage = emptyUsage()
   let retries = 0
   const bill = (u: Anthropic.Beta.BetaUsage) => {
@@ -206,8 +208,7 @@ function logBlock(block: Anthropic.Beta.BetaContentBlock, onEvent: (e: SearchEve
   if (block.type === 'server_tool_use') {
     const input = block.input as { query?: string; url?: string }
     if (block.name === 'web_search' && input.query) onEvent({ type: 'log', text: t.agent.searching(input.query) })
-    if (block.name === 'web_fetch' && input.url)
-      onEvent({ type: 'log', text: t.agent.opening(input.url.replace(/^https?:\/\//, '').slice(0, 90)) })
+    if (block.name === 'web_fetch' && input.url) onEvent({ type: 'log', text: t.agent.opening(logUrl(input.url)) })
   }
   if (block.type === 'web_fetch_tool_result' && 'error_code' in block.content) {
     onEvent({ type: 'log', text: t.agent.pageFailed(block.content.error_code), tone: 'warn' })

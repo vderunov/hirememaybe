@@ -65,10 +65,18 @@ export function addFound(tracker: Tracker, jobs: Job[]) {
       const { fromFile: _, ...rest } = known
       // 0 means the model gave no score: the earlier match stays.
       const match = job.matchScore ? { matchScore: job.matchScore, matchReason: job.matchReason } : {}
-      next[job.url] = { ...rest, ...match, verified: known.verified || job.verified }
+      next[job.url] = { ...rest, ...match, ...refound(known, job) }
     }
   }
   return next
+}
+
+// A tracked job found again: what the tracker and the search results both show for it. It stays confirmed once
+// confirmed, and keeps the date it was saved with: a later run may give another one (seen: a vacancy published
+// on 22 November came back as "yesterday"). Only a date this run confirmed, or one the tracker lacks, replaces it.
+export function refound(known: Pick<Job, 'verified' | 'postedAt'>, job: Pick<Job, 'verified' | 'postedAt'>) {
+  const takeNew = !known.postedAt || (job.verified && !known.verified && job.postedAt)
+  return { verified: known.verified || job.verified, postedAt: takeNew ? job.postedAt : known.postedAt }
 }
 
 // What the next search should not study again: tracked jobs on the sources it covers, the newest 100.

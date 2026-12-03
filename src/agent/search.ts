@@ -138,7 +138,26 @@ export function citedSources(raw: { url?: unknown; title?: unknown }[], domains:
   return sources
 }
 
-export const finalSummary = (text: string) => shorten(plainText(text.trim()), MAX_SUMMARY)
+// The prompt asks for 2-3 sentences, but models often write more: a longer text ends at its last whole sentence
+// that fits, not mid-word. Only when that would drop more than half does it fall back to a word and "…".
+export function finalSummary(text: string) {
+  const plain = plainText(text.trim())
+  if (plain.length <= MAX_SUMMARY) return plain
+  const cut = plain.slice(0, MAX_SUMMARY)
+  const end = Math.max(...[...cut.matchAll(/[.!?…](?=\s)|[.!?…]$/g)].map(m => m.index + 1), 0)
+  return end > MAX_SUMMARY / 2 ? cut.slice(0, end).trimEnd() : shorten(plain, MAX_SUMMARY)
+}
+
+// A URL for the run log: no scheme, and percent-escapes shown as the text they stand for ("Sales%20Manager" is
+// "Sales Manager"). decodeURI keeps the escapes of ?, &, = and /, so the log never misreads where a query starts.
+export function logUrl(url: string) {
+  const bare = url.replace(/^https?:\/\//, '')
+  try {
+    return decodeURI(bare).slice(0, 90)
+  } catch {
+    return bare.slice(0, 90)
+  }
+}
 
 export function shorten(text: string, max: number) {
   if (text.length <= max) return text
@@ -151,9 +170,12 @@ export function shorten(text: string, max: number) {
 export type Page = { url: string; text: string; retrievedAt: number }
 
 // known: URLs already in the tracker, which the agent was asked to skip.
-export const newRun = (targets: { host: string; url: string }[], known: string[] = []) => ({
+// readsPages: the provider returns the text of the pages it opened (see PROVIDERS), so a job that no page vouches for
+// was never on a page of this run, and the date the model gave it has nothing behind it.
+export const newRun = (targets: { host: string; url: string }[], known: string[] = [], readsPages = false) => ({
   targets,
   known,
+  readsPages,
   seen: new Set<string>(),
   pages: [] as Page[],
   saved: [] as Job[],
@@ -172,7 +194,11 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
     run.seen,
     left,
   )
-  const checked = accepted.map(job => ({ ...job, verified: isVerified(job, run.pages) }))
+  const checked = accepted.map(job => {
+    const verified = isVerified(job, run.pages)
+    // Seen in real runs: a closed vacancy from search results saved as "posted today". No date beats a made-up one.
+    return { ...job, verified, postedAt: verified || !run.readsPages ? job.postedAt : null }
+  })
   run.saved.push(...checked)
   if (checked.length) onEvent({ type: 'jobs', jobs: checked })
   const unverified = checked.filter(job => !job.verified).length

@@ -26,6 +26,7 @@ import {
   knownUrls,
   loadTracker,
   markVerified,
+  refound,
   type Status,
   saveTracker,
   setFit,
@@ -191,8 +192,13 @@ export function App() {
         onEvent: event => {
           if (event.type === 'jobs') {
             const seen = event.jobs.filter(j => trackerRef.current[j.url]).map(j => j.url)
+            // A job already tracked shows what the tracker keeps for it, so the two views agree.
+            const shown = event.jobs.map(j => {
+              const known = trackerRef.current[j.url]
+              return known ? { ...j, ...refound(known, j) } : j
+            })
             updateTracker(t => addFound(t, event.jobs))
-            setRun(r => r && { ...r, jobs: [...r.jobs, ...event.jobs], seen: [...r.seen, ...seen] })
+            setRun(r => r && { ...r, jobs: [...r.jobs, ...shown], seen: [...r.seen, ...seen] })
           } else if (event.type === 'progress') {
             setRun(r => r && { ...r, progress: { phase: event.phase, step: event.step } })
           } else if (event.type === 'log') {
