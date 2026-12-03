@@ -27,6 +27,9 @@ type Item = OpenAI.Responses.ResponseOutputItem
 // The app sees which pages the search tool opened, not their text: only an opened vacancy page vouches for it.
 const SYSTEM = searchSystem([
   'Web search opens pages for you. Before you save a vacancy, open its own page whenever you can: a vacancy counts as checked only if its page was opened in this run.',
+  // Seen in real runs: GPT-6 Luna opened listings with made-up keywords and page numbers
+  // ("?keywords=Ctrlartd&page=133", "?page=35&trk=public_post_comment-text"), which cost pages and found nothing.
+  'Open only the search URLs I gave, their next pages in order, vacancy pages, and links you saw on pages of this run. Never make up a listing URL: no keywords I did not give, no jumps to far pages, no tracking parameters.',
 ])
 
 const MAX_TURNS = 20

@@ -118,7 +118,8 @@ export const PROVIDERS = {
         input: 0.1,
         cachedInput: 0.01,
         output: 0.5,
-        perSearch: '$0.01–0.05',
+        // Recalibrated: a real run with four sources read 385k tokens and cost $0.07.
+        perSearch: '$0.02–0.10',
         perFit: '< $0.01',
         maxCost: 0.2,
       },

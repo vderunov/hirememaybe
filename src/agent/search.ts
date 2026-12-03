@@ -198,12 +198,11 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
   const raw = (input as { jobs?: unknown }).jobs
   // Cut to what is left of the run's limit too, so one call cannot overshoot it.
   const left = MAX_JOBS_PER_RUN - run.seen.size
-  const { jobs: accepted, rejected } = acceptJobs(
-    Array.isArray(raw) ? raw.slice(0, MAX_JOBS_PER_CALL) : [],
-    run.targets,
-    run.seen,
-    left,
-  )
+  const {
+    jobs: accepted,
+    rejected,
+    positions,
+  } = acceptJobs(Array.isArray(raw) ? raw.slice(0, MAX_JOBS_PER_CALL) : [], run.targets, run.seen, left)
   const checked = accepted.map(job => {
     const verified = isVerified(job, run.pages)
     // Seen in real runs: a closed vacancy from search results saved as "posted today", and Djinni vacancies from a
@@ -220,10 +219,23 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
   // A batch with nothing new (already saved in this run, invalid, or an empty list) is not "Saved 0 jobs".
   if (checked.length) onEvent({ type: 'log', text: t.agent.saved(checked.length, unverified), tone: unverified ? 'warn' : 'ok' })
   else onEvent({ type: 'log', text: t.agent.savedNone })
-  // Counts only: echoing model-chosen URLs back would give them the authority of a tool result.
-  const note = rejected ? ` Rejected ${rejected} (invalid or not on an allowed source).` : ''
-  const full = accepted.length === left ? ' The job limit for this run is reached.' : ''
-  return `Saved ${accepted.length}.${note}${full}`
+  // Seen in real runs: Opus saved 7 of 10 vacancies found only through web_search and never opened their pages,
+  // so they stayed unconfirmed and undated. A provider that reads pages knows which jobs no page shows: the agent
+  // is told, by position in its call, to open them; recheck() confirms the ones it does.
+  const unseen = run.readsPages ? checked.flatMap((job, i) => (job.verified ? [] : [`#${positions[i]}`])) : []
+  // Counts and positions only: echoing model-chosen URLs back would give them the authority of a tool result.
+  // The run total is what the final summary may cite: models counted their own calls and got it wrong.
+  return [
+    `Saved ${accepted.length}.`,
+    unseen.length
+      ? `Not confirmed ${unseen.length} (${unseen.join(', ')} in this call): no page you fetched in this run shows them, and search results do not count. Open their vacancy pages before you finish.`
+      : '',
+    rejected ? `Rejected ${rejected} (invalid or not on an allowed source).` : '',
+    `Total saved in this run: ${run.saved.length}.`,
+    accepted.length === left ? 'The job limit for this run is reached.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 // At the end of a run, however it ended: the agent often opens a vacancy page after saving it.
@@ -279,8 +291,10 @@ function linked(text: string, link: string) {
 // Tool input is model output shaped by untrusted pages: validate every field, and keep only URLs on the chosen sources.
 export function acceptJobs(raw: unknown[], targets: { host: string; url: string }[], seen: Set<string>, max = Infinity) {
   const jobs: Omit<Job, 'verified'>[] = []
+  // Each accepted job's 1-based position in `raw`, so the agent can be told which of its jobs were held back.
+  const positions: number[] = []
   let rejected = 0
-  for (const r of raw) {
+  for (const [i, r] of raw.entries()) {
     if (jobs.length >= max) break
     const job = sanitizeJob(r)
     if (!job || !onTarget(targets, job.url)) {
@@ -290,6 +304,7 @@ export function acceptJobs(raw: unknown[], targets: { host: string; url: string 
     if (seen.has(job.url)) continue
     seen.add(job.url)
     jobs.push(job)
+    positions.push(i + 1)
   }
-  return { jobs, rejected }
+  return { jobs, rejected, positions }
 }

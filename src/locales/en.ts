@@ -222,6 +222,7 @@ export const en: Messages = {
     noMatch: 'Match not rated',
     seen: 'seen before',
     unverified: 'not confirmed',
+    remote: 'remote',
     top50: rank => `Top-50 · #${rank}`,
     posted: when => `posted ${when}`,
     unverifiedHint: 'The agent couldn’t confirm that this job is still open. Check it before you apply.',

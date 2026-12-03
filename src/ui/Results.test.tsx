@@ -169,7 +169,7 @@ test('job cards: sorted by match, tags, reason, link, seen badge', () => {
   expect(cards.map(c => within(c).getByRole('heading').textContent)).toEqual(['High', 'Low'])
   const high = within(cards[0])
   expect(high.getByText(uk.results.match(95))).toBeTruthy()
-  for (const tag of ['djinni.co', '$5000', 'senior', 'remote', 'Київ', 'Стек збігається.'])
+  for (const tag of ['djinni.co', '$5000', 'Senior', uk.results.remote, 'Київ', 'Стек збігається.'])
     expect(high.getByText(tag)).toBeTruthy()
   const link = high.getByRole('link', { name: `${uk.results.open}: High` }) as HTMLAnchorElement
   expect(link.href).toBe('https://www.djinni.co/2')
@@ -179,14 +179,21 @@ test('job cards: sorted by match, tags, reason, link, seen badge', () => {
   expect(within(cards[1]).getByText(uk.results.seen)).toBeTruthy()
   // Not in the tracker: no status select; no reason paragraph or optional tags for the bare job.
   expect(within(cards[1]).queryByRole('combobox')).toBeNull()
-  expect(within(cards[1]).queryByText('remote')).toBeNull()
+  expect(within(cards[1]).queryByText(uk.results.remote)).toBeNull()
 })
 
-test('a "Remote" location does not repeat the remote tag', () => {
-  setup(run({ jobs: [job('https://jobs.dou.ua/1', { remote: true, location: 'Remote', seniority: 'senior' })] }))
-  const card = within(screen.getByRole('article'))
-  expect(card.getAllByText(/^remote$/i)).toHaveLength(1)
-  expect(card.getByText('senior')).toBeTruthy()
+test('a location that already says remote does not repeat the remote tag', () => {
+  for (const location of ['Remote', 'Віддалено, будь-де', 'Europe (remote)']) {
+    setup(run({ jobs: [job('https://jobs.dou.ua/1', { remote: true, location, seniority: 'senior' })] }))
+    const card = within(screen.getByRole('article'))
+    expect(card.queryByText(uk.results.remote)).toBeNull()
+    expect(card.getByText(location)).toBeTruthy()
+    expect(card.getByText('Senior')).toBeTruthy()
+    cleanup()
+  }
+  // No location at all: the tag is the only word on remote work.
+  setup(run({ jobs: [job('https://jobs.dou.ua/1', { remote: true, location: null })] }))
+  expect(within(screen.getByRole('article')).getByText(uk.results.remote)).toBeTruthy()
 })
 
 test('status select for tracked jobs calls onStatus', async () => {

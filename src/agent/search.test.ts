@@ -84,7 +84,7 @@ test('drops jobs without a title; keeps a job whose page does not name the emplo
 })
 
 test('tolerates malformed tool input', () => {
-  assert.deepEqual(acceptJobs([null, 'nope', 42], on('jobs.dou.ua'), new Set()), { jobs: [], rejected: 3 })
+  assert.deepEqual(acceptJobs([null, 'nope', 42], on('jobs.dou.ua'), new Set()), { jobs: [], rejected: 3, positions: [] })
   const { jobs, rejected } = acceptJobs(
     [
       { url: 42, title: 'T', company: 'C' },
@@ -277,10 +277,12 @@ describe('recheck at the end of a run', () => {
     for (let i = 0; i < 148; i++) run.seen.add(`https://jobs.dou.ua/old/${i}`)
     const events: SearchEvent[] = []
     const jobs = [1, 2, 3].map(i => vacancy(`https://jobs.dou.ua/v/${i}`))
-    expect(saveJobs({ jobs }, run, e => events.push(e))).toBe('Saved 2. The job limit for this run is reached.')
+    expect(saveJobs({ jobs }, run, e => events.push(e))).toBe(
+      'Saved 2. Total saved in this run: 2. The job limit for this run is reached.',
+    )
     expect(run.saved.map(j => j.url)).toEqual(['https://jobs.dou.ua/v/1', 'https://jobs.dou.ua/v/2'])
     expect(run.seen.size).toBe(150)
-    expect(saveJobs({ jobs }, run, () => {})).toBe('Saved 0. The job limit for this run is reached.')
+    expect(saveJobs({ jobs }, run, () => {})).toBe('Saved 0. Total saved in this run: 2. The job limit for this run is reached.')
   })
 
   test('with a provider that reads pages, a job no page vouches for loses its date', () => {
@@ -288,7 +290,10 @@ describe('recheck at the end of a run', () => {
     const jobs = [dated('https://jobs.dou.ua/v/1'), dated('https://jobs.dou.ua/v/2')]
     const reads = newRun(on('jobs.dou.ua'), [], true)
     reads.pages.push(page('https://jobs.dou.ua/v/1'))
-    saveJobs({ jobs }, reads, () => {})
+    // The agent is told which of its jobs no page shows, by position in the call, to open their pages.
+    expect(saveJobs({ jobs: [vacancy('https://evil.example.org/x'), ...jobs] }, reads, () => {})).toBe(
+      'Saved 2. Not confirmed 1 (#3 in this call): no page you fetched in this run shows them, and search results do not count. Open their vacancy pages before you finish. Rejected 1 (invalid or not on an allowed source). Total saved in this run: 2.',
+    )
     expect(reads.saved.map(j => [j.verified, j.postedAt])).toEqual([
       [true, '2026-12-02'],
       [false, null],
@@ -307,7 +312,7 @@ describe('recheck at the end of a run', () => {
     ])
     // A provider that reports only which pages it opened leaves most jobs unconfirmed: their dates stay.
     const blind = newRun(on('jobs.dou.ua'))
-    saveJobs({ jobs }, blind, () => {})
+    expect(saveJobs({ jobs }, blind, () => {})).toBe('Saved 2. Total saved in this run: 2.')
     expect(blind.saved.map(j => j.postedAt)).toEqual(['2026-12-02', '2026-12-02'])
   })
 

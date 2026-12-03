@@ -229,6 +229,7 @@ export const uk = {
     noMatch: 'Збіг не оцінено',
     seen: 'вже бачили',
     unverified: 'не підтверджено',
+    remote: 'віддалено',
     top50: (rank: number) => `ТОП-50 · #${rank}`,
     posted: (when: string) => `опубліковано ${when}`,
     unverifiedHint: 'Агент не зміг підтвердити, що вакансія ще відкрита. Перевір її перед відгуком.',

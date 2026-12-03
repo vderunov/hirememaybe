@@ -130,7 +130,7 @@ describe('runSearch with OpenAI', () => {
     expect(input.at(-1)).toEqual({
       type: 'function_call_output',
       call_id: 'call_1',
-      output: 'Saved 2. Rejected 1 (invalid or not on an allowed source).',
+      output: 'Saved 2. Rejected 1 (invalid or not on an allowed source). Total saved in this run: 2.',
     })
   })
 

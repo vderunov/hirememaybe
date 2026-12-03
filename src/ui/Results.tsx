@@ -11,6 +11,9 @@ import { Icon } from './Icon.tsx'
 import css from './Run.module.css'
 import { HOT_MATCH, Sparkler } from './Sparkler.tsx'
 
+// A location that already says the job is remote, in either interface language.
+const REMOTE_WORD = /remote|віддален|дистанційн/i
+
 export type RunState = {
   status: 'running' | 'done' | 'error'
   jobs: Job[]
@@ -176,7 +179,11 @@ const JobCard = memo(function JobCard({
 }) {
   const status = tracked?.status
   const rank = top50Rank(job.url)
-  const tags = [job.seniority, job.remote ? 'remote' : null, job.location]
+  // The level as the profile card shows it ("Senior"): Ukrainian IT uses the English levels too. "Remote" in the
+  // interface language, and not at all when the location already says it ("Віддалено, будь-де").
+  const level = job.seniority && job.seniority[0].toUpperCase() + job.seniority.slice(1)
+  const remote = job.remote && !REMOTE_WORD.test(job.location ?? '') ? t.results.remote : null
+  const tags = [level, remote, job.location]
     .filter((tag): tag is string => !!tag)
     .filter((tag, i, all) => all.findIndex(other => other.toLowerCase() === tag.toLowerCase()) === i)
   return (

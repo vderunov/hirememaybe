@@ -153,11 +153,12 @@ describe('runSearch', () => {
         {
           type: 'tool_result',
           tool_use_id: 'toolu_save',
-          content: 'Saved 1. Rejected 1 (invalid or not on an allowed source).',
+          content:
+            'Saved 1. Not confirmed 1 (#1 in this call): no page you fetched in this run shows them, and search results do not count. Open their vacancy pages before you finish. Rejected 1 (invalid or not on an allowed source). Total saved in this run: 1.',
         },
       ],
     })
-    expect((requests[2].body as any).messages[4].content[0].content).toBe('Saved 0.')
+    expect((requests[2].body as any).messages[4].content[0].content).toBe('Saved 0. Total saved in this run: 1.')
   })
 
   test('an unknown tool gets an error result', async () => {
@@ -418,7 +419,7 @@ describe('runSearch limits', () => {
     const r = run()
     await r.promise
     expect(r.events.some(e => e.type === 'jobs')).toBe(false)
-    expect((requests[1].body as any).messages.at(-1).content[0].content).toBe('Saved 0.')
+    expect((requests[1].body as any).messages.at(-1).content[0].content).toBe('Saved 0. Total saved in this run: 0.')
   })
 
   test('caps the agent summary at 600 characters', async () => {
