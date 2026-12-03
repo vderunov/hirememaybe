@@ -82,6 +82,11 @@ const ROLE_CATEGORIES: Record<string, { djinni?: string[]; dou?: string }> = {
   smm: { djinni: ['Social Media'] },
   'data analyst': { djinni: ['Data Analyst'] },
   'business analyst': { djinni: ['Business Analyst'] },
+  // DOU only: Djinni has no category for these, its filter ignores the value and lists every job.
+  'office manager': { dou: 'Office Manager' },
+  frontend: { dou: 'Front End' },
+  'front end': { dou: 'Front End' },
+  'front-end': { dou: 'Front End' },
 }
 
 const roleCategory = (query: string) => ROLE_CATEGORIES[query.trim().toLowerCase()]

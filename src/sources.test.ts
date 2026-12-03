@@ -78,6 +78,13 @@ test('a role with a board category opens the category, not a text search', () =>
     'https://jobs.dou.ua/vacancies/feeds/?category=Product%20Manager',
     'https://jobs.dou.ua/vacancies/?category=Product%20Manager',
   ])
+  // No Djinni category for Office Manager or Front End: DOU opens its category, Djinni keeps the text search.
+  expect(dou.searchUrls(['Office Manager', 'Front-End'])).toEqual([
+    'https://jobs.dou.ua/vacancies/feeds/?category=Office%20Manager',
+    'https://jobs.dou.ua/vacancies/feeds/?category=Front%20End',
+    'https://jobs.dou.ua/vacancies/?category=Office%20Manager',
+  ])
+  expect(djinni.searchUrls(['Frontend'])[0]).toBe('https://djinni.co/jobs/?all_keywords=Frontend&search_type=full-text')
   // No DOU category for SMM: Djinni opens its category, DOU keeps the text search.
   expect(djinni.searchUrls(['SMM'])[0]).toBe('https://djinni.co/jobs/?primary_keyword=Social%20Media')
   expect(dou.searchUrls(['SMM'])[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=SMM&descr=1')

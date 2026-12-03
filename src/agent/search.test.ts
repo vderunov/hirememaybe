@@ -128,6 +128,12 @@ describe('acceptJobs on multi-tenant job hosts', () => {
   })
 })
 
+test('finalSummary drops the save_jobs line a model copied from its tool result', () => {
+  expect(finalSummary('Знайшов чотири вакансії. Total saved in this run: 4. Спробуй «офіс-менеджер».')).toBe(
+    'Знайшов чотири вакансії. Спробуй «офіс-менеджер».',
+  )
+})
+
 test('finalSummary ends a long text at its last whole sentence that fits', () => {
   expect(finalSummary('  **Found** two jobs.  ')).toBe('Found two jobs.')
   const sentence = 'I saved a vacancy that fits your profile well. '

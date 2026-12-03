@@ -5,8 +5,12 @@ export const keepRange = (value: string) => value.replace(/([\d$€₴])\s*([–
 
 // Model text is shown as plain text: drop the Markdown marks it sometimes writes anyway.
 // A citation in brackets, "([djinni.co](https://…))" as OpenAI writes them, is dropped; other links become their text.
+// So is a citation OpenAI writes in private-use characters, "\uE200cite\uE202turn1view4\uE201": without the
+// characters, which no font draws, it shows as "citeturn1view4". One a cut text left open goes to the end.
 export const plainText = (value: string) =>
   value
+    .replace(/[ \t]*\uE200[^\uE201]*(\uE201|$)/g, '')
+    .replace(/[\uE000-\uF8FF]/g, '')
     .replace(/\s*\(\[[^\]\n]*\]\([^)\s]*\)\)/g, '')
     .replace(/\[([^\]\n]*)\]\([^)\s]*\)/g, '$1')
     .replace(/\*\*|__|`/g, '')

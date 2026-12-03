@@ -141,7 +141,9 @@ export function citedSources(raw: { url?: unknown; title?: unknown }[], domains:
 // The prompt asks for 2-3 sentences, but models often write more: a longer text ends at its last whole sentence
 // that fits, not mid-word. Only when that would drop more than half does it fall back to a word and "…".
 export function finalSummary(text: string) {
-  const plain = plainText(text.trim())
+  // A small model sometimes copies the save_jobs result into its summary word for word: an English line in the
+  // user's language, about a count the summary already gives.
+  const plain = plainText(text.replace(/\s*Total saved in this run:\s*\d+\.?/gi, '').trim())
   if (plain.length <= MAX_SUMMARY) return plain
   const cut = plain.slice(0, MAX_SUMMARY)
   const end = Math.max(...[...cut.matchAll(/[.!?…](?=\s)|[.!?…]$/g)].map(m => m.index + 1), 0)
