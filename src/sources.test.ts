@@ -45,9 +45,9 @@ test('saveSources reports full or blocked storage instead of throwing', () => {
 
 test('board search URLs are encoded ready-made links, one per query', () => {
   const [djinni, dou] = BOARDS
-  expect(djinni.searchUrls(['React', 'Data Analyst'])).toEqual([
+  expect(djinni.searchUrls(['React', 'Power BI'])).toEqual([
     'https://djinni.co/jobs/?all_keywords=React&search_type=full-text',
-    'https://djinni.co/jobs/?all_keywords=Data%20Analyst&search_type=full-text',
+    'https://djinni.co/jobs/?all_keywords=Power%20BI&search_type=full-text',
     'https://djinni.co/jobs/',
   ])
   expect(dou.searchUrls(['C# & .NET'])[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=C%23%20%26%20.NET&descr=1')
@@ -57,6 +57,28 @@ test('board search URLs are encoded ready-made links, one per query', () => {
     'https://jobs.dou.ua/vacancies/feeds/?search=b&descr=1',
     'https://jobs.dou.ua/vacancies/?search=a&descr=1',
   ])
+})
+
+test('a role with a board category opens the category, not a text search', () => {
+  const [djinni, dou] = BOARDS
+  // Any case and spacing; "HR" and "Recruiter" share one Djinni link, a technology stays a text search.
+  expect(djinni.searchUrls([' hr ', 'Recruiter', 'Python'])).toEqual([
+    'https://djinni.co/jobs/?primary_keyword=HR&primary_keyword=Recruiter',
+    'https://djinni.co/jobs/?all_keywords=Python&search_type=full-text',
+    'https://djinni.co/jobs/',
+  ])
+  expect(dou.searchUrls(['HR', 'Python'])).toEqual([
+    'https://jobs.dou.ua/vacancies/feeds/?category=HR',
+    'https://jobs.dou.ua/vacancies/feeds/?search=Python&descr=1',
+    'https://jobs.dou.ua/vacancies/?category=HR',
+  ])
+  expect(dou.searchUrls(['Product Manager'])).toEqual([
+    'https://jobs.dou.ua/vacancies/feeds/?category=Product%20Manager',
+    'https://jobs.dou.ua/vacancies/?category=Product%20Manager',
+  ])
+  // No DOU category for SMM: Djinni opens its category, DOU keeps the text search.
+  expect(djinni.searchUrls(['SMM'])[0]).toBe('https://djinni.co/jobs/?primary_keyword=Social%20Media')
+  expect(dou.searchUrls(['SMM'])[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=SMM&descr=1')
 })
 
 test('unresolvedNames: only names without a resolution', () => {

@@ -63,6 +63,44 @@ export function web3Tag(query: string) {
   return WEB3_ALIASES[slug] ?? slug
 }
 
+// A role keyword searched as text also finds every vacancy that only mentions it: "HR" on Djinni returned React
+// Native and Sales jobs that name an HR contact. For a role the board has a category for, the agent opens the
+// category instead, so the same pages hold several times more fitting vacancies. Values checked on the boards
+// (Djinni: primary_keyword, several allowed; DOU: category). Technologies stay a text search: "Python" should
+// also find a QA or Data job that uses it. A board left out keeps the text search for that role.
+const ROLE_CATEGORIES: Record<string, { djinni?: string[]; dou?: string }> = {
+  hr: { djinni: ['HR', 'Recruiter'], dou: 'HR' },
+  recruiter: { djinni: ['HR', 'Recruiter'], dou: 'HR' },
+  qa: { djinni: ['QA', 'QA Automation'], dou: 'QA' },
+  devops: { djinni: ['DevOps'], dou: 'DevOps' },
+  'data science': { djinni: ['Data Science'], dou: 'Data Science' },
+  'product manager': { djinni: ['Product Manager'], dou: 'Product Manager' },
+  'project manager': { djinni: ['Project Manager'], dou: 'Project Manager' },
+  marketing: { djinni: ['Marketing'], dou: 'Marketing' },
+  seo: { djinni: ['SEO'], dou: 'SEO' },
+  sales: { djinni: ['Sales'], dou: 'Sales' },
+  smm: { djinni: ['Social Media'] },
+  'data analyst': { djinni: ['Data Analyst'] },
+  'business analyst': { djinni: ['Business Analyst'] },
+}
+
+const roleCategory = (query: string) => ROLE_CATEGORIES[query.trim().toLowerCase()]
+
+const djinniUrl = (query: string) => {
+  const keys = roleCategory(query)?.djinni
+  return keys
+    ? `https://djinni.co/jobs/?${keys.map(k => `primary_keyword=${encodeURIComponent(k)}`).join('&')}`
+    : `https://djinni.co/jobs/?all_keywords=${encodeURIComponent(query)}&search_type=full-text`
+}
+
+// path: 'feeds/' for the RSS feed, '' for the HTML page.
+const douUrl = (query: string, path: string) => {
+  const category = roleCategory(query)?.dou
+  return category
+    ? `https://jobs.dou.ua/vacancies/${path}?category=${encodeURIComponent(category)}`
+    : `https://jobs.dou.ua/vacancies/${path}?search=${encodeURIComponent(query)}&descr=1`
+}
+
 // searchUrls are starting points for the agent. web_fetch may only open URLs that appear in the conversation,
 // so we put ready-made search URLs into the prompt. Verify formats on real runs and adjust here.
 export const BOARDS = [
@@ -73,10 +111,8 @@ export const BOARDS = [
     sub: `djinni.co · ${t.sources.boardSub}`,
     group: 'main',
     // One URL per query: all_keywords needs every word, so "Data Analyst BI Analyst" would find almost nothing.
-    searchUrls: (queries: string[]) => [
-      ...queries.map(q => `https://djinni.co/jobs/?all_keywords=${encodeURIComponent(q)}&search_type=full-text`),
-      'https://djinni.co/jobs/',
-    ],
+    // "HR" and "Recruiter" open the same category: one link for both.
+    searchUrls: (queries: string[]) => [...new Set([...queries.map(djinniUrl), 'https://djinni.co/jobs/'])],
   },
   {
     id: 'dou',
@@ -87,10 +123,7 @@ export const BOARDS = [
     // The RSS feed is compact, so it costs far fewer tokens than the HTML page.
     // descr=1 searches the description too: without it DOU matches titles only, and "Playwright" finds nothing.
     // A feed per query, and the HTML page for the first one only: the agent opens it when a feed is empty.
-    searchUrls: (queries: string[]) => [
-      ...queries.map(q => `https://jobs.dou.ua/vacancies/feeds/?search=${encodeURIComponent(q)}&descr=1`),
-      `https://jobs.dou.ua/vacancies/?search=${encodeURIComponent(queries[0])}&descr=1`,
-    ],
+    searchUrls: (queries: string[]) => [...new Set([...queries.map(q => douUrl(q, 'feeds/')), douUrl(queries[0], '')])],
   },
   // Web3 boards are off by default and sit in a collapsed section. They take fewer queries: the page budget is
   // shared with Djinni and DOU, which need vacancy pages opened for their dates.
