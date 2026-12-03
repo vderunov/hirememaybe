@@ -1,4 +1,4 @@
-import { memo, useCallback, useId, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Backup, backupDue, FULL_WARN, markExported, snooze, storageShare, unsaved } from '../backup.ts'
 import { t } from '../i18n.ts'
 import { localDay, postedWhen, shortDate } from '../lib/dates.ts'
@@ -66,8 +66,11 @@ export function TrackerView({
   // undo: the job just deleted, until the next message. One step back, so a slip of the finger costs nothing.
   const [message, setMessage] = useState<{ text: string; error?: boolean; undo?: Tracked } | null>(null)
   // Read by removeJob, which stays stable: the job is taken from here before it goes.
+  // Synced after commit, not during render: a render React throws away must not leave its tracker here.
   const trackerRef = useRef(tracker)
-  trackerRef.current = tracker
+  useLayoutEffect(() => {
+    trackerRef.current = tracker
+  })
   const fileRef = useRef<HTMLInputElement>(null)
   const clearRef = useRef<HTMLDialogElement>(null)
   const [typed, setTyped] = useState('')
