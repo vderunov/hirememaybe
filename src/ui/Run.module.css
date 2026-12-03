@@ -304,11 +304,6 @@
   }
 }
 
-/* An open comparison stays in its column, so no card jumps; its neighbours keep their own height. */
-.jobs:has([data-fit]) {
-  align-items: start;
-}
-
 .why {
   font-size: 13px;
   color: var(--muted);
@@ -324,6 +319,11 @@
   & select {
     border-radius: 10px;
     padding-block: 8px;
+  }
+
+  /* Saved stands apart from New: both were plain text, so a saved job looked untouched. */
+  & select[data-status="saved"] {
+    color: var(--violet);
   }
 
   & select[data-status="applied"] {

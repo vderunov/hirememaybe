@@ -361,6 +361,9 @@ export const en: Messages = {
     clearConfirm: 'Delete everything',
     clearCancel: 'Cancel',
     cleared: n => `Deleted ${n} ${jobs(n)}.`,
+    removedJob: title => `Deleted: ${title}.`,
+    restore: 'Undo',
+    restoreHint: title => `Bring back ${title}`,
     csvHead: ['Job', 'Company', 'Link', 'Status', 'Salary', 'Location', 'Match', 'Posted', 'Found', 'Applied', 'Note'],
   },
 }

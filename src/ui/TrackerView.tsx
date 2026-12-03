@@ -63,7 +63,11 @@ export function TrackerView({
     filterRef.current = next
     setFilterState(next)
   }
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
+  // undo: the job just deleted, until the next message. One step back, so a slip of the finger costs nothing.
+  const [message, setMessage] = useState<{ text: string; error?: boolean; undo?: Tracked } | null>(null)
+  // Read by removeJob, which stays stable: the job is taken from here before it goes.
+  const trackerRef = useRef(tracker)
+  trackerRef.current = tracker
   const fileRef = useRef<HTMLInputElement>(null)
   const clearRef = useRef<HTMLDialogElement>(null)
   const [typed, setTyped] = useState('')
@@ -92,11 +96,21 @@ export function TrackerView({
   )
   const removeJob = useCallback(
     (url: string, from: Element) => {
+      const job = trackerRef.current[url]
       leave(from)
       onChange(current => remove(current, url))
+      setMessage({ text: t.tracker.removedJob(job.title), undo: job })
     },
     [onChange],
   )
+  const undo = message?.undo
+  // Back as it was, status, note and comparison included. A job found again meanwhile keeps the newer copy.
+  const restore = (job: Tracked) => {
+    onChange(current => (current[job.url] ? current : { ...current, [job.url]: job }))
+    setMessage(null)
+    // The button is gone with the message: focus goes to the page, as after "Clear all".
+    document.getElementById('main')?.focus()
+  }
 
   const clearAll = () => {
     if (!canClear) return
@@ -160,6 +174,19 @@ export function TrackerView({
       <div className={css.toolbar}>
         <p className={message?.error ? css.error : css.ok} role="status">
           {message?.text}
+          {undo && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className={css.undo}
+                aria-label={t.tracker.restoreHint(undo.title)}
+                onClick={() => restore(undo)}
+              >
+                {t.tracker.restore}
+              </button>
+            </>
+          )}
         </p>
         <span className="spacer" />
         {all.length > 0 && (

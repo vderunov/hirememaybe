@@ -130,7 +130,7 @@ test('storage that reads but refuses writes keeps the stored settings readable',
   expect(loadSettings()).toEqual({ apiKey: 'sk-ant-1', remember: false, model: 'claude-haiku-5-5' })
 })
 
-test('a checked key is remembered per provider, as a hash of the model and the key', () => {
+test('a checked key is remembered per model, as a hash of the model and the key', () => {
   expect(wasChecked('claude-sonnet-5-5', 'sk-ant-1')).toBe(false)
   markChecked('claude-sonnet-5-5', 'sk-ant-1', true)
   markChecked('gpt-6.2-sol', 'sk-proj-1', true)
@@ -140,8 +140,11 @@ test('a checked key is remembered per provider, as a hash of the model and the k
   expect(wasChecked('claude-sonnet-5-5', 'sk-ant-2')).toBe(false)
   expect(wasChecked('claude-sonnet-5-5', '')).toBe(false)
   expect(JSON.stringify(sessionStorage)).not.toContain('sk-ant-1')
+  markChecked('claude-haiku-5-5', 'sk-ant-1', true)
+  expect(wasChecked('claude-sonnet-5-5', 'sk-ant-1')).toBe(true)
   markChecked('claude-sonnet-5-5', 'sk-ant-1', false)
   expect(wasChecked('claude-sonnet-5-5', 'sk-ant-1')).toBe(false)
+  expect(wasChecked('claude-haiku-5-5', 'sk-ant-1')).toBe(true)
   expect(wasChecked('gpt-6.2-sol', 'sk-proj-1')).toBe(true)
 })
 

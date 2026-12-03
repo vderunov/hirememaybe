@@ -380,6 +380,9 @@ export const uk = {
     clearConfirm: 'Видалити все',
     clearCancel: 'Скасувати',
     cleared: (n: number) => `Видалено вакансій: ${n}.`,
+    removedJob: (title: string) => `Видалено: ${title}.`,
+    restore: 'Повернути',
+    restoreHint: (title: string) => `Повернути ${title}`,
     csvHead: [
       'Вакансія',
       'Компанія',

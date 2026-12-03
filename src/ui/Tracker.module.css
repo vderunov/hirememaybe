@@ -90,6 +90,23 @@
   color: var(--mint);
 }
 
+.undo {
+  margin-left: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--field-line);
+  }
+}
+
 /* The backup reminder: a calm card above the list, not a modal. */
 .remind {
   display: flex;
@@ -156,6 +173,10 @@
 
   &:first-child {
     border-top: 0;
+  }
+
+  &[data-status="saved"] {
+    border-left-color: var(--violet);
   }
 
   &[data-status="applied"] {
@@ -275,6 +296,11 @@
 
   & select {
     width: 150px;
+  }
+
+  /* Saved stands apart from New: both were plain text, so a saved job looked untouched. */
+  & select[data-status="saved"] {
+    color: var(--violet);
   }
 
   & select[data-status="applied"] {

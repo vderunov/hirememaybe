@@ -91,6 +91,14 @@ test('keywords: chips and presets (case-insensitive, hidden once used)', async (
   expect(state().keywords).toEqual(['react', 'QA', 'Senior'])
 })
 
+test('presets cover design, marketing and analytics roles, each as one keyword', async () => {
+  const { state } = setup()
+  for (const role of ['Product Designer', 'Performance Marketing', 'SMM', 'Data Analyst', 'BI Analyst'])
+    expect(screen.getByRole('button', { name: `+ ${role}` })).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: '+ Data Analyst' }))
+  expect(state().keywords).toContain('Data Analyst')
+})
+
 test('presets are not offered at the keyword limit', async () => {
   const twenty = Array.from({ length: 20 }, (_, i) => `k${i}`)
   setup(base({ modes: ['keywords'], keywords: twenty.slice(1) }))

@@ -182,6 +182,13 @@
   gap: 12px;
   margin-bottom: 12px;
 
+  /* A label that wraps ("Years of experience" in a narrow column) must not push its field below the others. */
+  & > label {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
   & select {
     width: 100%;
     padding-block: 10px;

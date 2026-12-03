@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -46,20 +46,23 @@ function sample(): Tracker {
 function setup(initial: Tracker = sample(), initialBackup: Backup = loadBackup()) {
   const changes: Tracker[] = []
   const onSearch = vi.fn()
+  // A change from outside the view, such as a search saving jobs.
+  let apply: (update: (current: Tracker) => Tracker) => void = () => {}
   function Harness() {
     const [tracker, setTracker] = useState(initial)
     const latest = useRef(initial)
     const [backup, setBackup] = useState(initialBackup)
+    apply = update => {
+      const next = update(latest.current)
+      latest.current = next
+      changes.push(next)
+      setTracker(next)
+    }
     return (
       <main id="main" tabIndex={-1}>
         <TrackerView
           tracker={tracker}
-          onChange={update => {
-            const next = update(latest.current)
-            latest.current = next
-            changes.push(next)
-            setTracker(next)
-          }}
+          onChange={update => apply(update)}
           onSearch={onSearch}
           backup={backup}
           onBackup={setBackup}
@@ -69,7 +72,7 @@ function setup(initial: Tracker = sample(), initialBackup: Backup = loadBackup()
     )
   }
   render(<Harness />)
-  return { changes, onSearch }
+  return { changes, onSearch, change: (update: (current: Tracker) => Tracker) => act(() => apply(update)) }
 }
 
 const filter = (label: string) =>
@@ -167,6 +170,32 @@ test('delete asks to confirm, resets on blur, and hands focus to the next row or
   fireEvent.click(screen.getByRole('button', { name: uk.tracker.delete('Frontend Dev') }))
   fireEvent.click(screen.getByRole('button', { name: confirmName('Frontend Dev') }))
   await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')))
+})
+
+test('a deleted job can be brought back as it was, status and note included', async () => {
+  const initial = sample()
+  const { changes } = setup(initial)
+  const confirmName = (title: string) => `${uk.tracker.sure} ${uk.tracker.sureHint(title)}`
+  fireEvent.click(screen.getByRole('button', { name: uk.tracker.delete('Senior React') }))
+  fireEvent.click(screen.getByRole('button', { name: confirmName('Senior React') }))
+  expect(screen.getByRole('status').textContent).toContain(uk.tracker.removedJob('Senior React'))
+
+  fireEvent.click(screen.getByRole('button', { name: uk.tracker.restoreHint('Senior React') }))
+  const back = changes.at(-1)!['https://jobs.dou.ua/1']
+  expect(back).toEqual(initial['https://jobs.dou.ua/1'])
+  expect(screen.queryByRole('button', { name: uk.tracker.restoreHint('Senior React') })).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('main'))
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+})
+
+test('undo keeps a copy found again meanwhile', () => {
+  const { changes, change } = setup()
+  const confirmName = (title: string) => `${uk.tracker.sure} ${uk.tracker.sureHint(title)}`
+  fireEvent.click(screen.getByRole('button', { name: uk.tracker.delete('Senior React') }))
+  fireEvent.click(screen.getByRole('button', { name: confirmName('Senior React') }))
+  change(current => addFound(current, [job('https://jobs.dou.ua/1', { title: 'Senior React v2' })]))
+  fireEvent.click(screen.getByRole('button', { name: uk.tracker.restoreHint('Senior React') }))
+  expect(changes.at(-1)!['https://jobs.dou.ua/1'].title).toBe('Senior React v2')
 })
 
 test('clear all deletes every job only after the phrase is typed', async () => {

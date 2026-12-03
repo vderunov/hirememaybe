@@ -88,7 +88,8 @@ export function lastModel(provider: ProviderId) {
 }
 
 // A key that passed a check stays checked after a reload (switching the language reloads the page). This tab's
-// sessionStorage keeps only a hash of the model and the key, one per provider, never the key itself.
+// sessionStorage keeps only a hash of the model and the key, one per model, never the key itself: a run on Haiku
+// does not make the check of Sonnet forgotten.
 const CHECKED = 'hmm:v1:checked'
 
 function fingerprint(model: string, apiKey: string) {
@@ -99,7 +100,7 @@ function fingerprint(model: string, apiKey: string) {
 
 export function markChecked(model: string, apiKey: string, ok: boolean) {
   try {
-    const name = `${CHECKED}:${providerOf(model)}`
+    const name = `${CHECKED}:${model}`
     if (ok && apiKey) sessionStorage.setItem(name, fingerprint(model, apiKey))
     else sessionStorage.removeItem(name)
   } catch {
@@ -109,7 +110,7 @@ export function markChecked(model: string, apiKey: string, ok: boolean) {
 
 export function wasChecked(model: string, apiKey: string) {
   try {
-    return !!apiKey && sessionStorage.getItem(`${CHECKED}:${providerOf(model)}`) === fingerprint(model, apiKey)
+    return !!apiKey && sessionStorage.getItem(`${CHECKED}:${model}`) === fingerprint(model, apiKey)
   } catch {
     return false
   }
