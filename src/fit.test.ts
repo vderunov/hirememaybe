@@ -79,6 +79,10 @@ test('sanitizeFit keeps a known language, strips Markdown from text', () => {
   expect(sanitizeFit({ items, lang: 'en' })?.lang).toBe('en')
   expect(sanitizeFit({ items, lang: 'de' })?.lang).toBeNull()
   expect(sanitizeFit({ items, summary: '`React` — так' })?.summary).toBe('React — так')
+  // A summary a little over the asked length is kept whole; only a runaway one is cut.
+  const long = 'Так. '.repeat(100).trim()
+  expect(sanitizeFit({ items, summary: long.slice(0, 450) })?.summary).toBe(long.slice(0, 450).trim())
+  expect(sanitizeFit({ items, summary: long })?.summary.length).toBeLessThanOrEqual(600)
   expect(sanitizeFit({ items })?.items[0].note).toBe('5 років')
 })
 

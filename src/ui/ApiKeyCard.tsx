@@ -127,8 +127,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
             {t.key.forget}
           </button>
         )}
-        <span className="spacer" />
-        <label className="check">
+        <label className={`check ${css.model}`}>
           {t.key.model}
           <select value={model} onChange={e => onModel(e.target.value as ModelId)}>
             {MODELS.filter(m => m.provider === provider).map(m => (

@@ -193,6 +193,12 @@
   gap: 16px;
 }
 
+/* An open comparison is a long list: its card takes the whole row instead of stretching one column
+   next to empty ones. */
+.job:has([data-result]) {
+  grid-column: 1 / -1;
+}
+
 .job {
   background: var(--glass);
   border: 1px solid var(--line);

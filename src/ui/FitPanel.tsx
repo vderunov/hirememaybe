@@ -145,6 +145,7 @@ export function FitPanel({
           aria-label={`${t.fit.toggle}: ${job.title}`}
           tabIndex={-1}
           data-fit=""
+          data-result={fit && !busy ? '' : undefined}
         >
           <p className="sr-only" role="status">
             {announce}

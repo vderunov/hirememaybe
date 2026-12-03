@@ -54,3 +54,9 @@
     color: var(--text);
   }
 }
+
+/* Always on its own line: sharing the line with "Remember" depended on the longest model name,
+   so the field jumped between lines when the provider changed. */
+.model {
+  flex-basis: 100%;
+}

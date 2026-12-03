@@ -50,7 +50,7 @@ export const REPORT_FIT = {
       },
       summary: {
         type: 'string',
-        description: `1-2 sentences in ${t.languageName} that sum up the items above, each with the status it has there`,
+        description: `1-2 sentences in ${t.languageName}, under 300 characters, that sum up the items above, each with the status it has there`,
       },
     },
   },

@@ -50,7 +50,8 @@ export function sanitizeFit(raw: unknown): Fit | null {
     stamp: typeof r.stamp === 'string' ? r.stamp.slice(0, 16) : '',
     lang: r.lang === 'uk' || r.lang === 'en' ? r.lang : null,
     cost: Number.isFinite(cost) && cost > 0 ? cost : 0,
-    summary: plainText(text(r.summary, 400) ?? ''),
+    // Room beyond the 300 characters asked for: models often write a sentence more, and a cut one reads broken.
+    summary: plainText(text(r.summary, 600) ?? ''),
     items,
   }
 }
