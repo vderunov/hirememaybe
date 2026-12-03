@@ -1,7 +1,7 @@
 import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Job, Phase, Source } from '../agent/search.ts'
 import { t } from '../i18n.ts'
-import { estimateCost, formatUsd, totalTokens, type Usage } from '../lib/cost.ts'
+import { approx, estimateCost, formatUsd, totalTokens, type Usage } from '../lib/cost.ts'
 import { freshness, postedWhen } from '../lib/dates.ts'
 import { keepRange } from '../lib/text.ts'
 import { top50Rank } from '../sources.ts'
@@ -98,7 +98,7 @@ export const Results = memo(function Results({
           {/* A turn cut mid-stream can cost money with no tokens reported: only its searches are known. */}
           {(totalTokens(run.usage) > 0 || cost > 0) && (
             <span>
-              {totalTokens(run.usage).toLocaleString(t.locale)} {t.results.tokens} · ≈ {formatUsd(cost)}
+              {totalTokens(run.usage).toLocaleString(t.locale)} {t.results.tokens} · {approx(formatUsd(cost))}
             </span>
           )}
           {run.status === 'running' && (

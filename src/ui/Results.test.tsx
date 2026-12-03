@@ -144,6 +144,13 @@ test('paid searches with no tokens reported still show the cost', () => {
   expect(screen.getByText(new RegExp(uk.results.tokens)).textContent).toBe(`0 ${uk.results.tokens} · ≈ $0.01`)
 })
 
+test('a cost under a cent says "< $0.01", not "≈ < $0.01"', () => {
+  setup(run({ usage: { ...emptyUsage(), input: 1_000 } }))
+  expect(screen.getByText(new RegExp(uk.results.tokens)).textContent).toBe(
+    `${(1_000).toLocaleString('uk')} ${uk.results.tokens} · < $0.01`,
+  )
+})
+
 test('the cost is priced with the model the run used', () => {
   setup(run({ model: 'claude-opus-5-5', usage: { ...emptyUsage(), input: 1_000_000, output: 100_000 } }))
   // $4 + $2 on Opus 5.5
