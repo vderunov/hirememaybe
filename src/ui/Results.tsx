@@ -168,6 +168,8 @@ export const Results = memo(function Results({
           ))}
         </div>
       )}
+      {/* At the end of the list, where "is that all?" comes up, and next to the way to see more. */}
+      {run.status === 'done' && <p className={css.coverage}>{t.results.coverage}</p>}
       {run.status === 'done' && onMore && (
         <div className={css.more}>
           <button type="button" className="ghost" onClick={onMore}>

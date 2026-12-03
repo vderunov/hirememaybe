@@ -12,6 +12,8 @@ An AI agent that looks for IT jobs on Djinni, DOU and company career sites. You 
 
 Everything runs in your browser. There is no backend and no account. Searches go to Claude or OpenAI on your own API key and the provider opens the job pages itself, only on the sites you picked. Claude reads the page text, so more of its results come back verified. OpenAI only reports which pages it opened.
 
+The results are not a complete list. The agent reads the sites' public pages and RSS feeds as a visitor would, not their databases or official APIs. Every page it reads costs tokens on your key, so each search trades completeness for cost: it covers only the first pages of a list, where the newest jobs are. Some jobs will be missed. To see more, use "Search further on Djinni", run the search again later or narrow your keywords.
+
 A search costs about $0.10–0.60 on Claude Sonnet 5.5, the default model. Use a separate key with a spend limit: [Claude](https://platform.claude.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys).
 
 ## Run it yourself

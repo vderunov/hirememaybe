@@ -204,6 +204,8 @@ export const en: Messages = {
     failed: 'Search failed',
     searching: 'Searching for jobs…',
     stopped: 'Search stopped',
+    coverage:
+      "This is not a complete list. The agent reads the sites' public pages and RSS feeds as a visitor would, not their databases. Every page it reads costs money on your key, so this is a trade-off between the cost of a search and its completeness: the agent reads only the first pages of each list, where the newest jobs are. Some jobs may not make it here.",
     more: 'Search further on Djinni →',
     moreHint: 'the next pages of the same search, skipping jobs already found',
     foundBefore: 'Found ',

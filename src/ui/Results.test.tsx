@@ -141,6 +141,15 @@ test('"search further" shows on a finished search that has more to give, and run
   expect(screen.queryByRole('button', { name: uk.results.more })).toBeNull()
 })
 
+test('a finished search says the list is not complete; a running or failed one does not', () => {
+  const { rerender } = render(<Results run={run()} tracker={{}} fitCheck={noFit} onStop={vi.fn()} onStatus={vi.fn()} />)
+  expect(screen.getByText(uk.results.coverage)).toBeTruthy()
+  for (const state of [run({ status: 'running' }), run({ status: 'error', message: 'x' })]) {
+    rerender(<Results run={state} tracker={{}} fitCheck={noFit} onStop={vi.fn()} onStatus={vi.fn()} />)
+    expect(screen.queryByText(uk.results.coverage)).toBeNull()
+  }
+})
+
 test('a job without a score shows a dash, not 0%', () => {
   setup(run({ jobs: [job('https://jobs.dou.ua/1', { matchScore: 0 })] }))
   expect(screen.getByText('—')).toBeTruthy()
