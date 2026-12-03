@@ -11,8 +11,9 @@ export const BOARDS = [
     host: 'djinni.co',
     sub: `djinni.co · ${t.sources.boardSub}`,
     mark: 'Dj',
-    searchUrls: (query: string) => [
-      `https://djinni.co/jobs/?all_keywords=${encodeURIComponent(query)}&search_type=full-text`,
+    // One URL per query: all_keywords needs every word, so "Data Analyst BI Analyst" would find almost nothing.
+    searchUrls: (queries: string[]) => [
+      ...queries.map(q => `https://djinni.co/jobs/?all_keywords=${encodeURIComponent(q)}&search_type=full-text`),
       'https://djinni.co/jobs/',
     ],
   },
@@ -24,9 +25,10 @@ export const BOARDS = [
     mark: 'DOU',
     // The RSS feed is compact, so it costs far fewer tokens than the HTML page.
     // descr=1 searches the description too: without it DOU matches titles only, and "Playwright" finds nothing.
-    searchUrls: (query: string) => [
-      `https://jobs.dou.ua/vacancies/feeds/?search=${encodeURIComponent(query)}&descr=1`,
-      `https://jobs.dou.ua/vacancies/?search=${encodeURIComponent(query)}&descr=1`,
+    // A feed per query, and the HTML page for the first one only: the agent opens it when a feed is empty.
+    searchUrls: (queries: string[]) => [
+      ...queries.map(q => `https://jobs.dou.ua/vacancies/feeds/?search=${encodeURIComponent(q)}&descr=1`),
+      `https://jobs.dou.ua/vacancies/?search=${encodeURIComponent(queries[0])}&descr=1`,
     ],
   },
 ] as const

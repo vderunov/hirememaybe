@@ -53,9 +53,17 @@ export const CriteriaCard = memo(function CriteriaCard({
   const id = useId()
   const on = (mode: Mode) => criteria.modes.includes(mode)
   // Stable, so typing elsewhere in the card does not re-render the profile.
-  const changeProfile = useCallback((profile: Profile) => onChange({ profile }), [onChange])
+  // After an edit or a removal, "a new profile is ready, your edits are gone" no longer describes what is on screen.
+  const changeProfile = useCallback(
+    (profile: Profile) => {
+      onChange({ profile })
+      setDone(null)
+    },
+    [onChange],
+  )
   const removeProfile = useCallback(() => {
     onChange({ profile: null })
+    setDone(null)
     document.getElementById(`${id}-title`)?.focus()
   }, [onChange, id])
 

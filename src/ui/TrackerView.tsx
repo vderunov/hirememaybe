@@ -10,6 +10,7 @@ import {
   remove,
   STATUSES,
   type Status,
+  sortJobs,
   type Tracked,
   type Tracker,
   update,
@@ -69,8 +70,7 @@ export function TrackerView({
   // Forgiving about case and stray spaces: a phone capitalizes the first letter on its own.
   const canClear = typed.trim().toLowerCase() === CLEAR_PHRASE
   const id = useId()
-  // Newest finds first. Not by updatedAt: a row must stay where it is when its status or note changes.
-  const all = Object.values(tracker).sort((a, b) => b.foundAt.localeCompare(a.foundAt))
+  const all = sortJobs(tracker)
   const jobs = filter === 'all' ? all : all.filter(j => j.status === filter)
   const stamp = localDay(new Date())
   const share = useMemo(() => storageShare(tracker), [tracker])

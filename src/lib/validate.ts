@@ -8,6 +8,10 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 const PRIVATE_HOST = /(^|\.)(localhost|localdomain|local|internal|intranet|lan|home|corp|test|example|invalid|arpa|onion)$/i
 // The last label is a letter TLD or a punycode one: .укр is xn--j1amh after URL parsing.
 const DOMAIN = /^([a-z\d]([a-z\d-]{0,61}[a-z\d])?\.)+([a-z]{2,63}|xn--[a-z\d-]{1,59})$/
+// Query keys that only say where a click came from (DOU adds ?from=widget_company or ?from=rs). Kept, they make one
+// vacancy look like two in the tracker. Keys a vacancy needs (gh_jid, id, vacancy) are not on this list.
+const TRACKING =
+  /^(utm_.*|from|ref|ref_?src|source|src|gh_src|lever-source|trk|refid|tracking_?id|gclid|fbclid|yclid|msclkid|mc_[ce]id|_hs[a-z]+)$/i
 
 export function classifySource(raw: string): SourceInput {
   const value = raw.trim()
@@ -46,7 +50,7 @@ export function parseUrl(value: string, { keepQuery = false } = {}) {
   if (PRIVATE_HOST.test(host)) return t.validate.private
   // Drop the fragment always and the query by default: tracking params are noise.
   const path = url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '')
-  const query = keepQuery ? new URLSearchParams([...url.searchParams].filter(([k]) => !k.startsWith('utm_'))).toString() : ''
+  const query = keepQuery ? new URLSearchParams([...url.searchParams].filter(([k]) => !TRACKING.test(k))).toString() : ''
   // Long query strings can smuggle data out when the user clicks a saved link.
   if (query.length > 200 || path.length > 300) return t.validate.tooLong
   // Keep the scheme: rewriting http to https breaks links on sites that serve only http.
@@ -103,7 +107,8 @@ export function sanitizeJob(raw: unknown) {
     company: company(r.company, parsed.host),
     location: text(r.location, 80),
     remote: typeof r.remote === 'boolean' ? r.remote : null,
-    seniority: text(r.seniority, 30),
+    // Models write "Middle" or "middle"; one spelling keeps the badges alike.
+    seniority: text(r.seniority, 30)?.toLowerCase() ?? null,
     salary: salary(r.salary),
     postedAt: parsePosted(r.postedAt),
     matchScore: Math.max(0, Math.min(100, Math.round(Number(r.matchScore) || 0))),

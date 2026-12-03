@@ -148,6 +148,22 @@ test('resume upload builds the profile; the next resume replaces a profile built
   expect(ask).not.toContain('Previous profile')
   expect(ask).not.toContain('Frontend Developer')
   expect(state().profile).toEqual({ ...devops, sources: ['resume'] })
+
+  // "Your edits are gone" no longer holds once the new profile is edited, nor after it is removed.
+  const replaced = uk.criteria.profileReplaced(uk.criteria.fromSource.resume)
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.edit }))
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.save }))
+  expect(screen.queryByText(replaced)).toBeNull()
+})
+
+test('removing the profile clears the note about it', async () => {
+  mockApi(profileReply(profileData))
+  setup()
+  await userEvent.upload(document.querySelector('input[type=file]') as HTMLInputElement, pdf())
+  expect(await screen.findByText(uk.criteria.resumeNew)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: uk.profile.remove }))
+  await userEvent.click(screen.getByRole('button', { name: `${uk.profile.sure} ${uk.profile.sureHint}` }))
+  expect(screen.queryByText(uk.criteria.resumeNew)).toBeNull()
 })
 
 test('a resume merges into a profile that has LinkedIn in it', async () => {

@@ -33,14 +33,20 @@ test('saveSources reports full or blocked storage instead of throwing', () => {
   expect(saveSources({ ...base, custom: ['SoftServe'] })).toBe(false)
 })
 
-test('board search URLs are encoded ready-made links', () => {
+test('board search URLs are encoded ready-made links, one per query', () => {
   const [djinni, dou] = BOARDS
-  expect(djinni.searchUrls('React Senior')).toEqual([
-    'https://djinni.co/jobs/?all_keywords=React%20Senior&search_type=full-text',
+  expect(djinni.searchUrls(['React', 'Data Analyst'])).toEqual([
+    'https://djinni.co/jobs/?all_keywords=React&search_type=full-text',
+    'https://djinni.co/jobs/?all_keywords=Data%20Analyst&search_type=full-text',
     'https://djinni.co/jobs/',
   ])
-  expect(dou.searchUrls('C# & .NET')[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=C%23%20%26%20.NET&descr=1')
-  expect(dou.searchUrls('x')).toHaveLength(2)
+  expect(dou.searchUrls(['C# & .NET'])[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=C%23%20%26%20.NET&descr=1')
+  // A feed per query, the HTML page for the first one only.
+  expect(dou.searchUrls(['a', 'b'])).toEqual([
+    'https://jobs.dou.ua/vacancies/feeds/?search=a&descr=1',
+    'https://jobs.dou.ua/vacancies/feeds/?search=b&descr=1',
+    'https://jobs.dou.ua/vacancies/?search=a&descr=1',
+  ])
 })
 
 test('unresolvedNames: only names without a resolution', () => {

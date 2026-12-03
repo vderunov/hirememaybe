@@ -105,8 +105,17 @@ export function remove(tracker: Tracker, url: string) {
   return rest
 }
 
+// The order of the list and of both exports: the day a job was found, newest first, then the best match.
+// Within one run jobs arrive in batches a few seconds apart, so the exact time would order them by source instead.
+// Not by updatedAt: a row must stay where it is when its status or note changes.
+export const sortJobs = (tracker: Tracker) =>
+  Object.values(tracker).sort(
+    (a, b) =>
+      localDay(b.foundAt).localeCompare(localDay(a.foundAt)) || b.matchScore - a.matchScore || b.foundAt.localeCompare(a.foundAt),
+  )
+
 export const exportJson = (tracker: Tracker) =>
-  JSON.stringify({ app: 'hire me, maybe', version: 1, jobs: Object.values(tracker) }, null, 2)
+  JSON.stringify({ app: 'hire me, maybe', version: 1, jobs: sortJobs(tracker) }, null, 2)
 
 // latest: dates after it count as missing.
 const date = (v: unknown, latest: number) => {
@@ -171,7 +180,7 @@ const cell = (v: unknown) => {
 }
 
 export function exportCsv(tracker: Tracker) {
-  const rows = Object.values(tracker).map(j => [
+  const rows = sortJobs(tracker).map(j => [
     j.title,
     j.company,
     j.url,

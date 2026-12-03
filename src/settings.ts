@@ -86,3 +86,31 @@ export function lastModel(provider: ProviderId) {
   const saved = modelInfo(read(`${MODEL}:${provider}`) ?? '')
   return saved.provider === provider ? saved.id : PROVIDERS[provider].models[0].id
 }
+
+// A key that passed a check stays checked after a reload (switching the language reloads the page). This tab's
+// sessionStorage keeps only a hash of the model and the key, one per provider, never the key itself.
+const CHECKED = 'hmm:v1:checked'
+
+function fingerprint(model: string, apiKey: string) {
+  let hash = 0x811c9dc5
+  for (const char of `${model}\n${apiKey}`) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193)
+  return (hash >>> 0).toString(16)
+}
+
+export function markChecked(model: string, apiKey: string, ok: boolean) {
+  try {
+    const name = `${CHECKED}:${providerOf(model)}`
+    if (ok && apiKey) sessionStorage.setItem(name, fingerprint(model, apiKey))
+    else sessionStorage.removeItem(name)
+  } catch {
+    // Blocked storage: the key shows as not checked after a reload.
+  }
+}
+
+export function wasChecked(model: string, apiKey: string) {
+  try {
+    return !!apiKey && sessionStorage.getItem(`${CHECKED}:${providerOf(model)}`) === fingerprint(model, apiKey)
+  } catch {
+    return false
+  }
+}

@@ -142,3 +142,22 @@ test('a placeholder instead of the employer becomes an empty company; real names
   expect(company('SoftServe (Kyiv)')).toBe('SoftServe (Kyiv)')
   expect(company('Unknown Worlds')).toBe('Unknown Worlds')
 })
+
+test('parseUrl drops click-tracking keys, so one vacancy is one tracker entry; keys a vacancy needs stay', () => {
+  const clean = (u: string) => (parseUrl(u, { keepQuery: true }) as { url: string }).url
+  expect(clean('https://jobs.dou.ua/companies/universe/vacancies/377190/?from=widget_company')).toBe(
+    'https://jobs.dou.ua/companies/universe/vacancies/377190',
+  )
+  expect(clean('https://jobs.dou.ua/companies/owox/vacancies/379795/?from=rs')).toBe(
+    'https://jobs.dou.ua/companies/owox/vacancies/379795',
+  )
+  expect(clean('https://boards.greenhouse.io/acme/jobs?gh_jid=42&gh_src=abc&ref=x&fbclid=1&_hsenc=2')).toBe(
+    'https://boards.greenhouse.io/acme/jobs?gh_jid=42',
+  )
+  expect(clean('https://a.com/job?id=7&vacancy=3&fromage=1')).toBe('https://a.com/job?id=7&vacancy=3&fromage=1')
+})
+
+test('sanitizeJob writes the level in lower case, whatever the model wrote', () => {
+  expect(sanitizeJob({ url: 'https://djinni.co/jobs/1', title: 'A', seniority: 'Middle' })?.seniority).toBe('middle')
+  expect(sanitizeJob({ url: 'https://djinni.co/jobs/1', title: 'A', seniority: '  ' })?.seniority).toBeNull()
+})

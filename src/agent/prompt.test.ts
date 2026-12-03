@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { Criteria, Profile } from '../criteria.ts'
 import type { Sources } from '../sources.ts'
-import { searchQuery, searchSystem, userMessage } from './prompt.ts'
+import { searchQueries, searchSystem, userMessage } from './prompt.ts'
 
 const SYSTEM = searchSystem()
 
@@ -35,17 +35,28 @@ const sources = (patch: Partial<Sources> = {}): Sources => ({
   ...patch,
 })
 
-describe('searchQuery', () => {
-  test('keywords come first, at most 4', () => {
-    const c = criteria({ modes: ['keywords', 'resume'], keywords: ['React', 'Senior', 'Remote', 'Kyiv', 'Extra'], profile })
-    expect(searchQuery(c)).toBe('React Senior Remote Kyiv')
+describe('searchQueries', () => {
+  test('one query per keyword, at most 4, without words that only narrow the search', () => {
+    const c = criteria({
+      modes: ['keywords', 'resume'],
+      keywords: ['Data Analyst', 'Senior', 'BI Analyst', 'Remote', 'Kyiv', 'SQL', 'Tableau', 'Extra'],
+      profile,
+    })
+    expect(searchQueries(c)).toEqual(['Data Analyst', 'BI Analyst', 'SQL', 'Tableau'])
+  })
+
+  test('only narrowing words: the profile role, or else those words together', () => {
+    expect(searchQueries(criteria({ modes: ['keywords', 'resume'], keywords: ['Senior', 'remote'], profile }))).toEqual([
+      'Frontend Developer',
+    ])
+    expect(searchQueries(criteria({ keywords: ['Senior', 'Remote'] }))).toEqual(['Senior Remote'])
   })
 
   test('falls back to the profile title, without brackets or punctuation, at most 4 words', () => {
-    expect(searchQuery(criteria({ modes: ['keywords', 'resume'], profile }))).toBe('Frontend Developer')
-    expect(searchQuery(criteria({ modes: ['linkedin'], profile }))).toBe('Frontend Developer')
+    expect(searchQueries(criteria({ modes: ['keywords', 'resume'], profile }))).toEqual(['Frontend Developer'])
+    expect(searchQueries(criteria({ modes: ['linkedin'], profile }))).toEqual(['Frontend Developer'])
     // Real titles that found next to nothing on Djinni and DOU before.
-    const titled = (title: string) => searchQuery(criteria({ modes: ['resume'], profile: { ...profile, title } }))
+    const titled = (title: string) => searchQueries(criteria({ modes: ['resume'], profile: { ...profile, title } }))[0]
     expect(titled('Full Stack Developer (React, Web3)')).toBe('Full Stack Developer')
     expect(titled('Senior QA Automation Engineer / SDET')).toBe('Senior QA Automation Engineer')
     // Names with symbols stay whole.
@@ -54,25 +65,26 @@ describe('searchQuery', () => {
   })
 
   test('ignores data of disabled modes', () => {
-    expect(searchQuery(criteria({ modes: ['prompt'], keywords: ['React'], profile }))).toBe('')
+    expect(searchQueries(criteria({ modes: ['prompt'], keywords: ['React'], profile }))).toEqual([])
   })
 
   test('empty when nothing to search by', () => {
-    expect(searchQuery(criteria())).toBe('')
-    expect(searchQuery(criteria({ modes: ['resume'] }))).toBe('')
+    expect(searchQueries(criteria())).toEqual([])
+    expect(searchQueries(criteria({ modes: ['resume'] }))).toEqual([])
+    expect(searchQueries(criteria({ modes: ['resume'], profile: { ...profile, title: '(—)' } }))).toEqual([])
   })
 })
 
 describe('userMessage', () => {
-  test('lists keywords and board search URLs built from the query', () => {
-    const msg = userMessage(criteria({ keywords: ['React', 'Senior'] }), sources(), '2026-12-01')
+  test('lists keywords and board search URLs, one per query', () => {
+    const msg = userMessage(criteria({ keywords: ['React', 'Senior', 'Node.js'] }), sources(), '2026-12-01')
     expect(msg).toContain('Today is 2026-12-01.')
-    expect(msg).toContain('Keywords: React, Senior')
+    expect(msg).toContain('Keywords: React, Senior, Node.js')
     expect(msg).toContain(
-      '- Djinni: https://djinni.co/jobs/?all_keywords=React%20Senior&search_type=full-text , https://djinni.co/jobs/',
+      '- Djinni: https://djinni.co/jobs/?all_keywords=React&search_type=full-text , https://djinni.co/jobs/?all_keywords=Node.js&search_type=full-text , https://djinni.co/jobs/',
     )
     expect(msg).toContain(
-      '- DOU: https://jobs.dou.ua/vacancies/feeds/?search=React%20Senior&descr=1 , https://jobs.dou.ua/vacancies/?search=React%20Senior&descr=1',
+      '- DOU: https://jobs.dou.ua/vacancies/feeds/?search=React&descr=1 , https://jobs.dou.ua/vacancies/feeds/?search=Node.js&descr=1 , https://jobs.dou.ua/vacancies/?search=React&descr=1',
     )
     expect(msg).not.toContain('Build search URLs')
   })
@@ -168,4 +180,12 @@ test('scoring counts salary and years', () => {
   expect(SYSTEM).toContain('language, years of experience, salary)')
   expect(SYSTEM).toContain('range ends below it, matchScore is at most 60 and matchReason states both numbers')
   expect(SYSTEM).toContain('A vacancy that shows no salary is not marked down for it.')
+})
+
+test('the search prompt: strict exclusions, Djinni dates, no repeated pages, no credit for skills the user does not list', () => {
+  expect(SYSTEM).toContain('"no gambling"')
+  expect(SYSTEM).toContain('including a requirement to have worked in it')
+  expect(SYSTEM).toContain('datePosted')
+  expect(SYSTEM).toContain('Never open the same URL twice')
+  expect(SYSTEM).toContain('a requirement of the vacancy that I do not list is new for me, never mine')
 })

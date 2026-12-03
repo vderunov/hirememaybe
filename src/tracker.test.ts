@@ -11,6 +11,7 @@ import {
   remove,
   saveTracker,
   setFit,
+  sortJobs,
   update,
 } from './tracker.ts'
 
@@ -416,4 +417,26 @@ test('knownUrls stops at 100', () => {
     Array.from({ length: 120 }, (_, i) => job(`https://djinni.co/jobs/${i}`)),
   )
   expect(knownUrls(tracker, [{ host: 'djinni.co', url: 'https://djinni.co' }])).toHaveLength(100)
+})
+
+test('sortJobs: the newest day first, then the best match; CSV and JSON keep that order', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 2, 12))
+  let tracker = addFound({}, [job('https://a.com/old-1'), { ...job('https://a.com/old-2'), matchScore: 95 }])
+  vi.setSystemTime(new Date(2026, 11, 3, 12, 0, 0))
+  tracker = addFound(tracker, [{ ...job('https://a.com/low'), matchScore: 50 }])
+  vi.setSystemTime(new Date(2026, 11, 3, 12, 0, 5))
+  tracker = addFound(tracker, [
+    { ...job('https://a.com/high'), matchScore: 91 },
+    { ...job('https://a.com/tie'), matchScore: 50 },
+  ])
+  const order = ['high', 'tie', 'low', 'old-2', 'old-1'].map(p => `https://a.com/${p}`)
+  expect(sortJobs(tracker).map(j => j.url)).toEqual(order)
+  expect(
+    exportCsv(tracker)
+      .split('\r\n')
+      .slice(1)
+      .map(r => r.split(',')[2]),
+  ).toEqual(order)
+  expect(JSON.parse(exportJson(tracker)).jobs.map((j: { url: string }) => j.url)).toEqual(order)
 })

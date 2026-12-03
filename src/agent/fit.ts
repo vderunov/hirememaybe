@@ -65,7 +65,7 @@ export const fitSystem = (
 How to work:
 - Open the vacancy URL ${open} and read only that page.
 - List its requirements: technologies, experience, domain, spoken languages, responsibilities. Skip benefits, the company description and generic soft skills such as "team player". At most 20, the most important first. Set nice=true for those the vacancy calls nice to have, a plus or optional.
-- status "have": the profile states it outright. note: the fact from the profile that shows it (years, role, project, a listed skill). Do not infer "have" from years of experience or from what such work usually involves: if the profile does not name it, it is not "have".
+- status "have": the profile states it outright. note: the fact from the profile that shows it (years, role, project, a listed skill). Do not infer "have" from years of experience or from what such work usually involves: if the profile does not name it, it is not "have". One exception: "N+ years with X" is "have" when the profile lists X and its years in the role are at least N; the note names both facts.
 - status "related": the profile shows something close or transferable (a similar tool, a neighbouring domain, fewer years), or only part of a requirement that lists several things. note: what in the profile is close, and in a few words how to mention it when applying. If anything in the profile is close, choose "related" over "new".
 - status "new": nothing in the profile is close. note: empty, or one short neutral hint, for example "you may have experience with it that the profile does not mention".
 - Spoken languages: a level at or above the one asked for is "have" (CEFR: B1 Intermediate, B2 Upper-Intermediate, C1 Advanced).

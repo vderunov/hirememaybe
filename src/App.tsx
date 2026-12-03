@@ -7,7 +7,19 @@ import { lang, setLang, t } from './i18n.ts'
 import { emptyUsage } from './lib/cost.ts'
 import { providerFor } from './providers/load.ts'
 import { PROVIDERS, type ProviderId } from './providers/registry.ts'
-import { keyFor, lastModel, loadKey, loadSettings, type ModelId, modelInfo, providerOf, saveKey, saveModel } from './settings.ts'
+import {
+  keyFor,
+  lastModel,
+  loadKey,
+  loadSettings,
+  type ModelId,
+  markChecked,
+  modelInfo,
+  providerOf,
+  saveKey,
+  saveModel,
+  wasChecked,
+} from './settings.ts'
 import { loadSources, markSearched, onSources, type Sources, saveSources, searchTargets } from './sources.ts'
 import {
   addFound,
@@ -32,6 +44,10 @@ import { SpendPill } from './ui/SpendPill.tsx'
 import { TrackerView } from './ui/TrackerView.tsx'
 
 const initial = loadSettings()
+
+// A key checked earlier in this tab, with this model, is still good after a reload.
+const keyStatus = (model: string, apiKey: string): KeyStatus =>
+  apiKey ? { kind: wasChecked(model, apiKey) ? 'ok' : 'unchecked' } : { kind: 'empty' }
 
 const REPO = 'https://github.com/vderunov/hirememaybe'
 const VIEW_KEY = 'hmm:v1:view'
@@ -63,7 +79,7 @@ export function App() {
   const [apiKey, setApiKey] = useState(initial.apiKey)
   const [remember, setRemember] = useState(initial.remember)
   const [model, setModel] = useState(initial.model)
-  const [status, setStatus] = useState<KeyStatus>({ kind: initial.apiKey ? 'unchecked' : 'empty' })
+  const [status, setStatus] = useState<KeyStatus>(() => keyStatus(initial.model, initial.apiKey))
   // The key the API calls get: empty while the field holds another provider's key.
   const usableKey = keyFor(apiKey, providerOf(model))
   // Read when a request starts, not passed down: a new key or model on every keystroke would re-render
@@ -73,6 +89,10 @@ export function App() {
     live.current = { apiKey: usableKey, model }
   }, [usableKey, model])
   const getKey = useCallback(() => live.current.apiKey, [])
+  // Remembered for a reload; an error forgets it. Other states (a new key, model or provider) are not a verdict.
+  useEffect(() => {
+    if (status.kind === 'ok' || status.kind === 'error') markChecked(model, apiKey, status.kind === 'ok')
+  }, [status, model, apiKey])
   const hasKey = usableKey !== ''
   const current = useRef<object | null>(null)
   const [criteria, setCriteria] = useState(loadCriteria)
@@ -232,12 +252,15 @@ export function App() {
     [model, apiKey],
   )
 
-  const updateModel = useCallback((value: ModelId) => {
-    current.current = null
-    setModel(value)
-    saveModel(value)
-    setStatus(s => (s.kind === 'empty' ? s : { kind: 'unchecked' }))
-  }, [])
+  const updateModel = useCallback(
+    (value: ModelId) => {
+      current.current = null
+      setModel(value)
+      saveModel(value)
+      setStatus(s => (s.kind === 'empty' ? s : keyStatus(value, apiKey)))
+    },
+    [apiKey],
+  )
 
   // Each provider keeps its own key; switching shows the next provider's key and the model last used with it.
   // A key passed along was pasted under the wrong provider: it moves to the next one.
@@ -253,7 +276,7 @@ export function App() {
       setModel(nextModel)
       saveModel(nextModel)
       setApiKey(key)
-      setStatus({ kind: key ? 'unchecked' : 'empty' })
+      setStatus(keyStatus(nextModel, key))
     },
     [model, remember],
   )

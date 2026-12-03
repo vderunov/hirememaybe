@@ -131,6 +131,32 @@ test('changing the model resets a checked key; with no key it stays empty', asyn
   expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
 })
 
+test('a checked key stays checked after a reload, for the model it was checked with', async () => {
+  mockApi(json({ id: 'claude-sonnet-5-5', type: 'model' }), apiError(401, 'authentication_error'))
+  let user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.click(screen.getByRole('button', { name: uk.key.check }))
+  await screen.findByText(uk.app.keyPill.ok, { selector: 'span' })
+  // Switching the language reloads the page.
+  cleanup()
+  vi.resetModules()
+  user = await renderApp()
+  expect(pill(uk.app.keyPill.ok)).toBeTruthy()
+  // Another model was never checked with this key; back on the checked one it is ok again.
+  const model = screen.getByRole('combobox', { name: new RegExp(uk.key.model) })
+  await user.selectOptions(model, 'claude-opus-5-5')
+  expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
+  await user.selectOptions(model, 'claude-sonnet-5-5')
+  expect(pill(uk.app.keyPill.ok)).toBeTruthy()
+  // A failed check forgets it.
+  await user.click(screen.getByRole('button', { name: uk.key.check }))
+  await screen.findByText(uk.app.keyPill.error, { selector: 'span' })
+  cleanup()
+  vi.resetModules()
+  await renderApp()
+  expect(pill(uk.app.keyPill.unchecked)).toBeTruthy()
+})
+
 test('remember and forget the key', async () => {
   const user = await renderApp()
   await user.type(keyInput(), 'sk-ant-x')
