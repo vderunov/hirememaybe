@@ -185,7 +185,7 @@ test('scoring counts salary and years', () => {
 test('the search prompt: strict exclusions, Djinni dates, no repeated pages, no credit for skills the user does not list', () => {
   expect(SYSTEM).toContain('"no gambling"')
   expect(SYSTEM).toContain('including a requirement to have worked in it')
-  expect(SYSTEM).toContain('datePosted')
+  expect(SYSTEM).toContain('Djinni listing pages show no dates')
   expect(SYSTEM).toContain('Never open the same URL twice')
   expect(SYSTEM).toContain('a requirement of the vacancy that I do not list is new for me, never mine')
 })

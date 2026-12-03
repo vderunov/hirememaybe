@@ -183,6 +183,9 @@ export const newRun = (targets: { host: string; url: string }[], known: string[]
 
 type Run = ReturnType<typeof newRun>
 
+// The vacancy id in a Djinni vacancy URL ("/jobs/849497-senior-sales-manager"), the only page there with a date.
+const djinniId = (url: string) => /^https?:\/\/(?:www\.)?djinni\.co\/jobs\/(\d+)-/.exec(url)?.[1]
+
 // One save_jobs call: validate the jobs, mark the verified ones, report them, and return the tool result text.
 export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent) => void) {
   const raw = (input as { jobs?: unknown }).jobs
@@ -196,8 +199,12 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
   )
   const checked = accepted.map(job => {
     const verified = isVerified(job, run.pages)
-    // Seen in real runs: a closed vacancy from search results saved as "posted today". No date beats a made-up one.
-    return { ...job, verified, postedAt: verified || !run.readsPages ? job.postedAt : null }
+    // Seen in real runs: a closed vacancy from search results saved as "posted today", and Djinni vacancies from a
+    // listing, which shows no dates, all dated today. With page text we know where a date could come from:
+    // no date beats a made-up one.
+    const id = djinniId(job.url)
+    const dated = !run.readsPages || (verified && (!id || run.pages.some(page => djinniId(page.url) === id)))
+    return { ...job, verified, postedAt: dated ? job.postedAt : null }
   })
   run.saved.push(...checked)
   if (checked.length) onEvent({ type: 'jobs', jobs: checked })

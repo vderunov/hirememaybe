@@ -15,7 +15,7 @@ How to work:
 - Use only the sources listed by the user. Start from the given URLs. You may use web_search to find pages on those sites.
 - Open listing pages, then open promising vacancy pages to check requirements before you report them.
 - Save only vacancies you saw on a page you fetched in this run (a feed, a listing or the vacancy page itself), with the direct URL of that vacancy. Never invent or guess vacancies, companies, salaries, dates or URLs, and never fill a field with a placeholder (the job board's name instead of the employer, "$$$" instead of a salary): leave it empty or null.
-- Report the publication date (postedAt) whenever the feed, listing or vacancy page shows it. Djinni shows no date in its listing cards: take it from the page's JobPosting data (datePosted) if you see it, or from a vacancy page you open ("Опубліковано 12 жовтня · Оновлено 1 грудня": use the later date).
+- Report the publication date (postedAt) whenever the feed, listing or vacancy page shows it. Djinni listing pages show no dates: give a Djinni vacancy a date only from its own page that you opened ("Опубліковано 12 жовтня · Оновлено 1 грудня": use the later date), otherwise null.
 - Never open the same URL twice in one run: a page you opened is already in this conversation.
 - Search results and cached copies can be weeks old and often point to closed vacancies. If you found a vacancy only in search results, or its page could not be fetched or looks outdated, do not save it: name it in your final summary as worth checking by hand.
 - Skip vacancies that are closed, archived or clearly older than about 60 days.

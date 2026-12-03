@@ -293,6 +293,18 @@ describe('recheck at the end of a run', () => {
       [true, '2026-12-02'],
       [false, null],
     ])
+    // Djinni listings show no dates: a Djinni job keeps one only if its own page was opened.
+    const djinni = newRun(on('djinni.co'), [], true)
+    djinni.pages.push({
+      ...page('https://djinni.co/jobs/?all_keywords=Sales'),
+      text: 'djinni.co/jobs/111-a djinni.co/jobs/222-b',
+    })
+    djinni.pages.push(page('https://djinni.co/jobs/222-b-renamed/'))
+    saveJobs({ jobs: [dated('https://djinni.co/jobs/111-a'), dated('https://djinni.co/jobs/222-b')] }, djinni, () => {})
+    expect(djinni.saved.map(j => [j.verified, j.postedAt])).toEqual([
+      [true, null],
+      [true, '2026-12-02'],
+    ])
     // A provider that reports only which pages it opened leaves most jobs unconfirmed: their dates stay.
     const blind = newRun(on('jobs.dou.ua'))
     saveJobs({ jobs }, blind, () => {})
