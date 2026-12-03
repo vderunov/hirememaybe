@@ -311,6 +311,22 @@ describe('recheck at the end of a run', () => {
     expect(blind.saved.map(j => j.postedAt)).toEqual(['2026-12-02', '2026-12-02'])
   })
 
+  test('web3.career jobs never keep a date: its ages count from the last repost', () => {
+    const dated = (url: string) => ({ ...vacancy(url), postedAt: '2026-12-02' })
+    const web3 = 'https://web3.career/senior-engineer-golang-bitpanda/156264'
+    const solana = 'https://jobs.solana.com/companies/rain/jobs/98962437-senior-security-engineer'
+    // Opened and verified, with either kind of provider: still no date for web3.career, Solana keeps its own.
+    for (const readsPages of [true, false]) {
+      const run = newRun(on('web3.career', 'jobs.solana.com'), [], readsPages)
+      run.pages.push(page(web3), page(solana))
+      saveJobs({ jobs: [dated(web3), dated(solana)] }, run, () => {})
+      expect(run.saved.map(j => [j.verified, j.postedAt])).toEqual([
+        [true, null],
+        [true, '2026-12-02'],
+      ])
+    }
+  })
+
   test('a job saved before its page was opened is verified at the end', () => {
     const run = newRun(on('jobs.dou.ua'))
     const events: SearchEvent[] = []

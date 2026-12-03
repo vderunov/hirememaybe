@@ -189,6 +189,10 @@ export const openedUrls = (run: Run) => run.pages.map(page => page.url)
 // The vacancy id in a Djinni vacancy URL ("/jobs/849497-senior-sales-manager"), the only page there with a date.
 const djinniId = (url: string) => /^https?:\/\/(?:www\.)?djinni\.co\/jobs\/(\d+)-/.exec(url)?.[1]
 
+// Seen in real runs: web3.career shows only an age ("9d ago") counted from the last repost, so a vacancy from August
+// looked a day old, and models turned the age into wrong dates, once a year off. No date beats a wrong one.
+const undatedHost = (url: string) => /^https:\/\/(?:[^/]+\.)?web3\.career\//.test(url)
+
 // One save_jobs call: validate the jobs, mark the verified ones, report them, and return the tool result text.
 export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent) => void) {
   const raw = (input as { jobs?: unknown }).jobs
@@ -206,7 +210,8 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
     // listing, which shows no dates, all dated today. With page text we know where a date could come from:
     // no date beats a made-up one.
     const id = djinniId(job.url)
-    const dated = !run.readsPages || (verified && (!id || run.pages.some(page => djinniId(page.url) === id)))
+    const dated =
+      !undatedHost(job.url) && (!run.readsPages || (verified && (!id || run.pages.some(page => djinniId(page.url) === id))))
     return { ...job, verified, postedAt: dated ? job.postedAt : null }
   })
   run.saved.push(...checked)

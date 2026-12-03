@@ -7,7 +7,7 @@ const BOARD_NOTES: Partial<Record<BoardId, string>> = {
   solana:
     "its vacancy pages link to the employer's application form on another site: save the jobs.solana.com vacancy URL, not that link",
   web3career:
-    'a tag page that does not exist returns "404": then use the latest-jobs page. Listings show each vacancy\'s age, the vacancy page its date',
+    'a tag page that does not exist returns "404": then use the latest-jobs page. Its ages count from the last repost: leave postedAt null',
 }
 
 // Stable text only: it is the cached prefix of every turn. Per-run data goes into the user message.
