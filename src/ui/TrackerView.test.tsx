@@ -135,7 +135,7 @@ test('note: opens, saves on blur, skips unchanged notes', async () => {
   const box = row.getByPlaceholderText(uk.tracker.notePlaceholder)
   expect(box.getAttribute('aria-label')).toBe(`${uk.tracker.note}: Frontend Dev`)
   expect(document.activeElement).toBe(box)
-  await user.type(box, 'Співбесіда в пт')
+  await user.type(box, 'Співбесіда в пт{Enter}')
   await user.tab()
   expect(changes.at(-1)!['https://www.djinni.co/2'].note).toBe('Співбесіда в пт')
   expect(row.queryByPlaceholderText(uk.tracker.notePlaceholder)).toBeNull()

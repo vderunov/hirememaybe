@@ -9,7 +9,7 @@ import { LinkedInBlock } from './LinkedInBlock.tsx'
 import { PdfDrop } from './PdfDrop.tsx'
 import { ProfileCard } from './ProfileCard.tsx'
 
-// Roles first, grouped by field (engineering, design, marketing, analytics), then stack, then level and format.
+// Roles first, grouped by field (engineering, design, marketing and sales, analytics), then stack, then level and format.
 // Each role is one board query, so two-word roles stay whole: "Data Analyst", not "Data" and "Analyst".
 const PRESETS = [
   'Frontend',
@@ -26,6 +26,7 @@ const PRESETS = [
   'Performance Marketing',
   'SMM',
   'SEO',
+  'Sales',
   'Data Analyst',
   'Business Analyst',
   'BI Analyst',

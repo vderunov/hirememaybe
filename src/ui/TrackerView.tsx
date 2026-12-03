@@ -344,7 +344,9 @@ const Row = memo(function Row({
             defaultValue={job.note}
             placeholder={t.tracker.notePlaceholder}
             onBlur={e => {
-              if (e.target.value !== job.note) onUpdate(job.url, { note: e.target.value }, e.target)
+              // Trimmed as an imported note is: Enter at the end of a note is not part of it.
+              const note = e.target.value.trim()
+              if (note !== job.note) onUpdate(job.url, { note }, e.target)
               setNoteOpen(false)
             }}
           />

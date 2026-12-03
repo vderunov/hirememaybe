@@ -157,7 +157,19 @@ test('parseUrl drops click-tracking keys, so one vacancy is one tracker entry; k
   expect(clean('https://a.com/job?id=7&vacancy=3&fromage=1')).toBe('https://a.com/job?id=7&vacancy=3&fromage=1')
 })
 
-test('sanitizeJob writes the level in lower case, whatever the model wrote', () => {
-  expect(sanitizeJob({ url: 'https://djinni.co/jobs/1', title: 'A', seniority: 'Middle' })?.seniority).toBe('middle')
-  expect(sanitizeJob({ url: 'https://djinni.co/jobs/1', title: 'A', seniority: '  ' })?.seniority).toBeNull()
+test('sanitizeJob keeps one level per vacancy, whatever the model wrote', () => {
+  const level = (seniority: unknown) => sanitizeJob({ url: 'https://djinni.co/jobs/1', title: 'A', seniority })?.seniority
+  // Spellings seen in real runs.
+  expect(level('Middle')).toBe('middle')
+  expect(level('middle+')).toBe('middle')
+  expect(level('senior/lead')).toBe('senior')
+  expect(level('junior/middle')).toBe('junior')
+  expect(level('middle-senior')).toBe('middle')
+  expect(level('Strong Middle')).toBe('middle')
+  expect(level('head')).toBe('lead')
+  expect(level('Trainee')).toBe('intern')
+  expect(level('mid-level')).toBe('middle')
+  expect(level('any')).toBeNull()
+  expect(level('  ')).toBeNull()
+  expect(level(3)).toBeNull()
 })

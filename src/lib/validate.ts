@@ -93,6 +93,16 @@ function company(v: unknown, host: string) {
   return bare !== value.toLowerCase() && (bare === site || NO_COMPANY.test(bare)) ? '' : value
 }
 
+// One level per vacancy, so the badges are alike: models write "Middle", "middle+", "senior/lead" or "Strong Middle".
+// The first level named wins ("junior/middle" is junior); anything else ("any", "C-level") shows no badge.
+const LEVEL: Record<string, string> = { trainee: 'intern', mid: 'middle', head: 'lead' }
+function seniority(value: unknown) {
+  const word = text(value, 30)
+    ?.toLowerCase()
+    .match(/\b(intern|trainee|junior|middle|mid|senior|lead|principal|head)\b/)?.[1]
+  return word ? (LEVEL[word] ?? word) : null
+}
+
 // One vacancy from the model or from an imported file: both are untrusted, so both go through the same caps.
 // Null when the URL is refused or the title is missing.
 export function sanitizeJob(raw: unknown) {
@@ -107,8 +117,7 @@ export function sanitizeJob(raw: unknown) {
     company: company(r.company, parsed.host),
     location: text(r.location, 80),
     remote: typeof r.remote === 'boolean' ? r.remote : null,
-    // Models write "Middle" or "middle"; one spelling keeps the badges alike.
-    seniority: text(r.seniority, 30)?.toLowerCase() ?? null,
+    seniority: seniority(r.seniority),
     salary: salary(r.salary),
     postedAt: parsePosted(r.postedAt),
     matchScore: Math.max(0, Math.min(100, Math.round(Number(r.matchScore) || 0))),

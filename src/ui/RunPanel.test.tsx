@@ -44,7 +44,7 @@ test('ready: shows summary and starts the search', async () => {
   const { onRun } = setup()
   expect(screen.getByText('Djinni, DOU')).toBeTruthy()
   expect(screen.getByText(uk.run.modeShort.keywords)).toBeTruthy()
-  expect(screen.getByText(uk.run.cost('$0.05–0.40'))).toBeTruthy()
+  expect(screen.getByText(uk.run.cost('$0.10–0.60'))).toBeTruthy()
   expect(screen.queryByRole('heading')).toBeNull()
   expect(screen.getAllByRole('term').map(term => term.textContent)).toEqual([uk.run.sources, uk.run.criteria])
   await userEvent.click(screen.getByRole('button', { name: uk.run.start }))
@@ -134,7 +134,7 @@ test('running: stop button, no unconfirmed warning', async () => {
 
 test('unknown model falls back to the default model cost', () => {
   setup({ model: 'claude-unknown' })
-  expect(screen.getByText(uk.run.cost('$0.05–0.40'))).toBeTruthy()
+  expect(screen.getByText(uk.run.cost('$0.10–0.60'))).toBeTruthy()
 })
 
 test('Haiku shows its own cost range', () => {

@@ -8,7 +8,7 @@ The app runs entirely in your browser, with no backend, accounts or third-party 
 
 ## Cost
 
-Tokens and web searches are billed to your account at the provider's prices: [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) or [OpenAI](https://developers.openai.com/api/docs/pricing). A search typically costs $0.05 to $0.40 on Claude Sonnet 5.5 (the default), $0.10 to $0.80 on Opus 5.5 and $0.01 to $0.05 on Haiku 5.5. The OpenAI estimates in the app (GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Terra, GPT-6 Luna) are scaled from these by token price. Create a separate key with a spend limit: [Claude](https://platform.claude.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys). Some Claude organizations have to enable web search in the Claude Console first.
+Tokens and web searches are billed to your account at the provider's prices: [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) or [OpenAI](https://developers.openai.com/api/docs/pricing). A search typically costs $0.10 to $0.60 on Claude Sonnet 5.5 (the default), $0.20 to $1.20 on Opus 5.5 and $0.01 to $0.05 on Haiku 5.5. The OpenAI estimates in the app (GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Terra, GPT-6 Luna) were scaled from earlier Claude estimates by token price. Create a separate key with a spend limit: [Claude](https://platform.claude.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys). Some Claude organizations have to enable web search in the Claude Console first.
 
 ## Run and host
 

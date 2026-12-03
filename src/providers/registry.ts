@@ -29,7 +29,7 @@ export const PROVIDERS = {
         input: 2,
         cachedInput: 0.1, // 0.05x input on Sonnet/Opus 5.5
         output: 10,
-        perSearch: '$0.05–0.40',
+        perSearch: '$0.10–0.60',
         perFit: '$0.02–0.08',
         maxCost: 1.6,
       },
@@ -41,7 +41,7 @@ export const PROVIDERS = {
         input: 4,
         cachedInput: 0.2,
         output: 20,
-        perSearch: '$0.10–0.80',
+        perSearch: '$0.20–1.20',
         perFit: '$0.05–0.20',
         maxCost: 3.2,
       },
