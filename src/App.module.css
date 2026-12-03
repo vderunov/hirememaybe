@@ -243,6 +243,11 @@
     color: var(--muted);
   }
 
+  & .aiNote {
+    margin: 0 0 8px;
+    color: var(--muted);
+  }
+
   & .build {
     color: inherit;
     opacity: 0.6;

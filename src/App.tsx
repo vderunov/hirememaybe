@@ -507,6 +507,7 @@ export function App() {
 
       <footer className={css.footer}>
         <div className="wrap">
+          <p className={css.aiNote}>{t.app.aiNote}</p>
           <span>{t.app.footer}</span> ·{' '}
           <a href={REPO} target="_blank" rel="noopener noreferrer">
             GitHub

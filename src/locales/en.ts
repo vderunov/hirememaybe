@@ -21,6 +21,7 @@ export const en: Messages = {
     heroStart: 'You chill. ',
     heroAccent: 'The agent scrolls.',
     lead: 'AI finds jobs on Djinni, DOU and company sites.',
+    aiNote: 'AI can make mistakes: check salaries, requirements and dates on the vacancy page before you apply.',
     footer: 'hire me, maybe · open-source · MIT · your data stays in your browser',
     preparing: '→ preparing the search…',
     skip: 'Skip to content',
