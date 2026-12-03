@@ -693,6 +693,63 @@ test('a finished Top-50 search moves only the companies it opened to the back of
   expect(Object.keys(stored.lastSearched).sort()).toEqual(['top50:fractal', 'top50:modus-x'])
 })
 
+test('"search further" continues on Djinni after the last page the agent opened; new criteria start over', async () => {
+  const djinni = 'https://djinni.co/jobs/?primary_keyword=HR&primary_keyword=Recruiter'
+  const opened = (url: string, id: string) => [
+    serverToolUse('web_fetch', { url }, id),
+    {
+      type: 'web_fetch_tool_result',
+      tool_use_id: id,
+      content: {
+        type: 'web_fetch_result',
+        url,
+        content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'list' } },
+      },
+    },
+  ]
+  mockApi(body =>
+    (body.messages as unknown[]).length === 1
+      ? sse(message([...opened(djinni, 'srvtoolu_1'), ...opened(`${djinni}&page=2`, 'srvtoolu_2'), text('Готово.')]))
+      : sse(message([text('Готово.')])),
+  )
+  const user = await renderApp()
+  await user.type(keyInput(), 'sk-ant-x')
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'HR{Enter}')
+  await user.click(runButton())
+  expect(await screen.findByText('Готово.')).toBeTruthy()
+
+  const found = { ...job(7, 'HR Generalist', 80), url: 'https://djinni.co/jobs/7-hr-generalist/' }
+  const further = mockApi(body =>
+    (body.messages as unknown[]).length === 1
+      ? sse(message([...opened(`${djinni}&page=3`, 'srvtoolu_3'), toolUse('save_jobs', { jobs: [found] })], 'tool_use'))
+      : sse(message([text('Далі.')])),
+  )
+  await user.click(screen.getByRole('button', { name: uk.results.more }))
+  expect(await screen.findByText('Далі.')).toBeTruthy()
+  const asked = JSON.stringify(further.requests[0].body.messages)
+  expect(asked).toContain(`${djinni}&page=3 , ${djinni}&page=4`)
+  // Djinni only: DOU cannot page, and the rest was searched by the first run.
+  expect(asked).not.toContain('jobs.dou.ua/vacancies')
+  // The tools are limited to the sources of this run.
+  expect(JSON.stringify(further.requests[0].body.tools)).not.toContain('jobs.dou.ua')
+
+  // It found jobs on page 3, so the next one starts at page 4.
+  const next = mockApi(() => sse(message([text('Більше нічого.')])))
+  await user.click(screen.getByRole('button', { name: uk.results.more }))
+  expect(await screen.findByText('Більше нічого.')).toBeTruthy()
+  expect(JSON.stringify(next.requests[0].body.messages)).toContain(`${djinni}&page=4 , ${djinni}&page=5`)
+  // A further run that saved nothing has run out: no button to spend more on it.
+  expect(screen.queryByRole('button', { name: uk.results.more })).toBeNull()
+
+  // A new search brings it back; other criteria hide it, since their search starts from the first page.
+  mockApi(() => sse(message([...opened(djinni, 'srvtoolu_4'), text('Знову.')])))
+  await user.click(runButton())
+  expect(await screen.findByText('Знову.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: uk.results.more })).toBeTruthy()
+  await user.type(screen.getByLabelText(uk.criteria.keywords), 'QA{Enter}')
+  expect(screen.queryByRole('button', { name: uk.results.more })).toBeNull()
+})
+
 test('a skip link leads to the main content', async () => {
   await renderApp()
   const skip = screen.getByRole('link', { name: uk.app.skip })

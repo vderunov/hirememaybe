@@ -18,6 +18,8 @@ export type Provider = {
     sources: Sources
     // Vacancies already in the tracker: the agent skips them.
     known: string[]
+    // Set when the run continues the last one on Djinni: the last listing page opened per query.
+    djinniFrom?: Record<string, number>
     signal: AbortSignal
     onEvent: (event: SearchEvent) => void
   }): Promise<

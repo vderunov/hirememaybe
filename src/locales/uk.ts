@@ -209,6 +209,8 @@ export const uk = {
     failed: 'Пошук не вдався',
     searching: 'Шукаю вакансії…',
     stopped: 'Пошук зупинено',
+    more: 'Шукати далі на Djinni →',
+    moreHint: 'наступні сторінки того ж пошуку, без уже знайдених',
     foundBefore: 'Знайдено ',
     foundAfter: (n: number) => ` ${jobs(n)}`,
     tokens: 'токенів',

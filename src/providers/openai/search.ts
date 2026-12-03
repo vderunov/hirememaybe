@@ -40,6 +40,7 @@ export async function runSearch({
   criteria,
   sources,
   known,
+  djinniFrom,
   signal,
   onEvent,
 }: {
@@ -48,6 +49,7 @@ export async function runSearch({
   criteria: Criteria
   sources: Sources
   known: string[]
+  djinniFrom?: Record<string, number>
   signal: AbortSignal
   onEvent: (event: SearchEvent) => void
 }) {
@@ -61,7 +63,7 @@ export async function runSearch({
   // Stable instructions go first as a developer message: the cached prefix of every turn.
   const input: OpenAI.Responses.ResponseInputItem[] = [
     { role: 'developer', content: SYSTEM },
-    { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10), known) },
+    { role: 'user', content: userMessage(criteria, sources, new Date().toISOString().slice(0, 10), known, djinniFrom) },
   ]
   const run = newRun(targets, known, PROVIDERS.openai.readsPages)
   let usage = emptyUsage()

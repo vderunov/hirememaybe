@@ -3,6 +3,8 @@ import {
   allowedDomains,
   BOARDS,
   coveredKeys,
+  djinniDepth,
+  djinniNextUrls,
   loadSources,
   type Sources,
   saveSources,
@@ -79,6 +81,30 @@ test('a role with a board category opens the category, not a text search', () =>
   // No DOU category for SMM: Djinni opens its category, DOU keeps the text search.
   expect(djinni.searchUrls(['SMM'])[0]).toBe('https://djinni.co/jobs/?primary_keyword=Social%20Media')
   expect(dou.searchUrls(['SMM'])[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=SMM&descr=1')
+})
+
+test('djinniDepth: the last listing page opened per query; other searches and hosts do not count', () => {
+  const opened = [
+    'https://djinni.co/jobs/?primary_keyword=Recruiter&primary_keyword=HR', // other parameter order, page 1
+    'https://djinni.co/jobs/?primary_keyword=HR&primary_keyword=Recruiter&page=3',
+    'https://djinni.co/jobs/?primary_keyword=HR&employment=remote&page=9', // the agent's own filter: another search
+    'https://djinni.co/jobs/?all_keywords=Python&search_type=full-text&page=x',
+    'https://jobs.dou.ua/vacancies/?category=HR&page=7',
+    'not a url',
+  ]
+  expect(djinniDepth(['HR', 'Python', 'Go'], opened)).toEqual({ HR: 3, Python: 0, Go: 0 })
+  // A further run never goes back: the depth before it stays when it opens less.
+  expect(djinniDepth(['HR'], [], { HR: 4 })).toEqual({ HR: 4 })
+})
+
+test('djinniNextUrls: the two pages after the last one opened, a shared link listed once', () => {
+  expect(djinniNextUrls(['HR', 'Recruiter', 'Python'], { HR: 2, Recruiter: 2 })).toEqual([
+    'https://djinni.co/jobs/?primary_keyword=HR&primary_keyword=Recruiter&page=3',
+    'https://djinni.co/jobs/?primary_keyword=HR&primary_keyword=Recruiter&page=4',
+    // Never opened: from the first page.
+    'https://djinni.co/jobs/?all_keywords=Python&search_type=full-text',
+    'https://djinni.co/jobs/?all_keywords=Python&search_type=full-text&page=2',
+  ])
 })
 
 test('unresolvedNames: only names without a resolution', () => {

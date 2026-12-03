@@ -40,6 +40,7 @@ export const Results = memo(function Results({
   stopReady = true,
   fitCheck,
   onStop,
+  onMore,
   onStatus,
 }: {
   run: RunState
@@ -48,6 +49,8 @@ export const Results = memo(function Results({
   // False in the first second of a run, when a stop is ignored.
   stopReady?: boolean
   onStop: () => void
+  // Continues the last search on Djinni's next listing pages. Undefined when there is nothing to continue.
+  onMore?: () => void
   onStatus: (url: string, status: Status) => void
 }) {
   const logRef = useRef<HTMLDivElement>(null)
@@ -163,6 +166,14 @@ export const Results = memo(function Results({
               onStatus={onStatus}
             />
           ))}
+        </div>
+      )}
+      {run.status === 'done' && onMore && (
+        <div className={css.more}>
+          <button type="button" className="ghost" onClick={onMore}>
+            {t.results.more}
+          </button>
+          <span>{t.results.moreHint}</span>
         </div>
       )}
     </section>

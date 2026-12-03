@@ -93,6 +93,41 @@ const djinniUrl = (query: string) => {
     : `https://djinni.co/jobs/?all_keywords=${encodeURIComponent(query)}&search_type=full-text`
 }
 
+// A listing URL without its page number, its parameters in a fixed order: the same search on any page.
+const withoutPage = (url: URL) => {
+  const params = new URLSearchParams(url.search)
+  params.delete('page')
+  params.sort()
+  return `${url.hostname}${url.pathname.replace(/\/$/, '')}?${params}`
+}
+
+// The last Djinni listing page a run opened for each query, so "search further" starts after it. A page the
+// agent opened with filters of its own (?employment=remote) is another search and does not count.
+export function djinniDepth(queries: string[], opened: string[], before: Record<string, number> = {}) {
+  const pages = opened.flatMap(u => (URL.canParse(u) ? [new URL(u)] : [])).filter(u => u.hostname === 'djinni.co')
+  return Object.fromEntries(
+    queries.map(q => {
+      const search = withoutPage(new URL(djinniUrl(q)))
+      const numbers = pages
+        .filter(page => withoutPage(page) === search)
+        .map(page => Number(page.searchParams.get('page') ?? 1))
+        .filter(n => Number.isInteger(n) && n > 0)
+      return [q, Math.max(before[q] ?? 0, ...numbers)]
+    }),
+  )
+}
+
+// The two listing pages after the ones a run already opened, per query; the agent opens what its budget allows.
+// "HR" and "Recruiter" share a link, so a page is listed once.
+export const djinniNextUrls = (queries: string[], depth: Record<string, number>) => [
+  ...new Set(
+    queries.flatMap(q => {
+      const next = (depth[q] ?? 0) + 1
+      return [next, next + 1].map(n => (n === 1 ? djinniUrl(q) : `${djinniUrl(q)}&page=${n}`))
+    }),
+  ),
+]
+
 // path: 'feeds/' for the RSS feed, '' for the HTML page.
 const douUrl = (query: string, path: string) => {
   const category = roleCategory(query)?.dou

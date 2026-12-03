@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import css from './App.module.css'
+import { searchQueries } from './agent/prompt.ts'
 import { backupDue, keepStorage, loadBackup } from './backup.ts'
 import { type Criteria, loadCriteria, rememberSearch, sameAsLastSearch, saveCriteria } from './criteria.ts'
 import { confirmFact } from './fit.ts'
@@ -20,7 +21,16 @@ import {
   saveModel,
   wasChecked,
 } from './settings.ts'
-import { coveredKeys, loadSources, markSearched, onSources, type Sources, saveSources, searchTargets } from './sources.ts'
+import {
+  coveredKeys,
+  djinniDepth,
+  loadSources,
+  markSearched,
+  onSources,
+  type Sources,
+  saveSources,
+  searchTargets,
+} from './sources.ts'
 import {
   addFound,
   knownUrls,
@@ -155,88 +165,114 @@ export function App() {
     document.title = view === 'tracker' ? `${t.app.tabTracker} · hire me, maybe` : 'hire me, maybe'
   }, [view])
 
-  const startSearch = useCallback(async () => {
-    abort.current?.abort()
-    // What this run searches; once it finishes, what it covered goes to the back of the rotation.
-    const targets = searchTargets(sources)
-    // Only when the request is the one the last search had: after a change the tracked jobs are weighed again.
-    const known = sameAsLastSearch(criteria) ? knownUrls(trackerRef.current, targets) : []
-    const controller = new AbortController()
-    abort.current = controller
-    startedAt.current = Date.now()
-    setStopReady(false)
-    clearTimeout(stopTimer.current)
-    stopTimer.current = setTimeout(() => setStopReady(true), STOP_DELAY)
-    setRun({
-      status: 'running',
-      jobs: [],
-      seen: [],
-      skipped: known.length ? 0 : undefined,
-      log: [{ text: t.app.preparing }],
-      usage: emptyUsage(),
-      // The cost is priced with the model that ran, even if the user picks another one afterwards.
-      model,
-      startedAt: Date.now(),
-    })
-    const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior }))
-    // A finished turn is the only proof a stopped search gives that the key works.
-    let answered = false
-    try {
-      const { runSearch } = await providerFor(model)
-      const result = await runSearch({
-        apiKey: usableKey,
-        model,
-        criteria,
-        sources,
-        known,
-        signal: controller.signal,
-        onEvent: event => {
-          if (event.type === 'jobs') {
-            const seen = event.jobs.filter(j => trackerRef.current[j.url]).map(j => j.url)
-            // A job already tracked shows what the tracker keeps for it, so the two views agree.
-            const shown = event.jobs.map(j => {
-              const known = trackerRef.current[j.url]
-              return known ? { ...j, ...refound(known, j) } : j
-            })
-            updateTracker(t => addFound(t, event.jobs))
-            setRun(r => r && { ...r, jobs: [...r.jobs, ...shown], seen: [...r.seen, ...seen] })
-          } else if (event.type === 'progress') {
-            setRun(r => r && { ...r, progress: { phase: event.phase, step: event.step } })
-          } else if (event.type === 'log') {
-            setRun(r => r && { ...r, log: [...r.log, { text: event.text, tone: event.tone }] })
-          } else if (event.type === 'verified') {
-            const urls = event.urls
-            const verified = new Set(urls)
-            updateTracker(t => markVerified(t, urls))
-            setRun(r => r && { ...r, jobs: r.jobs.map(j => (verified.has(j.url) ? { ...j, verified: true } : j)) })
-          } else if (event.type === 'known') {
-            setRun(r => r && { ...r, skipped: event.count })
-          } else {
-            answered = true
-            setRun(r => r && { ...r, usage: event.usage })
+  // The last Djinni listing page per query after a search, for "search further". Kept with the criteria it was
+  // for: after a change the next search starts from the first page again.
+  const [depth, setDepth] = useState<{ criteria: Criteria; pages: Record<string, number> } | null>(null)
+
+  const startSearch = useCallback(
+    async (further = false) => {
+      abort.current?.abort()
+      const from = further && depth?.criteria === criteria ? depth.pages : undefined
+      // Further goes on Djinni only, the one board that pages: DOU loads more jobs only from a button on its page.
+      const runSources: Sources = from
+        ? {
+            ...sources,
+            boards: Object.fromEntries(Object.keys(sources.boards).map(id => [id, id === 'djinni'])) as Sources['boards'],
+            custom: [],
+            top50: { ...sources.top50, on: false },
           }
-        },
+        : sources
+      // What this run searches; once it finishes, what it covered goes to the back of the rotation.
+      const targets = searchTargets(runSources)
+      // Only when the request is the one the last search had: after a change the tracked jobs are weighed again.
+      const known = from || sameAsLastSearch(criteria) ? knownUrls(trackerRef.current, targets) : []
+      const controller = new AbortController()
+      abort.current = controller
+      startedAt.current = Date.now()
+      setStopReady(false)
+      clearTimeout(stopTimer.current)
+      stopTimer.current = setTimeout(() => setStopReady(true), STOP_DELAY)
+      setRun({
+        status: 'running',
+        jobs: [],
+        seen: [],
+        skipped: known.length ? 0 : undefined,
+        log: [{ text: t.app.preparing }],
+        usage: emptyUsage(),
+        // The cost is priced with the model that ran, even if the user picks another one afterwards.
+        model,
+        startedAt: Date.now(),
       })
-      const stopped = result.ok && 'stopped' in result
-      // A search that got answers proves the key works, even if it was never checked in this tab.
-      // One stopped before its first answer proves nothing.
-      if (result.ok && (!stopped || answered)) setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
-      if (result.ok && !stopped) {
-        updateSources(s => markSearched(s, coveredKeys(targets, result.opened)))
-        rememberSearch(criteria)
+      const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+      requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior }))
+      // A finished turn is the only proof a stopped search gives that the key works.
+      let answered = false
+      let saved = 0
+      try {
+        const { runSearch } = await providerFor(model)
+        const result = await runSearch({
+          apiKey: usableKey,
+          model,
+          criteria,
+          sources: runSources,
+          known,
+          djinniFrom: from,
+          signal: controller.signal,
+          onEvent: event => {
+            if (event.type === 'jobs') {
+              saved += event.jobs.length
+              const seen = event.jobs.filter(j => trackerRef.current[j.url]).map(j => j.url)
+              // A job already tracked shows what the tracker keeps for it, so the two views agree.
+              const shown = event.jobs.map(j => {
+                const known = trackerRef.current[j.url]
+                return known ? { ...j, ...refound(known, j) } : j
+              })
+              updateTracker(t => addFound(t, event.jobs))
+              setRun(r => r && { ...r, jobs: [...r.jobs, ...shown], seen: [...r.seen, ...seen] })
+            } else if (event.type === 'progress') {
+              setRun(r => r && { ...r, progress: { phase: event.phase, step: event.step } })
+            } else if (event.type === 'log') {
+              setRun(r => r && { ...r, log: [...r.log, { text: event.text, tone: event.tone }] })
+            } else if (event.type === 'verified') {
+              const urls = event.urls
+              const verified = new Set(urls)
+              updateTracker(t => markVerified(t, urls))
+              setRun(r => r && { ...r, jobs: r.jobs.map(j => (verified.has(j.url) ? { ...j, verified: true } : j)) })
+            } else if (event.type === 'known') {
+              setRun(r => r && { ...r, skipped: event.count })
+            } else {
+              answered = true
+              setRun(r => r && { ...r, usage: event.usage })
+            }
+          },
+        })
+        const stopped = result.ok && 'stopped' in result
+        const queries = searchQueries(criteria)
+        // A further run that saved nothing has nothing more to give: past its last page Djinni sends the agent to
+        // the list of all jobs, and the pages left may simply not fit.
+        if (from && result.ok && !('stopped' in result) && saved === 0) setDepth(null)
+        else if (result.ok && runSources.boards.djinni && queries.length)
+          setDepth({ criteria, pages: djinniDepth(queries, result.opened, from) })
+        // A search that got answers proves the key works, even if it was never checked in this tab.
+        // One stopped before its first answer proves nothing.
+        if (result.ok && (!stopped || answered)) setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
+        if (result.ok && !stopped) {
+          updateSources(s => markSearched(s, coveredKeys(targets, result.opened)))
+          rememberSearch(criteria)
+        }
+        setRun(
+          r =>
+            r &&
+            (result.ok
+              ? { ...r, status: 'done', stopped, early: result.early, summary: result.summary, sources: result.sources }
+              : { ...r, status: 'error', message: result.message }),
+        )
+      } catch {
+        setRun(r => r && { ...r, status: 'error', message: t.moduleFailed })
       }
-      setRun(
-        r =>
-          r &&
-          (result.ok
-            ? { ...r, status: 'done', stopped, early: result.early, summary: result.summary, sources: result.sources }
-            : { ...r, status: 'error', message: result.message }),
-      )
-    } catch {
-      setRun(r => r && { ...r, status: 'error', message: t.moduleFailed })
-    }
-  }, [usableKey, model, criteria, sources, updateTracker, updateSources])
+    },
+    [usableKey, model, criteria, sources, depth, updateTracker, updateSources],
+  )
 
   const stopSearch = useCallback(() => {
     if (Date.now() - startedAt.current >= STOP_DELAY) abort.current?.abort()
@@ -488,7 +524,7 @@ export function App() {
                 sources={sources}
                 running={run?.status === 'running'}
                 stopReady={stopReady}
-                onRun={startSearch}
+                onRun={() => startSearch()}
                 onStop={stopSearch}
               />
             </div>
@@ -500,6 +536,9 @@ export function App() {
                   stopReady={stopReady}
                   fitCheck={fitCheck}
                   onStop={stopSearch}
+                  onMore={
+                    usableKey && sources.boards.djinni && depth?.criteria === criteria ? () => startSearch(true) : undefined
+                  }
                   onStatus={updateStatus}
                 />
               )}

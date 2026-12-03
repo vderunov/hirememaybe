@@ -124,6 +124,23 @@ test('a stopped search that saved jobs keeps the count in the heading', () => {
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${uk.results.foundBefore}1${uk.results.foundAfter(1)}`)
 })
 
+test('"search further" shows on a finished search that has more to give, and runs it', async () => {
+  const onMore = vi.fn()
+  const { rerender } = render(
+    <Results run={run()} tracker={{}} fitCheck={noFit} onStop={vi.fn()} onMore={onMore} onStatus={vi.fn()} />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: uk.results.more }))
+  expect(onMore).toHaveBeenCalledOnce()
+  expect(screen.getByText(uk.results.moreHint)).toBeTruthy()
+  // Not while running, not after an error, not when there is nothing to continue.
+  for (const state of [run({ status: 'running' }), run({ status: 'error', message: 'x' })]) {
+    rerender(<Results run={state} tracker={{}} fitCheck={noFit} onStop={vi.fn()} onMore={onMore} onStatus={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: uk.results.more })).toBeNull()
+  }
+  rerender(<Results run={run()} tracker={{}} fitCheck={noFit} onStop={vi.fn()} onStatus={vi.fn()} />)
+  expect(screen.queryByRole('button', { name: uk.results.more })).toBeNull()
+})
+
 test('a job without a score shows a dash, not 0%', () => {
   setup(run({ jobs: [job('https://jobs.dou.ua/1', { matchScore: 0 })] }))
   expect(screen.getByText('—')).toBeTruthy()

@@ -1,6 +1,6 @@
 import { activeKeywords, activeProfile, activePrompt, type Criteria, LIMITS } from '../criteria.ts'
 import { t } from '../i18n.ts'
-import { BOARDS, type BoardId, type Sources, searchTargets, top50Feed } from '../sources.ts'
+import { BOARDS, type BoardId, djinniNextUrls, type Sources, searchTargets, top50Feed } from '../sources.ts'
 
 // How-to lines for a board, sent only when it is on: the system prompt, and so every default search, stays the same.
 const BOARD_NOTES: Partial<Record<BoardId, string>> = {
@@ -63,7 +63,8 @@ export function searchQueries(c: Criteria) {
 }
 
 // known: vacancies already in the tracker, which the agent should not open or save again.
-export function userMessage(c: Criteria, s: Sources, today: string, known: string[] = []) {
+// djinniFrom: set when the run continues the last one on Djinni, the last listing page it opened per query.
+export function userMessage(c: Criteria, s: Sources, today: string, known: string[] = [], djinniFrom?: Record<string, number>) {
   const queries = searchQueries(c)
   const keywords = activeKeywords(c)
   const found = activeProfile(c)
@@ -85,8 +86,11 @@ export function userMessage(c: Criteria, s: Sources, today: string, known: strin
   for (const target of searchTargets(s)) {
     const board = BOARDS.find(b => b.id === target.board)
     if (board) {
-      const urls = queries.length ? board.searchUrls(queries) : [target.url]
-      const note = BOARD_NOTES[board.id]
+      const further = board.id === 'djinni' && djinniFrom && queries.length
+      const urls = further ? djinniNextUrls(queries, djinniFrom) : queries.length ? board.searchUrls(queries) : [target.url]
+      const note = further
+        ? 'this run continues my last search: I have seen the earlier listing pages, open these next ones in order. A page past the last one sends you to the list of all jobs: then the search has run out, stop there'
+        : BOARD_NOTES[board.id]
       lines.push(`- ${target.label}: ${urls.join(' , ')}${note ? ` (${note})` : ''}`)
     } else if (target.companies) {
       // One DOU feed per company: searching the feed by company name lists that company's vacancies

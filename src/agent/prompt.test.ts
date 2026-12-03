@@ -89,6 +89,17 @@ describe('userMessage', () => {
     expect(msg).not.toContain('Build search URLs')
   })
 
+  test('a further run gives Djinni the next listing pages and says the earlier ones are seen', () => {
+    const msg = userMessage(criteria({ keywords: ['HR'] }), sources(), '2026-12-01', [], { HR: 1 })
+    expect(msg).toContain(
+      '- Djinni: https://djinni.co/jobs/?primary_keyword=HR&primary_keyword=Recruiter&page=2 , https://djinni.co/jobs/?primary_keyword=HR&primary_keyword=Recruiter&page=3 (this run continues my last search',
+    )
+    // The generic newest-jobs page is the start of a search, not a continuation.
+    expect(msg).not.toContain('https://djinni.co/jobs/ ')
+    // Other boards are unaffected; the app leaves them out of a further run.
+    expect(msg).toContain('- DOU: https://jobs.dou.ua/vacancies/feeds/?category=HR')
+  })
+
   test('lists the tracked vacancies to skip, and says nothing about them when there are none', () => {
     const msg = userMessage(criteria({ keywords: ['React'] }), sources(), '2026-12-01', ['https://djinni.co/jobs/1'])
     expect(msg).toContain('## Already in my tracker')

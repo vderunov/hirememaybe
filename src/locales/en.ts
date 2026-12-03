@@ -202,6 +202,8 @@ export const en: Messages = {
     failed: 'Search failed',
     searching: 'Searching for jobs…',
     stopped: 'Search stopped',
+    more: 'Search further on Djinni →',
+    moreHint: 'the next pages of the same search, skipping jobs already found',
     foundBefore: 'Found ',
     foundAfter: n => ` ${jobs(n)}`,
     tokens: 'tokens',
