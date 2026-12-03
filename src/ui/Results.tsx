@@ -59,6 +59,7 @@ export const Results = memo(function Results({
   const seen = useMemo(() => new Set(run.seen), [run.seen])
   const cost = estimateCost(run.usage, run.model)
   // A search the user stopped, or one a limit ended early, did not finish looking: no "nothing found" advice.
+  const stoppedEmpty = run.stopped && jobs.length === 0
   const nothing = jobs.length === 0 && run.status === 'done' && !run.stopped && !run.early
   // Skipped jobs are not in the list, so say they exist: "nothing found" alone would read as a failed search.
   const note = nothing
@@ -78,11 +79,13 @@ export const Results = memo(function Results({
     <section className={css.results} aria-labelledby="results-title">
       <div className={css.head}>
         <h2 id="results-title">
-          {/* "Found 0 jobs" over an error read as an empty but successful search, and mid-run as a finished one. */}
+          {/* "Found 0 jobs" read as a finished, empty search: over an error, mid-run, or after the user's stop. */}
           {run.status === 'error' && jobs.length === 0 ? (
             t.results.failed
           ) : run.status === 'running' && jobs.length === 0 ? (
             t.results.searching
+          ) : stoppedEmpty ? (
+            t.results.stopped
           ) : (
             <>
               {t.results.foundBefore}
@@ -126,7 +129,8 @@ export const Results = memo(function Results({
       <p className="sr-only" role="status">
         {run.status === 'done' ? (run.stopped ? t.results.announceStopped : t.results.announceDone)(jobs.length) : ''}
       </p>
-      {run.summary && (
+      {/* "Search stopped." under the "Search stopped" heading only repeats it. */}
+      {run.summary && !(stoppedEmpty && run.summary === t.agent.stopped) && (
         <p className={css.summary}>
           <b>{t.results.agentSays}</b>
           {run.summary}

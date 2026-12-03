@@ -484,7 +484,7 @@ test('stop aborts a running search', async () => {
   const now = Date.now()
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 500)
   await user.click(screen.getByRole('button', { name: uk.results.stop }))
-  expect(screen.queryByText(uk.agent.stopped)).toBeNull()
+  expect(screen.queryByRole('heading', { name: uk.results.stopped })).toBeNull()
   // Both look inactive in the first second, then become ordinary buttons.
   const stopButtons = () => [runButton(), screen.getByRole('button', { name: uk.results.stop })]
   expect(stopButtons().map(b => b.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
@@ -493,7 +493,7 @@ test('stop aborts a running search', async () => {
   })
   clock.mockReturnValue(now + 1500)
   await user.click(screen.getByRole('button', { name: uk.results.stop }))
-  expect(await screen.findByText(uk.agent.stopped)).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: uk.results.stopped })).toBeTruthy()
   expect(screen.queryByText(uk.results.phases.thinking)).toBeNull()
   // Stopped before the first answer: no "nothing found" advice, and the key is still not proven to work.
   expect(screen.queryByText(uk.results.empty)).toBeNull()
@@ -504,7 +504,7 @@ test('stop aborts a running search', async () => {
   await screen.findByText(uk.results.phases.thinking)
   clock.mockReturnValue(now + 5000)
   await user.click(runButton())
-  expect(await screen.findByText(uk.agent.stopped)).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: uk.results.stopped })).toBeTruthy()
   expect(langButton('EN').getAttribute('aria-disabled')).toBeNull()
   // A stopped search did not cover its sources, so they keep their place in the rotation.
   expect(JSON.parse(localStorage.getItem('hmm:v1:sources')!).lastSearched?.['acme.com/jobs']).toBeUndefined()

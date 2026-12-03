@@ -119,6 +119,11 @@ test('a running search with saved jobs shows the live count', () => {
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${uk.results.foundBefore}1${uk.results.foundAfter(1)}`)
 })
 
+test('a stopped search that saved jobs keeps the count in the heading', () => {
+  setup(run({ stopped: true, jobs: [job('https://jobs.dou.ua/1')] }))
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(`${uk.results.foundBefore}1${uk.results.foundAfter(1)}`)
+})
+
 test('a job without a score shows a dash, not 0%', () => {
   setup(run({ jobs: [job('https://jobs.dou.ua/1', { matchScore: 0 })] }))
   expect(screen.getByText('—')).toBeTruthy()
@@ -366,7 +371,9 @@ test('a search a limit ended early with no jobs gets no "nothing found" advice',
 
 test('a stopped search with no jobs gets no "nothing found" advice', () => {
   setup(run({ stopped: true, summary: uk.agent.stopped }))
-  expect(screen.getByText(uk.agent.stopped)).toBeTruthy()
+  // Not "found 0": the search did not finish looking. The agent's "stopped" line would only repeat the heading.
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(uk.results.stopped)
+  expect(screen.queryByText(uk.agent.stopped)).toBeNull()
   expect(screen.queryByText(uk.results.empty)).toBeNull()
 
   cleanup()

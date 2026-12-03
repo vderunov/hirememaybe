@@ -201,6 +201,7 @@ export const en: Messages = {
   results: {
     failed: 'Search failed',
     searching: 'Searching for jobs…',
+    stopped: 'Search stopped',
     foundBefore: 'Found ',
     foundAfter: n => ` ${jobs(n)}`,
     tokens: 'tokens',
