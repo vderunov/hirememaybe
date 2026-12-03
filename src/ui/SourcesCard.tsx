@@ -348,11 +348,10 @@ function BoardSwitch({
       <span className={css.mark} data-board={board.id}>
         <BoardLogo id={board.id} />
       </span>
-      <span>
+      <span className={css.boardText}>
         <b>{board.label}</b>
         <small>{board.sub}</small>
       </span>
-      <span className="spacer" />
       <input
         type="checkbox"
         role="switch"

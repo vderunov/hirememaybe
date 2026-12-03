@@ -66,6 +66,14 @@
   }
 }
 
+/* Takes the free space and may shrink below its longest word, so a domain like jobs.solana.com wraps
+   instead of pushing the switch out of a narrow card. */
+.boardText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .mark {
   width: 36px;
   height: 36px;
@@ -254,9 +262,10 @@
   border: 1px dashed var(--line-2);
   border-radius: 14px;
 
+  /* Top-aligned: when the title and subtitle wrap on a phone, the arrow and counter stay on the title line. */
   & summary {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 12px;
     padding: 12px 14px;
     cursor: pointer;
@@ -272,6 +281,7 @@
       color: var(--faint);
       font-size: 16px;
       line-height: 1;
+      margin-top: 2px;
       transition: transform 0.2s;
     }
 
@@ -297,9 +307,15 @@
       padding: 0 8px 8px;
     }
 
+    /* Sized so the longest word (jobs.solana.com, ~92px) still fits on one line at 280px. */
     & .board {
-      padding: 10px;
-      gap: 10px;
+      padding: 10px 8px;
+      gap: 8px;
+    }
+
+    & .mark {
+      width: 28px;
+      height: 28px;
     }
   }
 }
