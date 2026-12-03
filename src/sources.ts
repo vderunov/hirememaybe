@@ -23,9 +23,10 @@ export const BOARDS = [
     sub: `jobs.dou.ua · ${t.sources.boardSub}`,
     mark: 'DOU',
     // The RSS feed is compact, so it costs far fewer tokens than the HTML page.
+    // descr=1 searches the description too: without it DOU matches titles only, and "Playwright" finds nothing.
     searchUrls: (query: string) => [
-      `https://jobs.dou.ua/vacancies/feeds/?search=${encodeURIComponent(query)}`,
-      `https://jobs.dou.ua/vacancies/?search=${encodeURIComponent(query)}`,
+      `https://jobs.dou.ua/vacancies/feeds/?search=${encodeURIComponent(query)}&descr=1`,
+      `https://jobs.dou.ua/vacancies/?search=${encodeURIComponent(query)}&descr=1`,
     ],
   },
 ] as const

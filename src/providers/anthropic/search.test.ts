@@ -47,8 +47,10 @@ describe('runSearch', () => {
     expect(body.stream).toBe(true)
     expect(body.model).toBe('claude-sonnet-5-5')
     const domains = ['djinni.co', 'jobs.dou.ua', 'career.sigma.software']
-    expect(body.tools[0]).toMatchObject({ type: 'web_search_20260209', allowed_domains: domains, max_uses: 4 })
-    expect(body.tools[1]).toMatchObject({ type: 'web_fetch_20260209', allowed_domains: domains, max_uses: 10 })
+    // Basic tools: a link read from code execution with the _20260209 ones cannot be opened in a later request.
+    // max_uses counts over the whole run, which is one turn.
+    expect(body.tools[0]).toMatchObject({ type: 'web_search_20250305', allowed_domains: domains, max_uses: 10 })
+    expect(body.tools[1]).toMatchObject({ type: 'web_fetch_20250910', allowed_domains: domains, max_uses: 30 })
     expect(body.tools[2]).toMatchObject({ name: 'save_jobs', strict: true, eager_input_streaming: true })
     // Regression: the API rejects user_location with country UA (found in the first real run).
     expect(body.tools[0]).not.toHaveProperty('user_location')
@@ -58,26 +60,21 @@ describe('runSearch', () => {
     expect(body.fallbacks).toBe('default')
     expect(requests[0].headers.get('anthropic-beta')).toBe('task-budgets-2026-03-13,server-side-fallback-2026-07-01')
     expect(body.messages[0].content).toContain('Keywords: React')
-    // Claude's per-response tool limit resets, so the agent is told to carry on after max_uses_exceeded.
-    expect(body.system).toContain('If a fetch fails with max_uses_exceeded, call save_jobs with what you have so far')
-    // The _20260209 tools are called from code; a direct call once came back as invalid_tool_input.
-    expect(body.system).toContain('Call web_search and web_fetch only from code execution')
+    // No limit resets between requests any more, and no calls from code: the prompt says neither.
+    expect(body.system).not.toContain('max_uses_exceeded')
+    expect(body.system).not.toContain('code execution')
   })
 
-  test('Haiku uses the basic web tools and no fallback', async () => {
-    const { requests } = mockApi(done())
-    await run('claude-haiku-5-5').promise
-    const body = requests[0].body as any
-    expect(body.tools[0].type).toBe('web_search_20250305')
-    expect(body.tools[1].type).toBe('web_fetch_20250910')
-    expect(body.fallbacks).toBeUndefined()
-    expect(requests[0].headers.get('anthropic-beta')).toBe('task-budgets-2026-03-13')
-    // Haiku's basic tools count max_uses over the whole run (one turn), so the per-run limits apply,
-    // and the prompt does not claim the limit resets.
-    expect(body.tools[0].max_uses).toBe(10)
-    expect(body.tools[1].max_uses).toBe(30)
-    expect(body.system).not.toContain('max_uses_exceeded')
-    expect(body.system).not.toContain('only from code execution')
+  test('every model gets the same tools and prompt; only Haiku goes without fallback', async () => {
+    const bodies = []
+    for (const model of ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']) {
+      const { requests } = mockApi(done())
+      await run(model).promise
+      bodies.push(requests[0].body as any)
+    }
+    expect(new Set(bodies.map(b => JSON.stringify(b.tools))).size).toBe(1)
+    expect(new Set(bodies.map(b => b.system)).size).toBe(1)
+    expect(bodies.map(b => b.fallbacks)).toEqual([undefined, 'default', 'default'])
   })
 
   test('the summary keeps the web search citations of its text as sources', async () => {
@@ -145,7 +142,7 @@ describe('runSearch', () => {
     expect(jobEvents[0]).toMatchObject({ jobs: [{ url: 'https://jobs.dou.ua/v/1', host: 'jobs.dou.ua', matchScore: 90 }] })
     // Second call repeats a known job: nothing new is emitted, but the log still reports it.
     // No page was fetched in this mock, so the job cannot be verified.
-    expect(r.logs()).toEqual([uk.agent.saved(1, 1), uk.agent.saved(0)])
+    expect(r.logs()).toEqual([uk.agent.saved(1, 1), uk.agent.savedNone])
 
     const second = (requests[1].body as any).messages
     expect(second).toHaveLength(3)
@@ -273,7 +270,7 @@ describe('runSearch', () => {
     const r = run()
     expect(await r.promise).toMatchObject({ ok: true, summary: 'Готово.' })
     expect(requests).toHaveLength(5)
-    expect(r.logs()).toEqual([uk.agent.retrying, uk.agent.saved(0), uk.agent.retrying, uk.agent.retrying])
+    expect(r.logs()).toEqual([uk.agent.retrying, uk.agent.savedNone, uk.agent.retrying, uk.agent.retrying])
   })
 
   test('gives up after two retries of the same turn', async () => {

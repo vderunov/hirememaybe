@@ -70,7 +70,11 @@ export const SAVE_JOBS = {
               description:
                 'Employer as named on the page. Empty if the page does not name it: never the job board or a placeholder',
             },
-            location: { ...nullableString, description: 'City or country, as written in the vacancy' },
+            location: {
+              ...nullableString,
+              // DOU writes places in Ukrainian ("Київ, віддалено"), which read oddly in the English interface.
+              description: `City or country of the vacancy in ${t.languageName}, translated if the page uses another language`,
+            },
             remote: {
               anyOf: [{ type: 'boolean' }, { type: 'null' }],
               description:
@@ -172,7 +176,9 @@ export function saveJobs(input: unknown, run: Run, onEvent: (event: SearchEvent)
   run.saved.push(...checked)
   if (checked.length) onEvent({ type: 'jobs', jobs: checked })
   const unverified = checked.filter(job => !job.verified).length
-  onEvent({ type: 'log', text: t.agent.saved(checked.length, unverified), tone: unverified ? 'warn' : 'ok' })
+  // A batch with nothing new (already saved in this run, invalid, or an empty list) is not "Saved 0 jobs".
+  if (checked.length) onEvent({ type: 'log', text: t.agent.saved(checked.length, unverified), tone: unverified ? 'warn' : 'ok' })
+  else onEvent({ type: 'log', text: t.agent.savedNone })
   // Counts only: echoing model-chosen URLs back would give them the authority of a tool result.
   const note = rejected ? ` Rejected ${rejected} (invalid or not on an allowed source).` : ''
   const full = accepted.length === left ? ' The job limit for this run is reached.' : ''

@@ -41,9 +41,16 @@ describe('searchQuery', () => {
     expect(searchQuery(c)).toBe('React Senior Remote Kyiv')
   })
 
-  test('falls back to profile title and top skill', () => {
-    expect(searchQuery(criteria({ modes: ['keywords', 'resume'], profile }))).toBe('Frontend Developer React')
-    expect(searchQuery(criteria({ modes: ['linkedin'], profile }))).toBe('Frontend Developer React')
+  test('falls back to the profile title, without brackets or punctuation, at most 4 words', () => {
+    expect(searchQuery(criteria({ modes: ['keywords', 'resume'], profile }))).toBe('Frontend Developer')
+    expect(searchQuery(criteria({ modes: ['linkedin'], profile }))).toBe('Frontend Developer')
+    // Real titles that found next to nothing on Djinni and DOU before.
+    const titled = (title: string) => searchQuery(criteria({ modes: ['resume'], profile: { ...profile, title } }))
+    expect(titled('Full Stack Developer (React, Web3)')).toBe('Full Stack Developer')
+    expect(titled('Senior QA Automation Engineer / SDET')).toBe('Senior QA Automation Engineer')
+    // Names with symbols stay whole.
+    expect(titled('C# .NET Developer, Node.js')).toBe('C# .NET Developer Node.js')
+    expect(titled('C++ Engineer')).toBe('C++ Engineer')
   })
 
   test('ignores data of disabled modes', () => {
@@ -65,7 +72,7 @@ describe('userMessage', () => {
       '- Djinni: https://djinni.co/jobs/?all_keywords=React%20Senior&search_type=full-text , https://djinni.co/jobs/',
     )
     expect(msg).toContain(
-      '- DOU: https://jobs.dou.ua/vacancies/feeds/?search=React%20Senior , https://jobs.dou.ua/vacancies/?search=React%20Senior',
+      '- DOU: https://jobs.dou.ua/vacancies/feeds/?search=React%20Senior&descr=1 , https://jobs.dou.ua/vacancies/?search=React%20Senior&descr=1',
     )
     expect(msg).not.toContain('Build search URLs')
   })

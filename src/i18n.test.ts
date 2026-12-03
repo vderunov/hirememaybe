@@ -123,8 +123,8 @@ test('plural-aware strings pick the right Ukrainian form', () => {
   expect(en.errors.api(500)).toBe('API error (500). Try again.')
   expect(uk.errors.api(400, 'bad tool')).toBe('Помилка API (400): bad tool. Спробуй ще раз.')
   expect(en.errors.api(400, 'bad tool')).toBe('API error (400): bad tool. Try again.')
-  expect(uk.agent.saved(2, 1)).toBe('✓ Збережено 2 вакансії (не перевірено: 1)')
-  expect(en.agent.saved(2, 1)).toBe('✓ Saved 2 jobs (unverified: 1)')
+  expect(uk.agent.saved(2, 1)).toBe('✓ Збережено 2 вакансії (не підтверджено: 1)')
+  expect(en.agent.saved(2, 1)).toBe('✓ Saved 2 jobs (not confirmed: 1)')
   expect(en.agent.saved(1)).toBe('✓ Saved 1 job')
   expect(uk.agent.stoppedEarly(uk.agent.limits.pages, 3)).toBe(
     'Пошук зупинився раніше: вичерпано ліміт сторінок. Збережено 3 вакансії. Звузь критерії або запусти пошук ще раз.',

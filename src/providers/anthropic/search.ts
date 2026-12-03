@@ -16,7 +16,7 @@ import type { Criteria } from '../../criteria.ts'
 import { t } from '../../i18n.ts'
 import { emptyUsage } from '../../lib/cost.ts'
 import { allowedDomains, type Sources, searchTargets } from '../../sources.ts'
-import { addUsage, createClient, describeError, fallbackParams, isHaiku, spend } from './client.ts'
+import { addUsage, createClient, describeError, fallbackParams, spend } from './client.ts'
 
 const saveJobsTool = {
   name: SAVE_JOBS.name,
@@ -26,22 +26,9 @@ const saveJobsTool = {
   input_schema: SAVE_JOBS.schema,
 }
 
-// Only the _20260209 tools (Sonnet, Opus) reset max_uses per request, so only they get the reset note.
-// Seen on production: Sonnet sometimes called web_fetch directly with its input wrapped in "params",
-// which the API rejects as invalid_tool_input.
-const SYSTEM_SONNET = searchSystem([
-  'Call web_search and web_fetch only from code execution, for example `r = await web_fetch({"url": "https://jobs.dou.ua/vacancies/feeds/?search=React"})`. Never call them directly as tools.',
-  'Each of your responses can open only about 10 pages. If a fetch fails with max_uses_exceeded, call save_jobs with what you have so far (an empty list is fine): the limit resets on your next response, so you can go on with the remaining sources.',
-])
-const SYSTEM_HAIKU = searchSystem()
+const SYSTEM = searchSystem()
 
 const MAX_TURNS = 20
-// max_uses counts per turn, and a request that sends back only tool results continues the turn: with the
-// _20260209 tools Claude calls them from code execution, so the limit applies per request; with Haiku's basic
-// tools, per run. max_uses is not cut to what is left of the run (editing tools breaks the cache): limitHit
-// checks between requests, so the last Sonnet/Opus request can pass the run's limit by up to 9 fetches and
-// 3 searches. The cost ceiling still holds.
-const PER_REQUEST = { search: 4, fetch: 10 }
 
 export async function runSearch({
   apiKey,
@@ -63,19 +50,22 @@ export async function runSearch({
   const client = createClient(apiKey)
   const domains = allowedDomains(sources)
   const targets = searchTargets(sources)
-  const haiku = isHaiku(model)
   const fallback = fallbackParams(model)
+  // The basic tools on every model. With the _20260209 ones Claude reads pages from code execution, and a link it
+  // saw only there cannot be opened in a later request (url_not_in_prior_context): a source cut by the page limit
+  // could not be finished, and the retries spent the run's pages. Sonnet also wrapped some calls in "params".
+  // max_uses counts over the whole run, which is one turn: every request after the first sends back only tool results.
   const tools = [
     {
-      type: haiku ? ('web_search_20250305' as const) : ('web_search_20260209' as const),
+      type: 'web_search_20250305' as const,
       name: 'web_search' as const,
-      max_uses: haiku ? PER_RUN.search : PER_REQUEST.search,
+      max_uses: PER_RUN.search,
       allowed_domains: domains,
     },
     {
-      type: haiku ? ('web_fetch_20250910' as const) : ('web_fetch_20260209' as const),
+      type: 'web_fetch_20250910' as const,
       name: 'web_fetch' as const,
-      max_uses: haiku ? PER_RUN.fetch : PER_REQUEST.fetch,
+      max_uses: PER_RUN.fetch,
       allowed_domains: domains,
       max_content_tokens: 20_000,
     },
@@ -104,7 +94,7 @@ export async function runSearch({
           model,
           // Thinking counts toward max_tokens; 64k is the documented start for long agentic streamed turns.
           max_tokens: 64_000,
-          system: haiku ? SYSTEM_HAIKU : SYSTEM_SONNET,
+          system: SYSTEM,
           tools,
           messages,
           // Each turn resends the fetched pages; caching makes those re-reads cost a tenth.

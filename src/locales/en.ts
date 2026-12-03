@@ -269,7 +269,8 @@ export const en: Messages = {
     retrying: 'Connection dropped, retrying the step…',
     refused: 'The model stopped the search.',
     cutOff: 'The model’s answer was cut off. Try a narrower search.',
-    saved: (n: number, unverified = 0) => `✓ Saved ${n} ${jobs(n)}${unverified ? ` (unverified: ${unverified})` : ''}`,
+    saved: (n: number, unverified = 0) => `✓ Saved ${n} ${jobs(n)}${unverified ? ` (not confirmed: ${unverified})` : ''}`,
+    savedNone: 'No new jobs in this batch',
     rechecked: (n: number) => `✓ Verified ${n} more ${jobs(n)}`,
     limits: {
       pages: 'page limit reached',

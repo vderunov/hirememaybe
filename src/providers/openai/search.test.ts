@@ -306,7 +306,7 @@ describe('runSearch with OpenAI', () => {
     const r = run()
     expect(await r.promise).toMatchObject({ ok: true, summary: 'Готово.' })
     expect(requests).toHaveLength(5)
-    expect(r.logs()).toEqual([uk.agent.retrying, uk.agent.saved(0), uk.agent.retrying, uk.agent.retrying])
+    expect(r.logs()).toEqual([uk.agent.retrying, uk.agent.savedNone, uk.agent.retrying, uk.agent.retrying])
   })
 
   test('API errors are not retried by the loop and are described', async () => {

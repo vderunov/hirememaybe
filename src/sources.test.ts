@@ -39,7 +39,7 @@ test('board search URLs are encoded ready-made links', () => {
     'https://djinni.co/jobs/?all_keywords=React%20Senior&search_type=full-text',
     'https://djinni.co/jobs/',
   ])
-  expect(dou.searchUrls('C# & .NET')[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=C%23%20%26%20.NET')
+  expect(dou.searchUrls('C# & .NET')[0]).toBe('https://jobs.dou.ua/vacancies/feeds/?search=C%23%20%26%20.NET&descr=1')
   expect(dou.searchUrls('x')).toHaveLength(2)
 })
 

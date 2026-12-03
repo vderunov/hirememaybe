@@ -31,7 +31,16 @@ export function searchQuery(c: Criteria) {
   const keywords = activeKeywords(c)
   const profile = activeProfile(c)
   if (keywords.length) return keywords.slice(0, LIMITS.searchKeywords).join(' ')
-  if (profile) return [profile.title, ...profile.skills.slice(0, 1)].join(' ')
+  // Boards need every word to match: "Full Stack Developer (React, Web3) React" finds almost nothing on either.
+  // The role alone, without the part in brackets or punctuation, gives a full first page; the agent narrows it.
+  if (profile)
+    return profile.title
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/[^\p{L}\p{N}+#.\s-]/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, LIMITS.searchKeywords)
+      .join(' ')
   return ''
 }
 

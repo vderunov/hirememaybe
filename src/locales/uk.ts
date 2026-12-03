@@ -278,7 +278,8 @@ export const uk = {
     retrying: 'Звʼязок перервався, повторюю крок…',
     refused: 'Модель зупинила пошук.',
     cutOff: 'Відповідь моделі обірвалась. Спробуй вужчий пошук.',
-    saved: (n: number, unverified = 0) => `✓ Збережено ${n} ${jobs(n)}${unverified ? ` (не перевірено: ${unverified})` : ''}`,
+    saved: (n: number, unverified = 0) => `✓ Збережено ${n} ${jobs(n)}${unverified ? ` (не підтверджено: ${unverified})` : ''}`,
+    savedNone: 'У цій порції нових вакансій немає',
     rechecked: (n: number) => `✓ Перевірено ще ${n} ${jobs(n)}`,
     // Why a run ended before the agent finished: the per-run limit it reached.
     limits: {

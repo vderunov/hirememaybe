@@ -325,7 +325,9 @@ test('citedSources links only valid pages on the allowed domains, normalized', (
   ).toEqual([{ url: 'https://www.djinni.co/jobs/2', title: 'subdomain' }])
 })
 
-test('hybrid work is not remote', () => {
-  const remote = SAVE_JOBS.schema.properties.jobs.items.properties.remote
+test('hybrid work is not remote; the place is written in the interface language', () => {
+  const { remote, location } = SAVE_JOBS.schema.properties.jobs.items.properties
   expect(remote.description).toContain('false for office or hybrid work with office days')
+  // Tests run in Ukrainian; DOU's Ukrainian places used to show as they were in the English interface.
+  expect(location.description).toBe('City or country of the vacancy in Ukrainian, translated if the page uses another language')
 })
