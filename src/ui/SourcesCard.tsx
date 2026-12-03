@@ -15,6 +15,7 @@ import {
   unresolvedNames,
 } from '../sources.ts'
 import { ChipInput } from './ChipInput.tsx'
+import { BoardLogo } from './Logos.tsx'
 import css from './Sources.module.css'
 
 // One resolve request has 10 web searches, so names are resolved in batches.
@@ -114,8 +115,8 @@ export const SourcesCard = memo(function SourcesCard({
       <div className={css.boards}>
         {BOARDS.map(b => (
           <label key={b.id} className={css.board}>
-            <span className={css.mark} data-board={b.id} aria-hidden="true">
-              {b.mark}
+            <span className={css.mark} data-board={b.id}>
+              <BoardLogo id={b.id} />
             </span>
             <span>
               <b>{b.label}</b>

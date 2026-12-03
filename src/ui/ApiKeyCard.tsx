@@ -4,6 +4,7 @@ import { PROVIDER_IDS, PROVIDERS, type ProviderId } from '../providers/registry.
 import { MODELS, type ModelId, providerOf, providerOfKey } from '../settings.ts'
 import css from './ApiKeyCard.module.css'
 import { Icon } from './Icon.tsx'
+import { ProviderLogo } from './Logos.tsx'
 
 export type KeyStatus = { kind: 'empty' | 'unchecked' | 'checking' | 'ok' } | { kind: 'error'; message: string }
 
@@ -55,6 +56,7 @@ export const ApiKeyCard = memo(function ApiKeyCard({
       <fieldset className={css.providers} aria-label={t.key.provider}>
         {PROVIDER_IDS.map(p => (
           <button key={p} type="button" aria-pressed={p === provider} onClick={() => p !== provider && onProvider(p)}>
+            <ProviderLogo id={p} />
             {PROVIDERS[p].label}
           </button>
         ))}

@@ -10,7 +10,6 @@ export const BOARDS = [
     label: 'Djinni',
     host: 'djinni.co',
     sub: `djinni.co · ${t.sources.boardSub}`,
-    mark: 'Dj',
     // One URL per query: all_keywords needs every word, so "Data Analyst BI Analyst" would find almost nothing.
     searchUrls: (queries: string[]) => [
       ...queries.map(q => `https://djinni.co/jobs/?all_keywords=${encodeURIComponent(q)}&search_type=full-text`),
@@ -22,7 +21,6 @@ export const BOARDS = [
     label: 'DOU',
     host: 'jobs.dou.ua',
     sub: `jobs.dou.ua · ${t.sources.boardSub}`,
-    mark: 'DOU',
     // The RSS feed is compact, so it costs far fewer tokens than the HTML page.
     // descr=1 searches the description too: without it DOU matches titles only, and "Playwright" finds nothing.
     // A feed per query, and the HTML page for the first one only: the agent opens it when a feed is empty.

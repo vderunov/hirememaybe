@@ -4,10 +4,13 @@
   margin-bottom: 18px;
 
   & button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     border: 1px solid var(--line);
     background: none;
     border-radius: 999px;
-    padding: 7px 16px;
+    padding: 7px 16px 7px 13px;
     font-size: 13px;
     color: var(--muted);
   }

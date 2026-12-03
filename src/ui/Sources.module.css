@@ -75,9 +75,8 @@
   font: 700 13px var(--sans);
   flex: none;
 
-  &[data-board="djinni"] {
-    background: #0d2a3d;
-    color: #9fd3ff;
+  & svg {
+    display: block;
   }
 
   &[data-board="top50"] {
@@ -86,9 +85,10 @@
     font: 800 15px var(--mono);
   }
 
+  /* Black square on a dark card: a hairline keeps its edge visible. */
   &[data-board="dou"] {
-    background: #3a2408;
-    color: #ffcf8a;
+    overflow: hidden;
+    border: 1px solid var(--line-2);
   }
 }
 
