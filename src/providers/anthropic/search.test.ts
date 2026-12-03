@@ -41,7 +41,7 @@ describe('runSearch', () => {
   test('streams with tools limited to the selected domains, caching, task budget and fallback', async () => {
     const { requests } = mockApi(done())
     const r = run()
-    expect(await r.promise).toEqual({ ok: true, usage: expect.any(Object), summary: 'Готово.', sources: [] })
+    expect(await r.promise).toEqual({ ok: true, usage: expect.any(Object), opened: [], summary: 'Готово.', sources: [] })
 
     const body = requests[0].body as any
     expect(body.stream).toBe(true)

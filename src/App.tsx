@@ -20,7 +20,7 @@ import {
   saveModel,
   wasChecked,
 } from './settings.ts'
-import { loadSources, markSearched, onSources, type Sources, saveSources, searchTargets } from './sources.ts'
+import { coveredKeys, loadSources, markSearched, onSources, type Sources, saveSources, searchTargets } from './sources.ts'
 import {
   addFound,
   knownUrls,
@@ -154,9 +154,8 @@ export function App() {
 
   const startSearch = useCallback(async () => {
     abort.current?.abort()
-    // The custom sources this run covers; once it finishes they go to the back of the rotation.
+    // What this run searches; once it finishes, what it covered goes to the back of the rotation.
     const targets = searchTargets(sources)
-    const covered = targets.flatMap(target => target.keys)
     // Only when the request is the one the last search had: after a change the tracked jobs are weighed again.
     const known = sameAsLastSearch(criteria) ? knownUrls(trackerRef.current, targets) : []
     const controller = new AbortController()
@@ -221,7 +220,7 @@ export function App() {
       // One stopped before its first answer proves nothing.
       if (result.ok && (!stopped || answered)) setStatus(s => (s.kind === 'unchecked' ? { kind: 'ok' } : s))
       if (result.ok && !stopped) {
-        updateSources(s => markSearched(s, covered))
+        updateSources(s => markSearched(s, coveredKeys(targets, result.opened)))
         rememberSearch(criteria)
       }
       setRun(

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { uk } from './locales/uk.ts'
-import { apiError, json, message, mockApi, sse, text, toolUse } from './test/api.ts'
+import { apiError, json, message, mockApi, serverToolUse, sse, text, toolUse } from './test/api.ts'
 import { CLEAR_PHRASE } from './ui/TrackerView.tsx'
 
 beforeEach(() => {
@@ -644,20 +644,46 @@ test('a finished search moves its custom sources to the back of the rotation; a 
   expect(localStorage.getItem('hmm:v1:sources')).toBeNull()
 })
 
-test('a finished Top-50 search moves its companies to the back of the rotation', async () => {
+test('a finished Top-50 search moves only the companies it opened to the back of the rotation', async () => {
   localStorage.setItem(
     'hmm:v1:sources',
     JSON.stringify({ boards: { djinni: false, dou: false }, top50: { on: true, types: ['hybrid'] } }),
   )
-  mockApi(searchReplies([]))
+  // The agent opened FRACTAL's feed and MODUS X's vacancies page, then stopped: the rest of the batch waits.
+  const opened = (url: string, id: string) => [
+    serverToolUse('web_fetch', { url }, id),
+    {
+      type: 'web_fetch_tool_result',
+      tool_use_id: id,
+      content: {
+        type: 'web_fetch_result',
+        url,
+        content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'rss' } },
+      },
+    },
+  ]
+  mockApi(body =>
+    (body.messages as unknown[]).length === 1
+      ? sse(
+          message(
+            [
+              ...opened('https://jobs.dou.ua/vacancies/feeds/?search=FRACTAL', 'srvtoolu_1'),
+              ...opened('https://jobs.dou.ua/companies/modus-x/vacancies/', 'srvtoolu_2'),
+              ...opened('https://jobs.dou.ua/vacancies/feeds/?search=Unknown', 'srvtoolu_3'),
+              toolUse('save_jobs', { jobs: [] }),
+            ],
+            'tool_use',
+          ),
+        )
+      : sse(message([text('Готово.')])),
+  )
   const user = await renderApp()
   await user.type(keyInput(), 'sk-ant-x')
   await user.type(screen.getByLabelText(uk.criteria.keywords), 'React{Enter}')
   await user.click(runButton())
   expect(await screen.findByText('Готово.')).toBeTruthy()
   const stored = JSON.parse(localStorage.getItem('hmm:v1:sources')!)
-  expect(Object.keys(stored.lastSearched).every(k => k.startsWith('top50:'))).toBe(true)
-  expect(Object.keys(stored.lastSearched).length).toBeGreaterThan(0)
+  expect(Object.keys(stored.lastSearched).sort()).toEqual(['top50:fractal', 'top50:modus-x'])
 })
 
 test('a skip link leads to the main content', async () => {

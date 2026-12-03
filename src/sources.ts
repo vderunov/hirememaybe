@@ -3,12 +3,65 @@ import { t } from './i18n.ts'
 import { classifySource, parseUrl } from './lib/validate.ts'
 
 const WEB3_QUERIES = 2
-// "React Native" -> "react-native", the way web3.career names its tag pages.
-const web3Tag = (query: string) =>
-  query
+
+// Words that name a level or the job itself, not a tag: "Senior Golang Developer" is the "golang" tag.
+const TITLE_WORDS = new Set(
+  'senior sr middle mid junior jr lead principal staff head chief developer developers engineer engineers dev programmer specialist expert remote'.split(
+    ' ',
+  ),
+)
+
+// web3.career's own names for common keywords, checked on the site: an unknown tag page is a 404.
+const WEB3_ALIASES: Record<string, string> = {
+  qa: 'quality-assurance',
+  'qa-automation': 'quality-assurance',
+  'automation-qa': 'quality-assurance',
+  'manual-qa': 'quality-assurance',
+  tester: 'quality-assurance',
+  testing: 'quality-assurance',
+  go: 'golang',
+  nodejs: 'node',
+  'node-js': 'node',
+  fullstack: 'full-stack',
+  frontend: 'front-end',
+  'back-end': 'backend',
+  'next-js': 'nextjs',
+  reactjs: 'react',
+  'react-js': 'react',
+  vuejs: 'vue',
+  'vue-js': 'vue',
+  angularjs: 'angular',
+  csharp: 'c-sharp',
+  cpp: 'c-plus-plus',
+  'dev-ops': 'devops',
+  sre: 'devops',
+  ml: 'machine-learning',
+  'smart-contracts': 'smart-contract',
+  'data-analyst': 'analyst',
+  'business-analyst': 'analyst',
+  'bi-analyst': 'analyst',
+  ui: 'design',
+  ux: 'design',
+  'ui-ux': 'design',
+  designer: 'design',
+  'graphic-designer': 'design',
+  smm: 'marketing',
+  'performance-marketing': 'marketing',
+}
+
+// "React Native" -> "react-native", "QA Automation Engineer" -> "quality-assurance": the way web3.career names its tag pages.
+export function web3Tag(query: string) {
+  const words = query
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
+    .replace(/c\+\+/g, ' cpp ')
+    .replace(/c#/g, ' csharp ')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+  // A title made only of such words ("Developer") keeps them: there is nothing else to search by.
+  const kept = words.filter(word => !TITLE_WORDS.has(word))
+  const slug = (kept.length ? kept : words).join('-')
+  return WEB3_ALIASES[slug] ?? slug
+}
 
 // searchUrls are starting points for the agent. web_fetch may only open URLs that appear in the conversation,
 // so we put ready-made search URLs into the prompt. Verify formats on real runs and adjust here.
@@ -59,12 +112,15 @@ export const BOARDS = [
     group: 'web3',
     // No text search (?search= is ignored): tag pages like /react-jobs. An unknown tag is a 404,
     // so the latest-jobs page comes last as a fallback.
+    // "Go" and "Golang" are one tag: each tag page once.
     searchUrls: (queries: string[]) => [
-      ...queries
-        .slice(0, WEB3_QUERIES)
-        .map(web3Tag)
-        .filter(Boolean)
-        .map(tag => `https://web3.career/${tag}-jobs`),
+      ...new Set(
+        queries
+          .slice(0, WEB3_QUERIES)
+          .map(web3Tag)
+          .filter(Boolean)
+          .map(tag => `https://web3.career/${tag}-jobs`),
+      ),
       'https://web3.career/',
     ],
   },
@@ -239,6 +295,25 @@ export function top50Companies(s: Sources) {
 export function top50Rank(url: string) {
   const slug = /^https:\/\/jobs\.dou\.ua\/companies\/([^/]+)\//.exec(url)?.[1]
   return TOP50.companies.find(c => c.slug && c.slug === slug)?.rank ?? null
+}
+
+// DOU's search needs every word to match, and vacancy titles say "EPAM", not "EPAM Ukraine".
+const feedName = (name: string) => name.replace(/\s+(Ukraine|Україна)$/i, '')
+// One DOU feed per Top-50 company: searching the feed by company name lists that company's vacancies.
+export const top50Feed = (name: string) => `https://jobs.dou.ua/vacancies/feeds/?search=${encodeURIComponent(feedName(name))}`
+
+// What a finished search covered, for the rotation. The agent can stop before it reaches every Top-50 company,
+// so a company counts only if it opened that company's feed or its vacancies page; other targets count as given.
+export function coveredKeys(targets: Target[], opened: string[]) {
+  const pages = opened.flatMap(url => (URL.canParse(url) ? [new URL(url)] : [])).filter(u => u.hostname === 'jobs.dou.ua')
+  const covers = (c: { name: string; slug: string }) =>
+    pages.some(
+      page =>
+        (page.pathname.replace(/\/$/, '') === '/vacancies/feeds' &&
+          page.searchParams.get('search')?.trim().toLowerCase() === feedName(c.name).toLowerCase()) ||
+        page.pathname.replace(/\/$/, '') === `/companies/${c.slug}/vacancies`,
+    )
+  return targets.flatMap(target => (target.companies ? target.companies.filter(covers).map(c => top50Key(c.slug)) : target.keys))
 }
 
 export function markSearched(s: Sources, keys: string[], at = Date.now()) {

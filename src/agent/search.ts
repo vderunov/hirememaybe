@@ -183,6 +183,9 @@ export const newRun = (targets: { host: string; url: string }[], known: string[]
 
 type Run = ReturnType<typeof newRun>
 
+// The pages the agent opened, for the rotation: what a search covered is what it opened.
+export const openedUrls = (run: Run) => run.pages.map(page => page.url)
+
 // The vacancy id in a Djinni vacancy URL ("/jobs/849497-senior-sales-manager"), the only page there with a date.
 const djinniId = (url: string) => /^https?:\/\/(?:www\.)?djinni\.co\/jobs\/(\d+)-/.exec(url)?.[1]
 

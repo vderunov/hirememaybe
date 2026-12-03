@@ -21,7 +21,8 @@ export type Provider = {
     signal: AbortSignal
     onEvent: (event: SearchEvent) => void
   }): Promise<
-    | { ok: true; usage: Usage; summary: string; sources?: Source[]; stopped?: boolean; early?: boolean }
+    // opened: pages the agent opened, so the app marks as searched only what was searched (Top-50 rotation).
+    | { ok: true; usage: Usage; summary: string; sources?: Source[]; stopped?: boolean; early?: boolean; opened: string[] }
     | (Fail & { usage: Usage })
   >
   extractProfile(

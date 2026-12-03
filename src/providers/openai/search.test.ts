@@ -56,7 +56,7 @@ function run(model = 'gpt-6.2-sol', signal = new AbortController().signal) {
 describe('runSearch with OpenAI', () => {
   test('streams statelessly, with web search limited to the selected domains and a strict save_jobs', async () => {
     const { requests } = mockApi(done())
-    expect(await run().promise).toEqual({ ok: true, usage: expect.any(Object), summary: 'Готово.', sources: [] })
+    expect(await run().promise).toEqual({ ok: true, usage: expect.any(Object), opened: [], summary: 'Готово.', sources: [] })
 
     const body = requests[0].body as any
     expect(requests[0].url).toBe('https://api.openai.com/v1/responses')

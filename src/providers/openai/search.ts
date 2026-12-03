@@ -6,6 +6,7 @@ import {
   limitHit,
   logUrl,
   newRun,
+  openedUrls,
   type Page,
   PER_RUN,
   type Phase,
@@ -67,7 +68,13 @@ export async function runSearch({
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       const limit = limitHit(usage, run.saved.length, model)
       if (limit)
-        return { ok: true as const, usage, summary: t.agent.stoppedEarly(t.agent.limits[limit], run.saved.length), early: true }
+        return {
+          ok: true as const,
+          usage,
+          opened: openedUrls(run),
+          summary: t.agent.stoppedEarly(t.agent.limits[limit], run.saved.length),
+          early: true,
+        }
       // Nothing is stored on OpenAI's side: each turn resends the whole conversation, reasoning included.
       const stream = client.responses.stream(
         {
@@ -151,7 +158,7 @@ export async function runSearch({
           parts.flatMap(c => c.annotations.filter(a => a.type === 'url_citation')),
           domains,
         )
-        return { ok: true as const, usage, summary, sources }
+        return { ok: true as const, usage, opened: openedUrls(run), summary, sources }
       }
       if (cut) return { ok: false as const, usage, message: t.agent.cutOff }
 
@@ -168,10 +175,16 @@ export async function runSearch({
         })
       }
     }
-    return { ok: true as const, usage, summary: t.agent.stoppedEarly(t.agent.limits.turns, run.saved.length), early: true }
+    return {
+      ok: true as const,
+      usage,
+      opened: openedUrls(run),
+      summary: t.agent.stoppedEarly(t.agent.limits.turns, run.saved.length),
+      early: true,
+    }
   } catch (error) {
     if (error instanceof OpenAI.APIUserAbortError || signal.aborted)
-      return { ok: true as const, usage, summary: t.agent.stopped, stopped: true }
+      return { ok: true as const, usage, opened: openedUrls(run), summary: t.agent.stopped, stopped: true }
     return { ok: false as const, usage, message: describeError(error) }
   } finally {
     recheck(run, onEvent)

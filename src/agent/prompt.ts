@@ -1,9 +1,6 @@
 import { activeKeywords, activeProfile, activePrompt, type Criteria, LIMITS } from '../criteria.ts'
 import { t } from '../i18n.ts'
-import { BOARDS, type BoardId, type Sources, searchTargets } from '../sources.ts'
-
-// DOU's search needs every word to match, and vacancy titles say "EPAM", not "EPAM Ukraine".
-const feedName = (name: string) => name.replace(/\s+(Ukraine|Україна)$/i, '')
+import { BOARDS, type BoardId, type Sources, searchTargets, top50Feed } from '../sources.ts'
 
 // How-to lines for a board, sent only when it is on: the system prompt, and so every default search, stays the same.
 const BOARD_NOTES: Partial<Record<BoardId, string>> = {
@@ -96,9 +93,7 @@ export function userMessage(c: Criteria, s: Sources, today: string, known: strin
       // (DOU's company filter does not work in feeds, and company pages show only some vacancies).
       lines.push(
         '- DOU Top-50 employers: only vacancies of these companies count. Open each company feed below and keep the vacancies that fit me:',
-        ...target.companies.map(
-          c => `  - ${c.name} (#${c.rank}): https://jobs.dou.ua/vacancies/feeds/?search=${encodeURIComponent(feedName(c.name))}`,
-        ),
+        ...target.companies.map(c => `  - ${c.name} (#${c.rank}): ${top50Feed(c.name)}`),
       )
     } else {
       lines.push(`- ${target.label} (company careers page): ${target.url}`)

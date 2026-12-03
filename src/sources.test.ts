@@ -1,5 +1,15 @@
 import { expect, test, vi } from 'vitest'
-import { allowedDomains, BOARDS, loadSources, type Sources, saveSources, searchTargets, unresolvedNames } from './sources.ts'
+import {
+  allowedDomains,
+  BOARDS,
+  coveredKeys,
+  loadSources,
+  type Sources,
+  saveSources,
+  searchTargets,
+  unresolvedNames,
+  web3Tag,
+} from './sources.ts'
 
 const base: Sources = {
   boards: { djinni: true, dou: true, solana: false, web3career: false },
@@ -326,4 +336,54 @@ test('web3 boards are off by default: the targets and allowed domains stay Djinn
   const on: Sources = { ...s, boards: { ...s.boards, solana: true, web3career: true } }
   expect(searchTargets(on).map(t => t.board)).toEqual(['djinni', 'dou', 'solana', 'web3career'])
   expect(allowedDomains(on)).toEqual(['djinni.co', 'jobs.dou.ua', 'jobs.solana.com', 'web3.career'])
+})
+
+test('web3.career tags: level and job words dropped, keywords mapped to the names the site uses', () => {
+  const cases: [string, string][] = [
+    ['QA', 'quality-assurance'],
+    ['QA Automation Engineer', 'quality-assurance'],
+    ['Go', 'golang'],
+    ['Senior Golang Developer', 'golang'],
+    ['Node.js', 'node'],
+    ['Full Stack Developer', 'full-stack'],
+    ['Senior Frontend Developer', 'front-end'],
+    ['Smart Contract Engineer', 'smart-contract'],
+    ['C++', 'c-plus-plus'],
+    ['C#', 'c-sharp'],
+    ['UI/UX', 'design'],
+    ['Data Analyst', 'analyst'],
+    ['React Native', 'react-native'],
+    // Nothing but such words: keep them rather than search by nothing.
+    ['Developer', 'developer'],
+    ['дизайнер', ''],
+  ]
+  for (const [query, tag] of cases) expect([query, web3Tag(query)]).toEqual([query, tag])
+  // "Go" and "Golang" are one tag page, opened once.
+  expect(BOARDS.find(b => b.id === 'web3career')!.searchUrls(['Go', 'Golang'])).toEqual([
+    'https://web3.career/golang-jobs',
+    'https://web3.career/',
+  ])
+})
+
+test('coveredKeys: a Top-50 company counts only if its feed or vacancies page was opened', () => {
+  const s: Sources = { ...base, boards: { ...base.boards, djinni: false }, top50: { on: true, types: [] } }
+  const targets = [
+    ...searchTargets(s),
+    { label: 'macpaw.com', url: 'https://macpaw.com/careers', host: 'macpaw.com', keys: ['macpaw.com/careers'] },
+  ]
+  const opened = [
+    'https://jobs.dou.ua/vacancies/feeds/?search=EPAM', // "EPAM Ukraine" is searched without "Ukraine"
+    'https://jobs.dou.ua/vacancies/feeds?search=softserve&descr=1', // no trailing slash, other case
+    'https://jobs.dou.ua/companies/globallogic/vacancies/', // the company's vacancies page
+    'https://jobs.dou.ua/companies/luxoft/vacancies/123456/', // one vacancy is not the company's list
+    'https://djinni.co/jobs/?all_keywords=EPAM',
+    'not a url',
+  ]
+  expect(coveredKeys(targets, opened)).toEqual([
+    'top50:epam-systems',
+    'top50:softserve',
+    'top50:globallogic',
+    'macpaw.com/careers',
+  ])
+  expect(coveredKeys(targets, [])).toEqual(['macpaw.com/careers'])
 })

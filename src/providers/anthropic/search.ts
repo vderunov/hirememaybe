@@ -6,6 +6,7 @@ import {
   limitHit,
   logUrl,
   newRun,
+  openedUrls,
   type Page,
   PER_RUN,
   recheck,
@@ -90,7 +91,13 @@ export async function runSearch({
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       const limit = limitHit(usage, run.saved.length, model)
       if (limit)
-        return { ok: true as const, usage, summary: t.agent.stoppedEarly(t.agent.limits[limit], run.saved.length), early: true }
+        return {
+          ok: true as const,
+          usage,
+          opened: openedUrls(run),
+          summary: t.agent.stoppedEarly(t.agent.limits[limit], run.saved.length),
+          early: true,
+        }
       const stream = client.beta.messages.stream(
         {
           model,
@@ -158,7 +165,7 @@ export async function runSearch({
           blocks.flatMap(b => (b.citations ?? []) as { url?: unknown; title?: unknown }[]),
           domains,
         )
-        return { ok: true as const, usage, summary, sources }
+        return { ok: true as const, usage, opened: openedUrls(run), summary, sources }
       }
       if (cut) return { ok: false as const, usage, message: t.agent.cutOff }
 
@@ -170,10 +177,16 @@ export async function runSearch({
       })
       messages.push({ role: 'user', content: results })
     }
-    return { ok: true as const, usage, summary: t.agent.stoppedEarly(t.agent.limits.turns, run.saved.length), early: true }
+    return {
+      ok: true as const,
+      usage,
+      opened: openedUrls(run),
+      summary: t.agent.stoppedEarly(t.agent.limits.turns, run.saved.length),
+      early: true,
+    }
   } catch (error) {
     if (error instanceof Anthropic.APIUserAbortError || signal.aborted)
-      return { ok: true as const, usage, summary: t.agent.stopped, stopped: true }
+      return { ok: true as const, usage, opened: openedUrls(run), summary: t.agent.stopped, stopped: true }
     return { ok: false as const, usage, message: describeError(error) }
   } finally {
     recheck(run, onEvent)
