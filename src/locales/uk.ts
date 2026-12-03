@@ -106,6 +106,8 @@ export const uk = {
     keywordsSearchFirst: (n: number) =>
       `На дошках вакансій шукаю за першими ${n} ${plural(n, ['словом', 'словами', 'словами'])}, решту враховую в оцінці. Постав роль і стек на початок.`,
     keywordRest: 'Лише для оцінки вакансій',
+    broad: (word: string) => `«${word}» — надто широке слово: сайти знайдуть усі вакансії, де воно трапляється. Обери точніше:`,
+    replaceWith: (word: string, narrower: string) => `Замінити «${word}» на «${narrower}»`,
     resume: 'Резюме',
     resumeNew: 'Завантаж нову версію',
     resumeDrop: 'Перетягни PDF',

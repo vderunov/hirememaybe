@@ -103,6 +103,8 @@ export const en: Messages = {
     keywords: 'Keywords',
     keywordsPlaceholder: 'React, Senior, remote…',
     keywordsSearchFirst: n => `Job boards get only the first ${n}, the rest go into scoring. Put your role and stack first.`,
+    broad: word => `"${word}" is too broad: the boards return every job that mentions it. Pick a narrower one:`,
+    replaceWith: (word, narrower) => `Replace "${word}" with "${narrower}"`,
     keywordRest: 'Used only for scoring jobs',
     resume: 'Resume',
     resumeNew: 'Upload a new version',

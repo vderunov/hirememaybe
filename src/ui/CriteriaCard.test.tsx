@@ -111,6 +111,23 @@ test('presets are not offered at the keyword limit', async () => {
   expect(screen.queryByRole('button', { name: /^\+ / })).toBeNull()
 })
 
+test('a broad keyword offers narrower roles; picking one replaces it in place', async () => {
+  const { state } = setup(base({ modes: ['keywords'], keywords: ['Senior', ' analyst ', 'SQL', 'Data Analyst'] }))
+  expect(screen.getByText(uk.criteria.broad(' analyst '), { exact: false })).toBeTruthy()
+  // A role already chosen is not offered again.
+  expect(screen.queryByRole('button', { name: uk.criteria.replaceWith(' analyst ', 'Data Analyst') })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: uk.criteria.replaceWith(' analyst ', 'BI Analyst') }))
+  expect(state().keywords).toEqual(['Senior', 'BI Analyst', 'SQL', 'Data Analyst'])
+  // The broad word is gone, and so is the hint.
+  expect(screen.queryByText(uk.criteria.broad(' analyst '), { exact: false })).toBeNull()
+  expect(document.activeElement).toBe(screen.getByLabelText(uk.criteria.keywords))
+})
+
+test('no hint for a role the boards have a category for, or a narrow keyword', () => {
+  setup(base({ modes: ['keywords'], keywords: ['HR', 'QA', 'React', 'Product Manager'] }))
+  expect(document.querySelector('[class*=broad]')).toBeNull()
+})
+
 test('free-text prompt', async () => {
   const { state } = setup(base({ modes: ['prompt'] }))
   const box = screen.getByLabelText(uk.criteria.prompt) as HTMLTextAreaElement

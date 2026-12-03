@@ -38,6 +38,25 @@ const PRESETS = [
   'Remote',
 ]
 
+// Words that name a whole field. The boards search them as text and return every vacancy that mentions them, and
+// none has a board category (roles that do, such as HR or QA, open the category instead): the agent would spend
+// its pages on unrelated jobs. Each gets narrower roles to pick from, two-word ones whole, as the presets.
+const BROAD: Record<string, string[]> = {
+  analyst: ['Data Analyst', 'Business Analyst', 'BI Analyst'],
+  аналітик: ['Data Analyst', 'Business Analyst', 'BI Analyst'],
+  designer: ['UI/UX', 'Product Designer', 'Graphic Designer'],
+  design: ['UI/UX', 'Product Designer', 'Graphic Designer'],
+  дизайнер: ['UI/UX', 'Product Designer', 'Graphic Designer'],
+  manager: ['Product Manager', 'Project Manager', 'Account Manager'],
+  менеджер: ['Product Manager', 'Project Manager', 'Account Manager'],
+  developer: ['Frontend', 'Backend', 'Fullstack', 'Mobile'],
+  engineer: ['Frontend', 'Backend', 'Fullstack', 'Mobile'],
+  programmer: ['Frontend', 'Backend', 'Fullstack', 'Mobile'],
+  розробник: ['Frontend', 'Backend', 'Fullstack', 'Mobile'],
+  програміст: ['Frontend', 'Backend', 'Fullstack', 'Mobile'],
+  data: ['Data Analyst', 'Data Engineer', 'Data Science'],
+}
+
 export const CriteriaCard = memo(function CriteriaCard({
   criteria,
   onChange,
@@ -178,6 +197,31 @@ export const CriteriaCard = memo(function CriteriaCard({
           {criteria.keywords.length > LIMITS.searchKeywords && (
             <p className="note">{t.criteria.keywordsSearchFirst(LIMITS.searchKeywords)}</p>
           )}
+          {criteria.keywords.map(word => {
+            const narrower = BROAD[word.trim().toLowerCase()]?.filter(
+              n => !criteria.keywords.some(k => k.toLowerCase() === n.toLowerCase()),
+            )
+            return narrower?.length ? (
+              <p key={word} className={`note ${css.broad}`}>
+                {t.criteria.broad(word)}{' '}
+                {narrower.map(n => (
+                  // Replaces the broad word where it stood: keeping it would bring the unrelated jobs back.
+                  <button
+                    key={n}
+                    type="button"
+                    className={css.preset}
+                    aria-label={t.criteria.replaceWith(word, n)}
+                    onClick={() => {
+                      onChange({ keywords: criteria.keywords.map(k => (k === word ? n : k)) })
+                      document.getElementById(`${id}-kw`)?.focus()
+                    }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </p>
+            ) : null
+          })}
           {/* At the limit a preset could not be added, so none are offered. */}
           {criteria.keywords.length < LIMITS.keywords && (
             <div className={css.presets}>

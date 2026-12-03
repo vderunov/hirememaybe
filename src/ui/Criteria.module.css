@@ -58,6 +58,22 @@
   margin-top: 10px;
 }
 
+.broad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--sun-3);
+
+  /* Stands apart from the presets below: these replace a keyword, presets add one. */
+  & .preset {
+    border-style: solid;
+    border-color: var(--sun-3);
+    color: var(--sun-3);
+  }
+}
+
 .preset {
   border: 1px dashed var(--line-2);
   background: none;
