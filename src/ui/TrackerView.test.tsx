@@ -326,7 +326,7 @@ test('imports a valid file and reports counts', async () => {
   await userEvent.upload(fileInput(), file)
   expect(await screen.findByText(uk.tracker.imported(1, 0, 1))).toBeTruthy()
   expect(changes.at(-1)!['https://djinni.co/jobs/777'].status).toBe('interview')
-  expect(screen.getByRole('link', { name: 'Vue Developer ↗' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Vue Developer' })).toBeTruthy()
   expect(fileInput().value).toBe('')
 })
 
@@ -341,7 +341,7 @@ test('a status changed while the import file is being read is kept', async () =>
   release()
   expect(await screen.findByText(uk.tracker.imported(1, 0, 0))).toBeTruthy()
   expect((screen.getByLabelText(uk.results.status('Frontend Dev')) as HTMLSelectElement).value).toBe('interview')
-  expect(screen.getByRole('link', { name: 'Vue Developer ↗' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Vue Developer' })).toBeTruthy()
 })
 
 test('import reports counts without a skipped part when nothing was skipped', async () => {

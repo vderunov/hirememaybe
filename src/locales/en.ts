@@ -99,6 +99,7 @@ export const en: Messages = {
   criteria: {
     title: 'What to look for',
     modesLabel: 'Ways to search',
+    keepOneMode: 'At least one way to search stays on.',
     keywords: 'Keywords',
     keywordsPlaceholder: 'React, Senior, remote…',
     keywordsSearchFirst: n => `Job boards get only the first ${n}, the rest go into scoring. Put your role and stack first.`,
@@ -123,6 +124,7 @@ export const en: Messages = {
     reading: 'The agent is reading the document…',
     orPick: ' or choose a file',
     needKey: 'Add an API key first',
+    wait: 'Wait for the current document to be read, or close the profile form, then try again.',
   },
 
   linkedin: {

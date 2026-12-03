@@ -139,6 +139,11 @@
     color: var(--text);
     box-shadow: inset 0 0 0 1px var(--line-2);
   }
+
+  & button[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 }
 
 .source {
@@ -249,8 +254,7 @@
   }
 
   & .build {
-    color: inherit;
-    opacity: 0.6;
+    color: var(--faint);
     font-size: 12px;
     text-decoration: none;
   }

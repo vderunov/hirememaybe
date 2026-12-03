@@ -178,7 +178,8 @@ export const SourcesCard = memo(function SourcesCard({
               })}
             </fieldset>
             <a href={TOP50.article} target="_blank" rel="noopener noreferrer" className={css.attribution}>
-              {t.sources.top50Source} ↗
+              {t.sources.top50Source}
+              <span aria-hidden="true"> ↗</span>
             </a>
           </div>
         )}
@@ -296,7 +297,8 @@ export const SourcesCard = memo(function SourcesCard({
                 <span className={css.what}>
                   → {r.company} ·{' '}
                   <a href={r.url} target="_blank" rel="noopener noreferrer">
-                    {r.url.replace('https://', '')} ↗
+                    {r.url.replace('https://', '')}
+                    <span aria-hidden="true"> ↗</span>
                   </a>
                 </span>
                 {r.confirmed ? (

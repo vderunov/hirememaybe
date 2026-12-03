@@ -118,6 +118,8 @@ test('disabled: drops and picks ignored, no highlight; the input stays focusable
   fireEvent.drop(zone, { dataTransfer: { files: [pdf()] } })
   await new Promise(r => setTimeout(r, 10))
   expect(props.onPdf).not.toHaveBeenCalled()
+  // Not a silent drop: the user hears why the file was not taken.
+  expect(props.onError).toHaveBeenCalledWith(uk.pdf.wait)
   rerender(<PdfDrop {...props} needKey />)
   expect((screen.getByLabelText(uk.pdf.needKey) as HTMLInputElement).disabled).toBe(true)
 })

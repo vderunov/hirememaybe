@@ -126,12 +126,16 @@ export const CriteriaCard = memo(function CriteriaCard({
       </div>
 
       <fieldset className={css.seg} aria-label={t.criteria.modesLabel}>
+        <span id={`${id}-keep-one`} className="sr-only">
+          {t.criteria.keepOneMode}
+        </span>
         {MODES.map(mode => (
           <button
             key={mode.id}
             type="button"
             aria-pressed={on(mode.id)}
             aria-disabled={on(mode.id) && criteria.modes.length === 1}
+            aria-describedby={on(mode.id) && criteria.modes.length === 1 ? `${id}-keep-one` : undefined}
             onClick={() => {
               // Keep at least one way to describe the search.
               if (on(mode.id) && criteria.modes.length === 1) return

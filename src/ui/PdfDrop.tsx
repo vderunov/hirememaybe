@@ -33,7 +33,9 @@ export function PdfDrop({
   const [over, setOver] = useState(false)
 
   const take = async (file: File | undefined) => {
-    if (!file || disabled) return
+    if (!file) return
+    // The picker still opens while disabled (the input keeps its focus): say why the file is not taken.
+    if (disabled) return onError(t.pdf.wait)
     try {
       onPdf(await readPdf(file))
     } catch (error) {

@@ -69,10 +69,15 @@ test('mode toggles add and remove modes but keep at least one', async () => {
   const { state } = setup(base({ modes: ['keywords'] }))
   expect(mode(uk.modes.keywords).getAttribute('aria-pressed')).toBe('true')
   expect(mode(uk.modes.keywords).getAttribute('aria-disabled')).toBe('true')
+  // Says why it does nothing.
+  expect(document.getElementById(mode(uk.modes.keywords).getAttribute('aria-describedby')!)?.textContent).toBe(
+    uk.criteria.keepOneMode,
+  )
   await userEvent.click(mode(uk.modes.keywords))
   expect(state().modes).toEqual(['keywords'])
   await userEvent.click(mode(uk.modes.prompt))
   expect(mode(uk.modes.keywords).getAttribute('aria-disabled')).toBe('false')
+  expect(mode(uk.modes.keywords).getAttribute('aria-describedby')).toBeNull()
   expect(state().modes).toEqual(['keywords', 'prompt'])
   expect(screen.getByLabelText(uk.criteria.prompt)).toBeTruthy()
   await userEvent.click(mode(uk.modes.keywords))

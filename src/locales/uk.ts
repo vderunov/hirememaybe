@@ -100,6 +100,7 @@ export const uk = {
   criteria: {
     title: 'Що шукаємо',
     modesLabel: 'Способи пошуку',
+    keepOneMode: 'Хоча б один спосіб пошуку лишається увімкненим.',
     keywords: 'Ключові слова',
     keywordsPlaceholder: 'React, Senior, remote…',
     keywordsSearchFirst: (n: number) =>
@@ -126,6 +127,7 @@ export const uk = {
     reading: 'Агент читає документ…',
     orPick: ' або обери файл',
     needKey: 'Спершу додай API-ключ',
+    wait: 'Дочекайся, поки агент дочитає документ, або закрий редагування профілю, і спробуй знову.',
   },
 
   linkedin: {

@@ -319,7 +319,8 @@ const Row = memo(function Row({
     <li className={css.row} data-status={job.status} data-url={job.url}>
       <div className={css.main}>
         <a href={job.url} target="_blank" rel="noopener noreferrer" className={css.title}>
-          {job.title} ↗
+          {job.title}
+          <span aria-hidden="true"> ↗</span>
         </a>
         <div className={css.sub}>
           {job.company || t.results.noCompany} · {job.host.replace(/^www\./, '')}

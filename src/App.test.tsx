@@ -32,7 +32,9 @@ const runButton = () => within(screen.getByRole('complementary')).getByRole('but
 // The header counter of what the key spent; its text is the screen-reader label and the amount.
 const spent = () => within(screen.getByRole('banner')).getByRole('button', { name: new RegExp(uk.spend.label) }).textContent
 const langButton = (name: 'UK' | 'EN') =>
-  within(screen.getByRole('group', { name: uk.app.langLabel })).getByRole('button', { name }) as HTMLButtonElement
+  within(screen.getByRole('group', { name: uk.app.langLabel })).getByRole('button', {
+    name: name === 'UK' ? 'UK Українська' : 'EN English',
+  }) as HTMLButtonElement
 
 const job = (n: number, title: string, matchScore: number) => ({
   url: `https://jobs.dou.ua/companies/acme/vacancies/${n}`,
@@ -438,7 +440,7 @@ test('a tracked job that may be closed is verified when a later search opens its
   expect(within(screen.getByRole('article')).queryByText(uk.results.unverified)).toBeNull()
   expect(requests).toHaveLength(2)
   await user.click(tab(/Мої вакансії/))
-  expect(screen.getByRole('link', { name: 'Senior React ↗' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Senior React' })).toBeTruthy()
   expect(screen.queryByText(uk.results.unverified, { exact: false })).toBeNull()
   expect(JSON.parse(localStorage.getItem('hmm:v1:tracker')!).jobs[0].verified).toBe(true)
 })
@@ -470,7 +472,12 @@ test('stop aborts a running search', async () => {
   await user.click(runButton())
   expect(await screen.findByText(uk.results.phases.thinking)).toBeTruthy()
   // Switching language reloads the page, which would throw the running search away.
-  expect([langButton('UK'), langButton('EN')].map(b => b.matches(':disabled'))).toEqual([true, true])
+  // aria-disabled, not disabled: the buttons stay focusable and say why they do nothing.
+  expect([langButton('UK'), langButton('EN')].map(b => b.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
+  expect(langButton('EN').getAttribute('aria-describedby')).toBeTruthy()
+  expect(document.getElementById(langButton('EN').getAttribute('aria-describedby')!)?.textContent).toBe(uk.app.langBusy)
+  await user.click(langButton('EN'))
+  expect(localStorage.getItem('hmm:v1:lang')).toBeNull()
   // Two stop buttons while running: the panel and the results header.
   expect(runButton().textContent).toBe(uk.run.stop)
   // A stop in the first second is ignored (a double Enter on the start button must not cancel the search).
@@ -498,7 +505,7 @@ test('stop aborts a running search', async () => {
   clock.mockReturnValue(now + 5000)
   await user.click(runButton())
   expect(await screen.findByText(uk.agent.stopped)).toBeTruthy()
-  expect(langButton('EN').matches(':disabled')).toBe(false)
+  expect(langButton('EN').getAttribute('aria-disabled')).toBeNull()
   // A stopped search did not cover its sources, so they keep their place in the rotation.
   expect(JSON.parse(localStorage.getItem('hmm:v1:sources')!).lastSearched?.['acme.com/jobs']).toBeUndefined()
 })
@@ -554,7 +561,7 @@ test('the language toggle saves the choice and reloads into it', async () => {
   await renderApp()
   const { en } = await import('./locales/en.ts')
   const group = within(screen.getByRole('group', { name: en.app.langLabel }))
-  expect(group.getByRole('button', { name: 'EN' }).getAttribute('aria-pressed')).toBe('true')
+  expect(group.getByRole('button', { name: 'EN English' }).getAttribute('aria-pressed')).toBe('true')
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(en.app.heroStart + en.app.heroAccent)
 })
 
