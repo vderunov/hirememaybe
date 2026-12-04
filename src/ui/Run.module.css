@@ -358,6 +358,10 @@
   & select[data-status="rejected"] {
     color: var(--rose);
   }
+
+  & select[data-status="skipped"] {
+    color: var(--muted);
+  }
 }
 
 .seen {

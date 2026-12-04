@@ -12,6 +12,8 @@ export const STATUSES = [
   { id: 'interview', label: t.statuses.interview },
   { id: 'offer', label: t.statuses.offer },
   { id: 'rejected', label: t.statuses.rejected },
+  // The user looked and passed: stays tracked, so a later search does not bring it back as new.
+  { id: 'skipped', label: t.statuses.skipped },
 ] as const
 
 export type Status = (typeof STATUSES)[number]['id']

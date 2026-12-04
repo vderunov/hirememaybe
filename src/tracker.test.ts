@@ -412,6 +412,13 @@ test("knownUrls: checked jobs on the run's sources, newest first; unverified and
   ])
 })
 
+test('a skipped job stays known and keeps its status when a search finds it again', () => {
+  const url = 'https://djinni.co/jobs/1'
+  const skipped = update(addFound({}, [job(url)]), url, { status: 'skipped' })
+  expect(knownUrls(skipped, [{ host: 'djinni.co', url: 'https://djinni.co' }])).toEqual([url])
+  expect(addFound(skipped, [job(url)])[url].status).toBe('skipped')
+})
+
 test('knownUrls stops at 100', () => {
   const tracker = addFound(
     {},

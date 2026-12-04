@@ -18,26 +18,17 @@
 
 .funnel {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: 10px;
   margin: 28px 0 16px;
 
-  /* Four columns: "All" spans two, so the seven tiles fill two full rows. */
+  /* "All" and seven statuses: eight tiles fill two rows of four, or four rows of two, with no orphan. */
   @media (max-width: 900px) {
     grid-template-columns: repeat(4, 1fr);
-
-    & button:first-child {
-      grid-column: span 2;
-    }
   }
 
-  /* Two columns: "All" takes a full row, so the six statuses fill three rows with no orphan. */
   @media (max-width: 520px) {
     grid-template-columns: repeat(2, 1fr);
-
-    & button:first-child {
-      grid-column: 1 / -1;
-    }
   }
 
   & button {
@@ -193,7 +184,8 @@
   }
 
   /* Dimmed by colour, not opacity: opacity pulled the text below 4.5:1. */
-  &[data-status="rejected"] .title {
+  &[data-status="rejected"] .title,
+  &[data-status="skipped"] .title {
     color: var(--muted);
   }
 
@@ -317,6 +309,10 @@
 
   & select[data-status="rejected"] {
     color: var(--rose);
+  }
+
+  & select[data-status="skipped"] {
+    color: var(--muted);
   }
 
   & :global(.ghost) {

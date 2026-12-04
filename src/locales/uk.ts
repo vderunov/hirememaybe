@@ -353,6 +353,7 @@ export const uk = {
     interview: 'Співбесіда',
     offer: 'Офер',
     rejected: 'Відмова',
+    skipped: 'Пропущена',
   },
 
   tracker: {

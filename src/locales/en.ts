@@ -335,7 +335,15 @@ export const en: Messages = {
     private: 'Internal addresses are not supported',
   },
 
-  statuses: { new: 'New', saved: 'Saved', applied: 'Applied', interview: 'Interview', offer: 'Offer', rejected: 'Rejected' },
+  statuses: {
+    new: 'New',
+    saved: 'Saved',
+    applied: 'Applied',
+    interview: 'Interview',
+    offer: 'Offer',
+    rejected: 'Rejected',
+    skipped: 'Skipped',
+  },
 
   tracker: {
     titleStart: 'Every application is a ',
